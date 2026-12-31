@@ -15,7 +15,8 @@ public static class GamePrefs
     public const string VSync = "display.vsync";
     public const string AudioBgm = "audio.bgm";
     public const string AudioEffect = "audio.effect";
-    public const string SaveSlot = "save";
+    // 원본 보존 브랜치(optimize/complete-2022)도 같은 PlayerPrefs 위치에 "save" 키를 쓴다. 서로의 저장을 덮어쓰지 않게 다른 키를 쓴다
+    public const string SaveSlot = "save.remake";
     public const string BattleSpeed = "battle.speed";
     public const string StatePanelOpen = "ui.statepanel";
 

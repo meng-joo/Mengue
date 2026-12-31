@@ -106,12 +106,15 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 - `DisplaySettings`: 전체화면·해상도(16:9)·수직동기화. 저장된 값이 있을 때만 적용한다
 - 연출 건너뛰기(Esc): `StartMengueTitle.SkipTitle()`, `GameClient.SkipIntro()`, `PlayerBehave.SkipBattleIntro()` + `BattleEffect.Skip()`
 - 대사 즉시 완성(클릭): `SkillUI.CompleteTyping()`, `StoreUI.CompleteTyping()`
+- 볼륨(`SettingUI`): 8칸, 한 칸에 5dB. 0칸이면 완전히 끈다(-80dB). 칸 표시 값을 저장하고 시작할 때 믹서에 다시 적용한다
 - 상점 미리 보기: 버튼에 마우스를 올리면 사기 전의 효과가 말풍선에 나온다 (`StoreUI.UpgradeHint/SkillHint`). Shift+클릭은 스킬 가득 채우기
 - 상태창: Tab으로 접고 편다(저장됨). 장착 칸에 마우스를 올리면 아이템 설명. `StateUI.ShowInfo(text)`는 오른쪽 위 안내 문구
 - 자동 저장·이어하기: `SaveGame` (`RunData` → JSON → `GamePrefs`)
   - 저장: 집·동굴에 도착했을 때, 상점에서 나올 때, 아이템을 뽑았을 때, 인벤토리를 닫을 때, 전투가 끝났을 때, 게임을 끌 때. 전투 중에는 저장하지 않는다
   - 삭제: 죽었을 때, 클리어했을 때 (`SaveGame.Suspended`가 true인 동안에는 다시 저장하지 않는다)
   - 맵 위의 위치는 저장하지 않는다. 이어하면 집에서 시작한다
+  - 저장 키는 `Mengue.save.remake`. 원본 보존 브랜치와 PlayerPrefs 위치(회사·제품 이름)가 같아서, 서로의 저장을 덮어쓰지 않게 키를 따로 쓴다.
+    화면·볼륨 설정 키는 두 브랜치가 함께 쓴다
   - **진행에 영향을 주는 값을 새로 만들면** `RunData`에 필드를 추가하고(`IsValid`도 확인) `SaveGame.Version`을 올린다
 
 ## 에디터 메뉴 "Mengue" (`Assets/Script/Editor/MengueSetup.cs`)
