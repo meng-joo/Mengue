@@ -53,11 +53,13 @@ public class RandomGacha : MonoBehaviour
         fadeImage.gameObject.SetActive(true);
 
         Color alphha = fadeImage.color;
-        while(alphha.a <= 1)
+        float wait = 0f;
+        while (alphha.a <= 1)
         {
             alphha.a += 0.02f;
             fadeImage.color = alphha;
-            yield return Waits.Seconds(0.01f);
+            wait += Pace.OneFrame;
+            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
         }
 
         yield return Waits.Seconds(1.2f);
@@ -216,11 +218,19 @@ public class RandomGacha : MonoBehaviour
     {
         Color alphaa = whiteImage.color;
         whiteImage.gameObject.SetActive(true);
+        float wait = 0f;
         while (alphaa.a <= 1)
         {
             alphaa.a += 0.01f;
             whiteImage.color = alphaa;
-            yield return Waits.Seconds(0.005f);
+            wait += Pace.OneFrame;
+            while (wait > Pace.Epsilon)
+            {
+                yield return null;
+                wait -= Time.deltaTime;
+                // 높은 등급은 같은 이미지에 색 트윈이 함께 돌고 있다. 쉬는 프레임에도 원본처럼 이 값이 보이게 다시 덮는다.
+                if (wait > Pace.Epsilon) whiteImage.color = alphaa;
+            }
         }
     }
 
@@ -240,11 +250,13 @@ public class RandomGacha : MonoBehaviour
         PlayerBehave.instance._storeUI.UpdatePriceText();
 
         Color alphha = fadeImage.color;
+        float wait = 0f;
         while (alphha.a >= 0)
         {
             alphha.a -= 0.02f;
             fadeImage.color = alphha;
-            yield return Waits.Seconds(0.01f);
+            wait += Pace.OneFrame;
+            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
         }
         Moving._isGacha = false;
 

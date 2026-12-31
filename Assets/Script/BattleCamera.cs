@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using DG.Tweening;
@@ -59,38 +58,44 @@ public class BattleCamera : MonoBehaviour
     IEnumerator FadeHitImage()
     {
         Color c = hitSprite.color;
+        float wait = 0f;
 
-        while(c.a <= 1)
+        while (c.a <= 1)
         {
             c.a += 0.1f;
             hitSprite.color = c;
-            yield return Waits.Seconds(0.03f);
+            wait += Pace.TwoFrames;
+            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
         }
 
         while (c.a >= 0)
         {
             c.a -= 0.1f;
             hitSprite.color = c;
-            yield return Waits.Seconds(0.03f);
+            wait += Pace.TwoFrames;
+            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
         }
     }
 
     IEnumerator ChangeFieldOfView()
     {
         float a = subCam.fieldOfView;
+        float wait = 0f;
 
         while (a >= 45.3f)
         {
             a -= 2f;
             subCam.fieldOfView = a;
-            yield return Waits.Seconds(0.02f);
+            wait += Pace.TwoFrames;
+            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
         }
 
         while (a <= 93.8f)
         {
             a += 4.5f;
             subCam.fieldOfView = a;
-            yield return Waits.Seconds(0.01f);
+            wait += Pace.OneFrame;
+            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
         }
     }
 
