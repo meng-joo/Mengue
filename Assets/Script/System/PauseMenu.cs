@@ -188,7 +188,7 @@ public class PauseMenu : MonoBehaviour
 
         Button quit = NewButton("QuitButton", parent, "게임 종료", new Vector2(0f, -225f), new Vector2(560f, 84f), QuitGame, out _);
 
-        TextMeshProUGUI hint = NewText("Hint", parent, "Esc : 닫기", 26f, TextAlignmentOptions.Center);
+        TextMeshProUGUI hint = NewText("Hint", parent, "Esc : 닫기 / 연출 건너뛰기", 26f, TextAlignmentOptions.Center);
         hint.color = new Color(1f, 1f, 1f, 0.6f);
         Place(hint.rectTransform, new Vector2(0f, -335f), new Vector2(820f, 50f));
 

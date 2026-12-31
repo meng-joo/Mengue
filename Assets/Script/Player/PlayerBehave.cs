@@ -40,6 +40,11 @@ public class PlayerBehave : Moving
     private bool _hasGetHitParameter;
     #endregion
 
+    #region 전투 진입 연출 건너뛰기
+    private Coroutine _battleIntro;
+    private int _skippableBattleIntro = -1;   // 0: 적, 1: 보스의 VS 연출이 나오는 중. -1: 건너뛸 것이 없음
+    #endregion
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetInstance()
     {
@@ -78,6 +83,10 @@ public class PlayerBehave : Moving
                 GameInput.MarkEscapeUsed();
                 ExitStoreButton();
             }
+        }
+        else if (_skippableBattleIntro >= 0 && GameInput.TakeEscape())
+        {
+            SkipBattleIntro();
         }
     }
 
@@ -277,7 +286,7 @@ public class PlayerBehave : Moving
         _skillUI.SetEnemy(g.transform.parent.gameObject);
         _enemy = g.gameObject;
         if (passive_Bouble) demageBlock = true;
-        StartCoroutine(PlayerFindEnemyToBattle(i));
+        _battleIntro = StartCoroutine(PlayerFindEnemyToBattle(i));
     }
 
     IEnumerator PlayerFindEnemyToBattle(int i)
@@ -291,7 +300,28 @@ public class PlayerBehave : Moving
         if (i == 0) SoundClips.instance.PlayBattleBgm();
         else SoundClips.instance.PlayBossBattleBgm();
 
+        // 여기부터 5초(VS 연출이 나오는 동안)는 Esc로 건너뛸 수 있다
+        _skippableBattleIntro = i;
         yield return Waits.Seconds(5f);
+
+        EnterBattleView(i);
+    }
+
+    /// <summary>VS 연출을 끝 상태로 넘기고 바로 전투 화면으로 들어간다. 건너뛸 연출이 없으면 false.</summary>
+    public bool SkipBattleIntro()
+    {
+        if (_skippableBattleIntro < 0) return false;
+
+        int i = _skippableBattleIntro;
+        StopCoroutine(_battleIntro);
+        _battleEffect.Skip();
+        EnterBattleView(i);
+        return true;
+    }
+
+    private void EnterBattleView(int i)
+    {
+        _skippableBattleIntro = -1;
 
         characterController.enabled = false;
         exclamationMark.gameObject.SetActive(false);
