@@ -244,7 +244,7 @@ public class PlayerBehave : Moving
 
             if (currentMoney >= 1000000) PlayerWin();
 
-            Destroy(collison.gameObject);
+            _backGround.ReleaseCoin(collison.gameObject);
             _stateUI.UpdateStateText();
         }
         if (collison.CompareTag("Enemy"))

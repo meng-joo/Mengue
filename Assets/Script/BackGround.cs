@@ -28,6 +28,10 @@ public class BackGround : MonoBehaviour
     [Range(1, 25)]
     public int enemycount;
 
+    // 주운 코인을 모아 두는 곳. 새 코인이 필요하면 여기서 먼저 꺼내 쓴다.
+    private readonly Stack<GameObject> _coinPool = new Stack<GameObject>();
+    private static readonly Quaternion _coinRotation = Quaternion.Euler(0, 180, 0);
+
     void Start()
     {
         coinCount = 0;
@@ -150,6 +154,27 @@ public class BackGround : MonoBehaviour
         Instantiate(enemy, new Vector3(x, 0, z), Quaternion.Euler(0, 180, 0));
     }
 
+    private void PlaceCoin(Vector3 position)
+    {
+        if (_coinPool.Count > 0)
+        {
+            GameObject pooled = _coinPool.Pop();
+            pooled.transform.SetPositionAndRotation(position, _coinRotation);
+            pooled.SetActive(true);
+        }
+        else
+        {
+            Instantiate(coin, position, _coinRotation);
+        }
+    }
+
+    /// <summary>플레이어가 주운 코인을 돌려받는다. (예전에는 Destroy로 없앴다)</summary>
+    public void ReleaseCoin(GameObject coinObject)
+    {
+        coinObject.SetActive(false);
+        _coinPool.Push(coinObject);
+    }
+
     public IEnumerator SpawnCoin()
     {
         yield return Waits.Seconds(7f);
@@ -162,7 +187,7 @@ public class BackGround : MonoBehaviour
                 int x = Random.Range(MinX + 1, MaxX);
                 int z = Random.Range(MinZ + 1, MaxZ - 2);
 
-                Instantiate(coin, new Vector3(x, 0, z), Quaternion.Euler(0, 180, 0));
+                PlaceCoin(new Vector3(x, 0, z));
                 coinCount++;
             }
 
