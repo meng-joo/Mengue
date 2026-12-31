@@ -1,0 +1,307 @@
+# -*- coding: utf-8 -*-
+# MENGUE 밸런스 시뮬레이터.
+# 코드의 실제 대기 시간과 아이템 효과를 넣고, "적당히 합리적인 플레이어"가 100만 원을 모을 때까지의 시간·전투 수를 본다.
+#
+#   python Tools/balance_sim.py                  기본 (아이템·보스 활용, 전투 속도 x1, 40판)
+#   python Tools/balance_sim.py SPEED=2 N=60     전투 속도 x2 로 60판
+#   python Tools/balance_sim.py ITEMS=0 BOSS=0   뽑기를 안 하고 보스를 피하는 플레이어
+#   python Tools/balance_sim.py VERBOSE=1        한 판의 진행 과정 출력
+#   python Tools/balance_sim.py TABLE=1          단계별 수치표
+#   python Tools/balance_sim.py GACHA_GROW=1.4   class B 의 값을 바꿔서 실험
+#
+# class B 의 값은 Assets/Script/Data/GameBalance.cs 와 MengueSetup.ApplyDefaultBalance() 와 같아야 한다.
+# 반올림 방식이 달라 0.5 경계에서 게임과 1 차이가 날 수 있다 (게임 쪽이 기준).
+import math, random, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+class B:  # GameBalance.cs / 데이터 에셋과 같은 값이어야 한다
+    GOAL = 1000000
+    START_MONEY = 30
+    P_ATK, P_HP, P_DEF = 3, 20, 3
+    UP_BASE, UP_GROW, UP_MAX = [10, 10, 20, 10, 15], [1.24, 1.24, 1.5, 1.24, 1.24], [60, 60, 30, 60, 60]
+    ATK_PER, HP_PER, DEF_PER, MV_PER = 2, 10, 1, 1
+    E_HP, E_HP_PER = 8, 5.0
+    E_ATK, E_ATK_PER = 4, 2.0
+    E_DEF, E_DEF_PER = 0, 0.75
+    E_MONEY, E_MONEY_GROW = 10, 1.22
+    BO_HP, BO_HP_PER = 20, 7.5
+    BO_ATK, BO_ATK_PER = 6, 2.3
+    BO_DEF, BO_DEF_PER = 2, 0.75
+    BO_MONEY_MUL = 8
+    BO_HEALS, BO_HEAL_RATIO = 2, 0.15
+    SK_ATK0, SK_HEAL0, SK_LIMIT, SK_LIMIT_BAG = 10, 3, 14, 24
+    HEAL_RATIO, POTION_RATIO = 0.4, 0.5
+    COIN_RATIO = 0.08
+    RUN_DIV = 3
+    GACHA_BASE, GACHA_GROW = 60, 1.48
+    ATKSK_RATIO, HEALSK_RATIO, POTION_PRICE = 0.06, 0.12, 0.8
+    # 아이템
+    DAGGER, FATE, CRIT_P, CRIT_M, HPUP, SHIELD = 0.15, 0.2, 0.25, 2.0, 0.2, 0.15
+    MIDAS_FULL, POISON_P, POISON_M, REFLECT, DODGE, GIANT, STEAL, TRINITY = 100000, 0.4, 0.5, 0.25, 0.35, 2.0, 0.25, 0.4
+
+SPEED = 1.0       # 전투 속도 옵션
+ITEMS = 1         # 0: 뽑기를 하지 않는 플레이어
+BOSS = 1          # 0: 보스를 피하는 플레이어
+MV_PAYBACK = 8
+HITS = 4          # 일반 적을 몇 타 안에 잡을 수 있을 때 "사냥 가능"으로 보는지
+VERBOSE = 0
+CAUTIOUS = 1    # 죽을 것 같으면 도망치는 플레이어
+DEATHS = {'boss': 0, 'common': 0}
+
+NAMES = ["단검", "운명", "치명타", "체력증가", "신속함", "방패피부", "가방", "버블", "독수리눈", "미다스", "독", "가시", "골드러쉬", "전방100m", "강강약약", "흡혈", "Trinity", "바겐세일", "데미갓", "지배자"]
+WEIGHT = [500] * 6 + [250] * 6 + [100] * 4 + [40] * 2 + [5] * 2
+PRIORITY = [16, 9, 2, 0, 15, 14, 5, 3, 1, 17, 13, 7, 10, 11, 18, 19, 12, 6, 4, 8]
+
+def up_price(lv, i=0): return round(B.UP_BASE[i] * B.UP_GROW[i] ** lv)
+def e_hp(L): return B.E_HP + round(B.E_HP_PER * L)
+def e_atk(L): return B.E_ATK + round(B.E_ATK_PER * L)
+def e_def(L): return B.E_DEF + round(B.E_DEF_PER * L)
+def e_money(L): return min(B.GOAL, math.ceil(B.E_MONEY * B.E_MONEY_GROW ** L - 1e-6))
+def b_hp(L): return B.BO_HP + round(B.BO_HP_PER * L)
+def b_atk(L): return B.BO_ATK + round(B.BO_ATK_PER * L)
+def b_def(L): return B.BO_DEF + round(B.BO_DEF_PER * L)
+def b_money(L): return min(B.GOAL, e_money(L) * B.BO_MONEY_MUL)
+def p_hit(atk, df): return max(max(2, round(atk * 0.15)), atk - df)
+def e_power(atk, roll, boss): return round(atk * (0.8 + roll * ((0.7 if boss else 0.5))))
+def e_hit(power, df, boss): return max(max(1, round(power * (0.15 if boss else 0.1))), power - df)
+def coin_value(mv, L): return mv * max(1, round(e_money(L) * B.COIN_RATIO))
+def gacha_price(n): return round(B.GACHA_BASE * B.GACHA_GROW ** n)
+
+class P:
+    def __init__(s):
+        s.lv = [0, 0, 0, 0, 0]  # atk, hp, money, def, enemy
+        s.money = B.START_MONEY; s.hp = B.P_HP; s.sk = [B.SK_ATK0, B.SK_HEAL0]
+        s.kills = s.bkills = s.trips = 0; s.t = 0.0; s.bt = 0.0; s.spent = 0; s.deaths = 0; s.ranaway = 0
+        s.owned = []; s.eq = set(); s.fate = -1; s.draws = 0
+    def has(s, i): return i in s.eq
+    def bonus(s, kind):
+        b = 0.0
+        if kind == 'a': b += (B.DAGGER if s.has(0) else 0) + (B.FATE if s.has(1) and s.fate == 0 else 0)
+        if kind == 'd': b += (B.SHIELD if s.has(5) else 0) + (B.FATE if s.has(1) and s.fate == 1 else 0)
+        if kind == 'h': b += (B.HPUP if s.has(3) else 0) + (B.FATE if s.has(1) and s.fate == 2 else 0)
+        if s.has(16): b += B.TRINITY
+        return b
+    def stats(s, lv=None):
+        lv = lv or s.lv
+        return (round((B.P_ATK + B.ATK_PER * lv[0]) * (1 + s.bonus('a'))), round((B.P_HP + B.HP_PER * lv[1]) * (1 + s.bonus('h'))), round((B.P_DEF + B.DEF_PER * lv[3]) * (1 + s.bonus('d'))))
+    atk = property(lambda s: s.stats()[0]); maxhp = property(lambda s: s.stats()[1]); df = property(lambda s: s.stats()[2])
+    mv = property(lambda s: 1 + B.MV_PER * s.lv[2])
+    L = property(lambda s: s.lv[4])
+    limit = property(lambda s: B.SK_LIMIT_BAG if s.has(6) else B.SK_LIMIT)
+    def disc(s, price): return max(1, price // 2) if s.has(17) else price
+    def skill_price(s, i):
+        if s.has(19): return 0
+        em = e_money(s.L)
+        return s.disc(max(1, round(em * B.ATKSK_RATIO)) if i == 0 else max(2, round(em * B.HEALSK_RATIO)))
+    def potion_price(s): return 0 if s.has(19) else s.disc(max(5, round(e_money(s.L) * B.POTION_PRICE)))
+    def price(s, i): return s.disc(up_price(s.lv[i], i))
+
+def avg_hit(p, lv, L, boss):
+    """아이템 효과를 평균으로 넣은 한 번의 공격 피해"""
+    atk = p.stats(lv)[0]; edf = b_def(L) if boss else e_def(L)
+    d = p_hit(atk, edf)
+    if p.has(2): d *= 1 + B.CRIT_P * (B.CRIT_M - 1)
+    if p.has(9): d *= 1 + math.sqrt(min(1.0, p.money / B.MIDAS_FULL))
+    if p.has(14) and boss: d *= 1.5
+    return d
+
+def expect(p, L, boss, lv=None):
+    """(죽이는 데 드는 공격 수, 적 한 턴의 평균 피해)"""
+    lv = lv or p.lv
+    _, _, df = p.stats(lv)
+    hp = (b_hp(L) if boss else e_hp(L)); eatk = (b_atk(L) if boss else e_atk(L))
+    if boss: hp = hp * (1 + B.BO_HEALS * B.BO_HEAL_RATIO)
+    hits = math.ceil(hp / avg_hit(p, lv, L, boss))
+    dmg = sum(e_hit(e_power(eatk, r / 10.0, boss), df, boss) for r in range(11)) / 11.0
+    if p.has(13): dmg *= 1 - B.DODGE
+    if p.has(10): dmg *= 1 - B.POISON_P * (1 - B.POISON_M)
+    return hits, dmg
+
+# 연출 시간(초): 코드의 대기 시간 + 사람이 버튼을 누르는 시간
+T_INPUT, T_INTRO, T_UI = 0.7, 3.0, 1.5
+def fight(p, boss, rng):
+    L = p.L
+    hp = b_hp(L) if boss else e_hp(L); maxhp = hp; heals = 0
+    edf = b_def(L) if boss else e_def(L); eatk = b_atk(L) if boss else e_atk(L)
+    bubble = p.has(7); demigod = p.has(18)
+    bt = T_UI
+    def done(result):
+        p.t += T_INTRO + bt / SPEED; p.bt += T_INTRO + bt / SPEED
+        return result
+    while True:
+        _, d = expect(p, L, boss)
+        bt += T_INPUT
+        maxhit = e_hit(e_power(eatk, 1.0, boss), p.df, boss)
+        kill_now = p_hit(p.atk, edf) >= hp
+        danger = p.hp <= maxhit and not kill_now and not (bubble or demigod)
+        if danger and p.sk[1] > 0 and p.hp < p.maxhp * 0.9:
+            p.sk[1] -= 1; p.hp = min(p.maxhp, p.hp + round(p.maxhp * B.HEAL_RATIO)); bt += 2.0
+        elif danger and CAUTIOUS:
+            p.money -= p.money // (12 if p.has(4) else B.RUN_DIV); p.ranaway += 1; bt += 2.7
+            return done('run')
+        elif p.sk[0] > 0:
+            p.sk[0] -= 1
+            dmg = p_hit(p.atk, edf)
+            if p.has(14) and hp > p.hp: dmg = round(dmg * B.GIANT)
+            if p.has(2) and rng.random() < B.CRIT_P: dmg = round(dmg * B.CRIT_M)
+            if p.has(9): dmg += round(dmg * math.sqrt(min(1.0, p.money / B.MIDAS_FULL)))
+            hp -= dmg; bt += 0.8
+            if p.has(15):
+                before = p.hp; p.hp = min(p.maxhp, p.hp + max(1, round(dmg * B.STEAL)))
+                if p.hp > before: bt += 1.4
+            if hp <= 0:
+                gain = (b_money(L) if boss else e_money(L)) * p.mv
+                p.money += gain
+                if boss: p.bkills += 1
+                else: p.kills += 1
+                bt += 1.6 + 2.6 + 2.7
+                return done('win')
+            bt += 1.6
+        else:
+            p.money -= p.money // (12 if p.has(4) else B.RUN_DIV); p.ranaway += 1; bt += 2.7
+            return done('run')
+        # 적 차례
+        if boss and hp < maxhp / 3 and heals < B.BO_HEALS:
+            heals += 1; hp = min(maxhp, hp + round(maxhp * B.BO_HEAL_RATIO)); bt += 3.2; continue
+        if p.has(13) and rng.random() < B.DODGE: bt += 2.0; continue
+        if bubble: bubble = False; bt += 2.8; continue
+        dmg = e_hit(e_power(eatk, rng.random(), boss), p.df, boss)
+        if p.has(10) and rng.random() < B.POISON_P: dmg = max(1, round(dmg * B.POISON_M))
+        p.hp -= dmg; bt += 2.2 + 1.2
+        if p.hp <= 0:
+            if demigod: demigod = False; p.hp = 1; bt += 1.6
+            else:
+                p.deaths += 1; DEATHS['boss' if boss else 'common'] += 1
+                return done('dead')
+        if p.has(11):
+            hp -= max(1, round(dmg * B.REFLECT)); bt += 1.6
+            if hp <= 0:
+                gain = (b_money(L) if boss else e_money(L)) * p.mv
+                p.money += gain
+                if boss: p.bkills += 1
+                else: p.kills += 1
+                bt += 1.6 + 2.6 + 2.7
+                return done('win')
+        bt += 1.6
+
+def can_farm(p, L, lv=None, boss=False):
+    lv = lv or p.lv
+    hits, d = expect(p, L, boss, lv)
+    maxhp = p.stats(lv)[1]
+    if boss: return hits <= p.limit - 3 and (hits - 1) * d < maxhp * (0.7 + B.HEAL_RATIO * 3 * 0.8)
+    return hits <= HITS and (hits - 1) * d <= maxhp * 0.45
+
+def rate(p, lv):
+    """이 강화 상태로 사냥할 때의 분당 수입(추정). 버틸 수 없는 상태면 0에 가깝다."""
+    L = lv[4]
+    hits, d = expect(p, L, False, lv)
+    maxhp = p.stats(lv)[1]
+    per_fight = T_INTRO + T_UI + hits * (T_INPUT + 2.4) + (hits - 1) * 5.0 + 6.9 + 6
+    by_skill = max(0.0, p.limit / float(hits))
+    by_hp = (maxhp * (1 + 3 * B.HEAL_RATIO)) / max(0.5, (hits - 1) * d)
+    fights = min(by_skill, by_hp)
+    if fights < 1 or hits > 10: return 0.0
+    mv = 1 + B.MV_PER * lv[2]
+    return fights * e_money(L) * mv / (fights * per_fight + 44.0) * 60.0
+
+def equip(p):
+    p.eq = set(sorted(p.owned, key=lambda i: PRIORITY.index(i))[:5])
+
+def shop(p, rng):
+    L = p.L
+    for i in (0, 1):
+        lim = p.limit if i == 0 else p.limit
+        while p.sk[i] < lim and p.money >= p.skill_price(i): p.money -= p.skill_price(i); p.sk[i] += 1; p.spent += p.skill_price(i)
+    while p.hp < p.maxhp * 0.7 and p.money >= p.potion_price():
+        p.money -= p.potion_price(); p.hp = min(p.maxhp, p.hp + round(p.maxhp * B.POTION_RATIO))
+    for _ in range(300):
+        reward = e_money(L) * p.mv
+        if p.money + reward * 10 >= B.GOAL: break
+        # 뽑기: 값이 가진 돈의 1/4 이하면 뽑는다
+        if ITEMS and len(p.owned) < 20 and p.disc(gacha_price(p.draws)) <= p.money * 0.25:
+            p.money -= p.disc(gacha_price(p.draws)); p.draws += 1
+            left = [i for i in range(20) if i not in p.owned]
+            pick = rng.choices(left, weights=[WEIGHT[i] for i in left])[0]
+            p.owned.append(pick)
+            if pick == 1: p.fate = rng.randrange(3)
+            oldmax = p.maxhp
+            equip(p)
+            if p.hp > p.maxhp: p.hp = p.maxhp
+            continue
+        # 사람처럼: "분당 수입이 가장 많이 느는 강화"를 값 대비로 고른다. 없으면 다음 레벨을 준비하는 능력치를 산다
+        cur = rate(p, p.lv); best = None; bestv = 0.0
+        for c in range(5):
+            if p.lv[c] >= B.UP_MAX[c] or p.money < p.price(c): continue
+            nl = list(p.lv); nl[c] += 1
+            v = (rate(p, nl) - cur) / max(1, p.price(c))
+            if v > bestv: best, bestv = c, v
+        if best is None:
+            nl = list(p.lv); nl[4] += 1
+            if can_farm(p, L + 1, nl): best = 4          # 다음 레벨 적도 무난히 잡을 수 있으면 올린다
+            else:
+                hits, d = expect(p, L + 1, False, nl)
+                if hits > HITS: best = 0
+                else: best = 3 if p.price(3) <= p.price(1) * 1.3 else 1
+        i = best
+        if p.lv[i] >= B.UP_MAX[i] or p.money < p.price(i): break
+        p.money -= p.price(i); p.spent += p.price(i); p.lv[i] += 1
+        if i == 1: p.hp = min(p.maxhp, p.hp + B.HP_PER)
+        L = p.L
+    p.t += 14
+
+def run(seed=1):
+    rng = random.Random(seed); p = P(); log = []
+    next_mark = 0
+    while p.money < B.GOAL and p.t < 2 * 3600:
+        shop(p, rng)
+        p.trips += 1; p.t += 16           # 집 → 계단 → 동굴 (블록 깔리는 연출 포함)
+        cave_t0 = p.t
+        while p.money < B.GOAL and p.t < 2 * 3600:
+            L = p.L
+            hits, d = expect(p, L, False)
+            bh, bd = expect(p, L, True)
+            # 한 방에 죽을 수 있는 체력인데 회복 스킬도 없으면 싸우지 않고 집으로 간다
+            if p.sk[1] == 0 and p.hp <= e_hit(e_power(e_atk(L), 1.0, False), p.df, False): break
+            if BOSS and p.sk[0] >= bh + 1 and can_farm(p, L, boss=True) and p.hp > p.maxhp * 0.8 and p.sk[1] >= 3:
+                r = fight(p, True, rng)
+            elif p.sk[0] >= hits and (p.hp > (hits - 1) * d * 1.3 or p.sk[1] > 0):
+                r = fight(p, False, rng)
+            else: break
+            p.t += 6   # 다음 적 찾아 걷기
+            if r == 'dead': return p, log, False
+        gap = 2.4 if p.has(12) else 6.0
+        coins = int((p.t - cave_t0) / gap * 0.4)
+        p.money += coins * coin_value(p.mv, p.L)
+        p.t += 14                          # 계단으로 → 집
+        if p.t >= next_mark:
+            log.append((p.t, p.money, list(p.lv), p.kills, p.bkills, p.trips, len(p.owned))); next_mark += (120 if p.t < 900 else 300)
+    log.append((p.t, p.money, list(p.lv), p.kills, p.bkills, p.trips, len(p.owned)))
+    return p, log, p.money >= B.GOAL
+
+if __name__ == '__main__':
+    for a in sys.argv[1:]:
+        k, v = a.split('=')
+        if k in ('SPEED', 'ITEMS', 'BOSS', 'MV_PAYBACK', 'HITS', 'VERBOSE', 'TABLE', 'CAUTIOUS', 'N'): globals()[k] = float(v) if k in ('SPEED', 'MV_PAYBACK') else int(v)
+        else: setattr(B, k, eval(v))
+    N = globals().get('N', 40)
+    res = []
+    for seed in range(1, N + 1):
+        p, log, ok = run(seed)
+        res.append((ok, p.t / 60, p.kills, p.bkills, p.trips, p.lv, p.deaths, p.ranaway, len(p.owned), p.bt / 60))
+    oks = [r for r in res if r[0]]
+    ts = sorted(r[1] for r in oks)
+    def avg(i): return sum(r[i] for r in oks) / max(1, len(oks))
+    print("성공 %d/%d | 시간 평균 %.1f분 (최소 %.1f, 중간 %.1f, 최대 %.1f) | 전투 %.0f + 보스 %.0f | 왕복 %.0f | 아이템 %.1f | 전투 시간 비중 %.0f%%" % (
+        len(oks), N, avg(1), ts[0] if ts else 0, ts[len(ts) // 2] if ts else 0, ts[-1] if ts else 0, avg(2), avg(3), avg(4), avg(8), 100 * avg(9) / max(0.01, avg(1))))
+    print("   죽음: 보스전 %d, 일반전 %d | 도망 평균 %.1f회" % (DEATHS['boss'], DEATHS['common'], sum(r[7] for r in res) / len(res)))
+    if VERBOSE:
+        for r in res[:3]: print("  ok=%s %.1f분 kills=%d boss=%d trips=%d lv=%s deaths=%d run=%d items=%d" % r[:9])
+        p, log, ok = run(1)
+        print("시간(분)  돈      lv[공,체,돈,방,적]   전투 보스 왕복 아이템")
+        for t, m, lv, k, bk, tr, it in log:
+            q = P(); q.lv = lv; L = lv[4]
+            h, d = expect(q, L, False); bh, bd = expect(q, L, True)
+            print("%6.1f %8d  %-22s %4d %3d %4d %2d | 일반: %d타, 턴당 %.1f (체력 %d) | 보스: %d타, 턴당 %.1f" % (t / 60, m, lv, k, bk, tr, it, h, d, q.maxhp, bh, bd))
+    if 'TABLE' in globals() and TABLE:
+        print("L   적HP 공 방 보상 | 보스HP 공 방 보상 | 강화가(공) 스킬가 뽑기가(L번째)")
+        for L in (0, 1, 2, 3, 5, 8, 10, 15, 20, 25, 30, 35, 40): print("%2d  %4d %3d %3d %6d | %5d %3d %3d %7d | %7d %5d %8d" % (L, e_hp(L), e_atk(L), e_def(L), e_money(L), b_hp(L), b_atk(L), b_def(L), b_money(L), up_price(L, 0), max(1, round(e_money(L) * B.ATKSK_RATIO)), gacha_price(min(L, 19))))
