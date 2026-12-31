@@ -13,11 +13,7 @@ MonoBehaviour:
   m_Name: PlayerDataSO
   m_EditorClassIdentifier: 
   playerAttack: 3
-  playerCurrentAttack: 3
   playerHealth: 20
-  playerAddHealth: 20
-  playerCurrentHealth: 20
   playerDefence: 3
-  playerCurrentDefence: 3
-  currentMoney: 1000
+  currentMoney: 30
   moneyValue: 1

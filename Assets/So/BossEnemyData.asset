@@ -12,8 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d665c7f73753704e8b29f1ea3c03813, type: 3}
   m_Name: BossEnemyData
   m_EditorClassIdentifier: 
-  enemyHealth: 100
-  enemyAttack: 10
-  enemyDefence: 10
-  enemyMoney: 10
+  enemyHealth: 20
+  enemyAttack: 6
+  enemyDefence: 2
+  enemyMoney: 80
   enemyMoveDeley: 5
+  healthPerLevel: 7.5
+  attackPerLevel: 2.3
+  defencePerLevel: 0.75
+  moneyGrowth: 1.22
+  displayName: "\uBF40\uC2A4"
+  attackName: "\uC804\uAE30\uCC0C\uB9BF"
