@@ -1,0 +1,74 @@
+﻿using UnityEngine;
+
+/// <summary>
+/// PlayerPrefs를 감싼 저장소. 이 게임이 쓰는 키를 한 곳에 모으고, 모든 키 앞에 접두어를 붙인다.
+/// </summary>
+public static class GamePrefs
+{
+    /// <summary>키 앞에 붙는 접두어.</summary>
+    public static string Prefix = "Mengue.";
+
+    #region 키 목록
+    public const string FullScreen = "display.fullscreen";
+    public const string Width = "display.width";
+    public const string Height = "display.height";
+    public const string VSync = "display.vsync";
+
+    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync };
+    #endregion
+
+    public static bool HasKey(string key)
+    {
+        return PlayerPrefs.HasKey(Prefix + key);
+    }
+
+    public static int GetInt(string key, int defaultValue)
+    {
+        return PlayerPrefs.GetInt(Prefix + key, defaultValue);
+    }
+
+    public static void SetInt(string key, int value)
+    {
+        PlayerPrefs.SetInt(Prefix + key, value);
+    }
+
+    public static float GetFloat(string key, float defaultValue)
+    {
+        return PlayerPrefs.GetFloat(Prefix + key, defaultValue);
+    }
+
+    public static void SetFloat(string key, float value)
+    {
+        PlayerPrefs.SetFloat(Prefix + key, value);
+    }
+
+    public static string GetString(string key, string defaultValue)
+    {
+        return PlayerPrefs.GetString(Prefix + key, defaultValue);
+    }
+
+    public static void SetString(string key, string value)
+    {
+        PlayerPrefs.SetString(Prefix + key, value);
+    }
+
+    public static void DeleteKey(string key)
+    {
+        PlayerPrefs.DeleteKey(Prefix + key);
+    }
+
+    /// <summary>이 게임이 저장한 값(설정)을 전부 지운다.</summary>
+    public static void DeleteAll()
+    {
+        for (int i = 0; i < _allKeys.Length; i++)
+        {
+            PlayerPrefs.DeleteKey(Prefix + _allKeys[i]);
+        }
+        PlayerPrefs.Save();
+    }
+
+    public static void Save()
+    {
+        PlayerPrefs.Save();
+    }
+}

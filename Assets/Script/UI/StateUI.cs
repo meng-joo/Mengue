@@ -19,6 +19,8 @@ public class StateUI : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenu.IsOpen) return;
+
         if (Moving._playerState != Moving.PlayerState.INSTORE)
         {
             if (Input.GetKeyDown(KeyCode.Tab))

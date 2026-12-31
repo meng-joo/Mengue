@@ -34,10 +34,13 @@ public class SettingUI : MonoBehaviour
 
     private void Update()
     {
+        if (PauseMenu.IsOpen) return;
+
         if (Moving._playerState == Moving.PlayerState.INSETTING)
         {
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
             {
+                GameInput.MarkEscapeUsed();
                 OnClickExitButton();
             }
         }

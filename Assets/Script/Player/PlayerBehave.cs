@@ -75,6 +75,7 @@ public class PlayerBehave : Moving
         {
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
             {
+                GameInput.MarkEscapeUsed();
                 ExitStoreButton();
             }
         }

@@ -116,6 +116,8 @@ public abstract class Moving : MonoBehaviour
 
     protected virtual void Update()
     {
+        if (PauseMenu.IsOpen) return;
+
         Move();
     }
 
