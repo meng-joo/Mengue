@@ -1,18 +1,16 @@
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
+/// <summary>
+/// 새 게임을 시작할 때의 플레이어 값. (Assets/So/PlayerDataSO)
+/// 실행 중에는 이 에셋을 고치지 않는다. 진행 중의 값은 GameManager.Run 과 GameManager 의 계산 결과를 쓴다.
+/// </summary>
 [CreateAssetMenu(menuName = "SO/PlayerDataSO")]
 public class PlayerDataSO : ScriptableObject
 {
     public int playerAttack = 3;
-    public int playerCurrentAttack = 3;
     public int playerHealth = 20;
-    public int playerAddHealth = 20;
-    public int playerCurrentHealth = 20;
     public int playerDefence = 3;
-    public int playerCurrentDefence = 3;
-
-    public int currentMoney = 1000;
+    [Tooltip("시작할 때 가진 돈")]
+    public int currentMoney = 30;
     public int moneyValue = 1;
 }

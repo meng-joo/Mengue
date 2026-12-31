@@ -1,14 +1,19 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// 한 판의 진행 상황(Run)과 거기서 계산한 능력치·아이템 효과를 들고 있는 곳.
+/// 메인 게임 씬이 열릴 때마다 Run 을 새로 만들기 때문에(이어하기면 저장된 것을 받는다)
+/// 죽거나 엔딩을 본 뒤에 이전 판의 값이 남지 않는다.
+/// </summary>
+[DefaultExecutionOrder(-100)]
 public class GameManager : MonoBehaviour
 {
     public static GameManager instance;
 
     public static bool _isGacha = false, _isStoresetting = false;
 
-    #region 패시브 아이템 불체크
+    #region 장착한 아이템의 효과 (Recalculate 가 켜고 끈다)
     public static bool passive_Critical = false;
     public static bool passive_Bouble = false;
     public static bool passive_Midas = false;
@@ -18,17 +23,186 @@ public class GameManager : MonoBehaviour
     public static bool passive_Boold = false;
     public static bool passive_DemiGod = false;
     public static bool passive_TheKing = false;
+    public static bool passive_Quick = false;
+    public static bool passive_Bag = false;
+    public static bool passive_EagleEye = false;
+    public static bool passive_GoldRush = false;
+    public static bool passive_Dodge = false;
+    public static bool passive_Sale = false;
+    #endregion
+
+    #region 진행 상황과 계산된 능력치
+    /// <summary>지금 하고 있는 판.</summary>
+    public static RunData Run;
+    /// <summary>이어하기로 들어올 때, 씬을 부르기 전에 넣어 두는 저장 내용.</summary>
+    public static RunData PendingRun;
+
+    public static int Attack;
+    public static int MaxHealth;
+    public static int Defence;
+    public static int MoneyValue;
     #endregion
 
     [SerializeField]
     public List<BlockInformation> blockInfo = new List<BlockInformation>();
 
+    [Header("기본 데이터")]
+    public PlayerDataSO playerData;
+    public EnemyDataSO commonEnemyData;
+    public EnemyDataSO bossEnemyData;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        instance = null;
+        Run = null;
+        PendingRun = null;
+        _isGacha = false;
+        _isStoresetting = false;
+    }
 
     private void Awake()
     {
         instance = this;
+        _isGacha = false;
+        _isStoresetting = false;
+        BattleSpeed.Apply(false);
+        PlayerBehave._playerState = PlayerBehave.PlayerState.NONE;
+
+        if (playerData == null)
+        {
+            PlayerBehave player = FindAnyObjectByType<PlayerBehave>(FindObjectsInactive.Include);
+            if (player != null) playerData = player._playerDataSo;
+        }
+
+        Run = PendingRun != null ? PendingRun : RunData.CreateNew(playerData);
+        PendingRun = null;
+        SaveGame.Suspended = false;
+
+        Recalculate();
     }
 
+    #region 능력치 계산
+    /// <summary>
+    /// 강화 단계와 장착한 아이템으로 능력치와 아이템 효과를 다시 계산한다.
+    /// 강화를 사거나 아이템을 바꿔 낀 뒤에는 반드시 부른다. (PlayerBehave.PassiveApply 가 대신 불러 준다)
+    /// </summary>
+    public static void Recalculate()
+    {
+        RunData run = Run;
+        PlayerDataSO start = instance.playerData;
+
+        float attackBonus = 0f, healthBonus = 0f, defenceBonus = 0f;
+
+        passive_Critical = passive_Bouble = passive_Midas = passive_Poison = passive_Reflect = false;
+        passive_David = passive_Boold = passive_DemiGod = passive_TheKing = false;
+        passive_Quick = passive_Bag = passive_EagleEye = passive_GoldRush = passive_Dodge = passive_Sale = false;
+
+        for (int i = 0; i < run.equipped.Length; i++)
+        {
+            switch (run.equipped[i])
+            {
+                case ItemInfo.Dagger: attackBonus += GameBalance.DaggerAttack; break;
+                case ItemInfo.Fate:
+                    if (run.fateStat == 0) attackBonus += GameBalance.FateBonus;
+                    else if (run.fateStat == 1) defenceBonus += GameBalance.FateBonus;
+                    else if (run.fateStat == 2) healthBonus += GameBalance.FateBonus;
+                    break;
+                case ItemInfo.Critical: passive_Critical = true; break;
+                case ItemInfo.HealthUp: healthBonus += GameBalance.HealthUpBonus; break;
+                case ItemInfo.Quick: passive_Quick = true; break;
+                case ItemInfo.ShieldSkin: defenceBonus += GameBalance.ShieldSkinDefence; break;
+                case ItemInfo.Bag: passive_Bag = true; break;
+                case ItemInfo.Bubble: passive_Bouble = true; break;
+                case ItemInfo.EagleEye: passive_EagleEye = true; break;
+                case ItemInfo.Midas: passive_Midas = true; break;
+                case ItemInfo.Poison: passive_Poison = true; break;
+                case ItemInfo.Reflect: passive_Reflect = true; break;
+                case ItemInfo.GoldRush: passive_GoldRush = true; break;
+                case ItemInfo.Dodge: passive_Dodge = true; break;
+                case ItemInfo.GiantSlayer: passive_David = true; break;
+                case ItemInfo.LifeSteal: passive_Boold = true; break;
+                case ItemInfo.Trinity:
+                    attackBonus += GameBalance.TrinityBonus;
+                    healthBonus += GameBalance.TrinityBonus;
+                    defenceBonus += GameBalance.TrinityBonus;
+                    break;
+                case ItemInfo.Sale: passive_Sale = true; break;
+                case ItemInfo.DemiGod: passive_DemiGod = true; break;
+                case ItemInfo.TheKing: passive_TheKing = true; break;
+            }
+        }
+
+        int baseAttack = start.playerAttack + GameBalance.AttackPerLevel * run.upgradeLevel[GameBalance.UpgradeAttack];
+        int baseHealth = start.playerHealth + GameBalance.HealthPerLevel * run.upgradeLevel[GameBalance.UpgradeHealth];
+        int baseDefence = start.playerDefence + GameBalance.DefencePerLevel * run.upgradeLevel[GameBalance.UpgradeDefence];
+
+        Attack = Mathf.RoundToInt(baseAttack * (1f + attackBonus));
+        MaxHealth = Mathf.RoundToInt(baseHealth * (1f + healthBonus));
+        Defence = Mathf.RoundToInt(baseDefence * (1f + defenceBonus));
+        MoneyValue = start.moneyValue + GameBalance.MoneyValuePerLevel * run.upgradeLevel[GameBalance.UpgradeMoney];
+
+        // 최대 체력이 줄어드는 쪽으로 아이템을 바꿨으면 지금 체력도 거기에 맞춘다 (늘어날 때는 그대로)
+        if (run.health > MaxHealth) run.health = MaxHealth;
+    }
+
+    public static int SkillLimit
+    {
+        get { return passive_Bag ? GameBalance.SkillLimitWithBag : GameBalance.SkillLimit; }
+    }
+
+    public static int RunDivisor
+    {
+        get { return passive_Quick ? GameBalance.RunDivisorQuick : GameBalance.RunDivisor; }
+    }
+    #endregion
+
+    #region 적의 지금 단계
+    public static int EnemyLevel
+    {
+        get { return Run.upgradeLevel[GameBalance.UpgradeEnemy]; }
+    }
+
+    /// <summary>지금 단계의 일반 적이 주는 돈(돈가치를 곱하기 전). 스킬·회복약·코인 값의 기준.</summary>
+    public static int EnemyMoneyNow
+    {
+        get { return instance.commonEnemyData.Money(EnemyLevel); }
+    }
+
+    public static int CoinValue
+    {
+        get { return GameBalance.CoinValue(MoneyValue, EnemyMoneyNow); }
+    }
+    #endregion
+
+    #region 돈
+    /// <summary>상점 가격에 할인(바겐세일)을 적용한다.</summary>
+    public static int Discount(int price)
+    {
+        if (!passive_Sale) return price;
+        return Mathf.Max(1, price / GameBalance.SaleDivisor);
+    }
+
+    public static void AddMoney(int amount)
+    {
+        long money = (long)Run.money + amount;
+        if (money > int.MaxValue) money = int.MaxValue;
+        if (money < 0) money = 0;
+        Run.money = (int)money;
+    }
+
+    public static bool ReachedGoal
+    {
+        get { return Run.money >= GameBalance.GoalMoney; }
+    }
+
+    public static void Heal(int amount)
+    {
+        Run.health = Mathf.Min(MaxHealth, Run.health + Mathf.Max(0, amount));
+    }
+    #endregion
+
+    #region 특수 블록 (상점, 계단, 설정)
     public void SetSpecialBlock(Vector3 pos, string name)
     {
         BlockInformation _blockInfo = new BlockInformation();
@@ -41,7 +215,18 @@ public class GameManager : MonoBehaviour
 
         _blockInfo._x = Mathf.RoundToInt(pos.x);
         _blockInfo._z = Mathf.RoundToInt(pos.z);
-        
+
         blockInfo.Add(_blockInfo);
     }
+
+    /// <summary>그 칸에 있는 특수 블록. 없으면 null.</summary>
+    public BlockInformation FindBlock(int x, int z)
+    {
+        for (int i = 0; i < blockInfo.Count; i++)
+        {
+            if (blockInfo[i]._x == x && blockInfo[i]._z == z) return blockInfo[i];
+        }
+        return null;
+    }
+    #endregion
 }
