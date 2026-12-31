@@ -23,7 +23,7 @@ public class BattleEffect : MonoBehaviour
         _profileImage[0].gameObject.SetActive(true);
         _profileImage[1].gameObject.SetActive(true);
 
-        Sequence seq = DOTween.Sequence();
+        Sequence seq = DOTween.Sequence().SetLink(gameObject);
 
         seq.Append(_battleEffectPanel[0].transform.DOLocalMoveX(120, 0.4f));
         seq.Append(_battleEffectPanel[1].transform.DOLocalMoveX(120, 0.4f));

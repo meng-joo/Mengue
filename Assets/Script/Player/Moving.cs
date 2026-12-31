@@ -1,7 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using System;
+﻿using UnityEngine;
 
 public abstract class Moving : MonoBehaviour
 {
@@ -41,7 +38,6 @@ public abstract class Moving : MonoBehaviour
 
     protected static int passive_100m = 1;
 
-    
     protected static bool demageBlock = false;
 
     #region 패시브 아이템 불체크
@@ -67,6 +63,57 @@ public abstract class Moving : MonoBehaviour
 
     public static PlayerState _playerState = PlayerState.INSETTING;
 
+    #region 정적 상태 초기화
+    /// <summary>
+    /// 게임 전체가 공유하는 정적 값을 처음 값으로 되돌린다. 처음 값은 여기 한 곳에서만 관리한다.
+    /// 플레이 시작 시 자동으로 한 번 불린다. (에디터에서 도메인 리로드를 꺼도 이전 플레이의 값이 남지 않게)
+    /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    public static void ResetStatics()
+    {
+        currentMoney = 200000;
+        moneyValue = 1;
+
+        playerAttack = 3;
+        playerCurrentAttack = playerAttack;
+        playerHealth = 20;
+        playerAddHealth = playerHealth;
+        playerCurrentHealth = playerHealth;
+        playerDefence = 3;
+        playerCurrentDefence = playerDefence;
+
+        enemyAttack = 3;
+        enemyHealth = 17;
+        enemycurrnetHealth = enemyHealth;
+        enemyDefence = 2;
+        enemyMoney = 3;
+
+        bossAttack = 11;
+        bossHealth = 72;
+        bosscurrnetHealth = bossHealth;
+        bossDefence = 10;
+        bossMoney = 18;
+
+        _isPlayerTurn = true;
+        _isGacha = false;
+        _isStoresetting = false;
+        passive_100m = 1;
+        demageBlock = false;
+
+        passive_Critical = false;
+        passive_Bouble = false;
+        passive_Midas = false;
+        passive_Poison = false;
+        passive_Reflect = false;
+        passive_David = false;
+        passive_Boold = false;
+        passive_DemiGod = false;
+        passive_TheKing = false;
+
+        _playerState = PlayerState.INSETTING;
+    }
+    #endregion
+
     protected virtual void Update()
     {
         Move();
@@ -74,15 +121,15 @@ public abstract class Moving : MonoBehaviour
 
     protected virtual void Move()
     {
-        if (_playerState == PlayerState.IDLE && _playerState != PlayerState.INSTORE && _playerState != PlayerState.INSETTING)
+        if (_playerState == PlayerState.IDLE)
         {
-            if (Input.GetKeyDown(KeyCode.W) || 
-                Input.GetKeyDown(KeyCode.A) || 
-                Input.GetKeyDown(KeyCode.S) || 
-                Input.GetKeyDown(KeyCode.D) || 
-                Input.GetKeyDown(KeyCode.DownArrow) || 
-                Input.GetKeyDown(KeyCode.UpArrow) || 
-                Input.GetKeyDown(KeyCode.LeftArrow) || 
+            if (Input.GetKeyDown(KeyCode.W) ||
+                Input.GetKeyDown(KeyCode.A) ||
+                Input.GetKeyDown(KeyCode.S) ||
+                Input.GetKeyDown(KeyCode.D) ||
+                Input.GetKeyDown(KeyCode.DownArrow) ||
+                Input.GetKeyDown(KeyCode.UpArrow) ||
+                Input.GetKeyDown(KeyCode.LeftArrow) ||
                 Input.GetKeyDown(KeyCode.RightArrow))
             {
                 if (_canEnemyMove)

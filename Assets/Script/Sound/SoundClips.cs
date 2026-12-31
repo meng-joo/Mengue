@@ -19,6 +19,12 @@ public class SoundClips : MonoBehaviour
     [SerializeField] public AudioSource _effectAudio;
     [SerializeField] public AudioSource _moveAudio;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetInstance()
+    {
+        instance = null;
+    }
+
     private void Awake()
     {
         instance = this;
@@ -27,8 +33,30 @@ public class SoundClips : MonoBehaviour
     private void Start()
     {
         _audioSource = GetComponent<AudioSource>();
-        StartCoroutine("StartSound");
+        PlayFieldBgm();
     }
+
+    #region 배경음 전환 (다른 스크립트는 문자열 코루틴 대신 이 메서드들을 부른다)
+    public void PlayFieldBgm()
+    {
+        StartCoroutine(StartSound());
+    }
+
+    public void PlayStoreBgm()
+    {
+        StartCoroutine(SetStoreSound());
+    }
+
+    public void PlayBattleBgm()
+    {
+        StartCoroutine(SetBattleSound());
+    }
+
+    public void PlayBossBattleBgm()
+    {
+        StartCoroutine(SetBossBattleSound());
+    }
+    #endregion
 
     IEnumerator StartSound()
     {
@@ -39,7 +67,7 @@ public class SoundClips : MonoBehaviour
             int _random = Random.Range(0, _backgroundSound.Length - 2);
             _audioSource.clip = _backgroundSound[_random];
             _audioSource.Play();
-            yield return new WaitForSeconds(_backgroundSound[_random].length + 20);
+            yield return Waits.Seconds(_backgroundSound[_random].length + 20);
             _isBattle = false;
             _isStore = false;
         }
@@ -55,7 +83,7 @@ public class SoundClips : MonoBehaviour
 
     IEnumerator SetBattleSound()
     {
-        yield return new WaitForSeconds(1f);
+        yield return Waits.Seconds(1f);
 
         _audioSource.Pause();
         _isBattle = true;
@@ -65,13 +93,13 @@ public class SoundClips : MonoBehaviour
         {
             _audioSource.clip = _fightingSound;
             _audioSource.Play();
-            yield return new WaitForSeconds(_fightingSound.length + 1);
+            yield return Waits.Seconds(_fightingSound.length + 1);
         }
     }
 
     IEnumerator SetBossBattleSound()
     {
-        yield return new WaitForSeconds(1f);
+        yield return Waits.Seconds(1f);
 
         _audioSource.Pause();
         _isBattle = true;
@@ -81,8 +109,7 @@ public class SoundClips : MonoBehaviour
         {
             _audioSource.clip = _fightingBossSound;
             _audioSource.Play();
-            yield return new WaitForSeconds(_fightingBossSound.length + 1f);
-
+            yield return Waits.Seconds(_fightingBossSound.length + 1f);
         }
     }
 
@@ -95,7 +122,7 @@ public class SoundClips : MonoBehaviour
         while (_isStore)
         {
             _audioSource.Play();
-            yield return new WaitForSeconds(_StoreSound.length);
+            yield return Waits.Seconds(_StoreSound.length);
         }
     }
 

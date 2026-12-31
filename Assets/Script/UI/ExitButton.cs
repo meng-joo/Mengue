@@ -26,7 +26,7 @@ public class ExitButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
         {
             al.a += 0.2f;
             whiteXImage.color = al;
-            yield return new WaitForSeconds(0.01f);
+            yield return Waits.Seconds(0.01f);
         }
     }
     IEnumerator ExitX()
@@ -37,7 +37,7 @@ public class ExitButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
         {
             al.a -= 0.2f;
             whiteXImage.color = al;
-            yield return new WaitForSeconds(0.01f);
+            yield return Waits.Seconds(0.01f);
         }
     }
 }

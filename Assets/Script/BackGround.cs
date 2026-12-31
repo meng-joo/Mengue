@@ -63,7 +63,7 @@ public class BackGround : MonoBehaviour
                     Instantiate(_groundprefab, new Vector3(j, 0, i), Quaternion.identity);
                 }
             }
-            yield return new WaitForSeconds(0.1f);
+            yield return Waits.Seconds(0.1f);
         }
 
         CreatePlayer();
@@ -81,11 +81,12 @@ public class BackGround : MonoBehaviour
 
     IEnumerator CreateEnemyForCount(int Px, int Pz)
     {
-        int random = Random.Range(1, 11);
+        Random.Range(1, 11); // 값은 쓰지 않지만 난수 순서(적 배치)를 원본과 같게 유지하려고 남긴다
+        WaitForSeconds wait = Waits.Seconds(0.002f);
         for (int i = 0; i < enemycount; i++)
         {
             CreateEnemy(Px, Pz);
-            yield return new WaitForSeconds(0.002f);
+            yield return wait;
         }
 
         CreateBoss(Px, Pz);
@@ -116,14 +117,13 @@ public class BackGround : MonoBehaviour
             }
         }
 
+        // 주의: 목록에는 원본대로 프리팹을 넣는다 (적 이동의 겹침 판정이 이 값에 맞춰져 있다)
         _bossList.Add(boss);
         Instantiate(boss, new Vector3(x, 0, z), Quaternion.Euler(0, 180, 0));
-        boss.gameObject.SetActive(true);
     }
 
     public void CreateEnemy(int Px = 0, int Pz = 0)
     {
-        Debug.Log("적이 생성   적이 생성   적이 생성   적이 생성   적이 생성");
         Enemy enemy = _enemy;
         int z1 = Random.Range(MinZ + 2, -3);
         int z2 = Random.Range(3, MaxZ - 2);
@@ -145,21 +145,20 @@ public class BackGround : MonoBehaviour
             }
         }
 
-        
+        // 주의: 목록에는 원본대로 프리팹을 넣는다 (적 이동의 겹침 판정이 이 값에 맞춰져 있다)
         _enemyList.Add(enemy);
         Instantiate(enemy, new Vector3(x, 0, z), Quaternion.Euler(0, 180, 0));
-        enemy.gameObject.SetActive(true);
     }
 
     public IEnumerator SpawnCoin()
     {
-        yield return new WaitForSeconds(7f);
+        yield return Waits.Seconds(7f);
 
         while (true)
         {
             if (coinCount < maxCoinCount)
             {
-                yield return new WaitForSeconds(coinSpawnDeley);
+                yield return Waits.Seconds(coinSpawnDeley);
                 int x = Random.Range(MinX + 1, MaxX);
                 int z = Random.Range(MinZ + 1, MaxZ - 2);
 
@@ -167,7 +166,7 @@ public class BackGround : MonoBehaviour
                 coinCount++;
             }
 
-            else yield return new WaitForSeconds(coinSpawnDeley * coinSpawnDeley - 7);
+            else yield return Waits.Seconds(coinSpawnDeley * coinSpawnDeley - 7);
         }
     }
 }

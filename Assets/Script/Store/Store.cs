@@ -1,31 +1,9 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
+// 씬(MainGame)의 오브젝트에 붙어 있어 컴포넌트와 level 값은 그대로 둔다.
+// (예전에는 스페이스 키를 누르면 경험치 계산 결과를 콘솔에 찍는 테스트 코드가 들어 있었다)
 public class Store : MonoBehaviour
 {
-    [Range(0,100)]
+    [Range(0, 100)]
     public int level;
-
-    float exppr;
-    float expsi;
-    float sas;
-
-    void Start()
-    {
-        
-    }
-
-
-    void Update()
-    {
-        if(Input.GetKeyDown(KeyCode.Space))
-        {
-
-            exppr = level + ((Mathf.Pow(level * 2, 2) / 2) + level);
-            expsi = level - (Mathf.Log(level, level + 1f));
-
-            Debug.Log($"현 레벨 : {level} 레벨 당 다음 레벨까지 얻어야 하는 exp : {exppr} exp가치 : {expsi}");
-        }
-    }
 }

@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
@@ -32,6 +31,9 @@ public class SkillUI : MonoBehaviour
 
     public int skillLimite;
 
+    private static readonly int _attackHash = Animator.StringToHash("Attack");
+    private static readonly int _healHash = Animator.StringToHash("Heal");
+
     private void Start()
     {
         skillUI = GetComponent<Image>();
@@ -50,13 +52,13 @@ public class SkillUI : MonoBehaviour
     {
         _fightingEnemy = _enemy.GetComponent<Enemy>();
         if (_fightingEnemy == null) _fightingBoss = _enemy.GetComponent<Boss>();
-        StartCoroutine("ShowButtons");
+        StartCoroutine(ShowButtons());
     }
 
     public void ViewSkillUI()
     {
-        Sequence sequence = DOTween.Sequence();
-        _runAwayCost.text = string.Format($"-{Mathf.RoundToInt(Mathf.Max(Moving.currentMoney / runvalue, 1))}$");
+        Sequence sequence = DOTween.Sequence().SetLink(gameObject);
+        _runAwayCost.text = $"-{Mathf.RoundToInt(Mathf.Max(Moving.currentMoney / runvalue, 1))}$";
         sequence.Append(skillUI.transform.DOLocalMoveY(-354f, 1.3f));
         StopCoroutine("WriteText");
         StartCoroutine("WriteText", "당신은 적(을)를 만났습니다!");
@@ -65,7 +67,7 @@ public class SkillUI : MonoBehaviour
 
     public void HideSkillUI()
     {
-        Sequence sequence = DOTween.Sequence();
+        Sequence sequence = DOTween.Sequence().SetLink(gameObject);
 
         sequence.AppendInterval(0.8f);
         sequence.Append(skillUI.transform.DOLocalMoveY(-800, 0.9f));
@@ -77,7 +79,7 @@ public class SkillUI : MonoBehaviour
         if (!_isAttaking && _skillCount[0] > 0)
         {
             StartCoroutine(HideButtons());
-            playerBehave.SetTrigger("Attack");
+            playerBehave.SetTrigger(_attackHash);
             if (_fightingEnemy != null) _fightingEnemy.GetAttack();
             else _fightingBoss.GetAttack();
             EnemyTurn();
@@ -89,10 +91,10 @@ public class SkillUI : MonoBehaviour
         {
             if (_skillCount[0] <= 0)
             {
-                StartCoroutine("WriteText");
+                // 원본은 여기서 진행 중인 타이핑을 멈추지 않고 새 문장을 시작한다 (그대로 유지)
                 StartCoroutine("WriteText", "스킬을 다 소모하였습니다.");
             }
-            else if(!Moving._isPlayerTurn)
+            else if (!Moving._isPlayerTurn)
             {
                 StopCoroutine("WriteText");
                 StartCoroutine("WriteText", "아직 상대 턴입니다.");
@@ -102,18 +104,19 @@ public class SkillUI : MonoBehaviour
 
     public void BackButton()
     {
-        skillPanel.transform.DOLocalMoveX(1250, 0.27f);
+        skillPanel.transform.DOLocalMoveX(1250, 0.27f).SetLink(gameObject);
     }
 
     public void EnemyStateButton()
     {
+        // 적 쪽은 원본대로 이름 없이(코루틴 객체로) 시작한다. StopCoroutine("WriteText")로는 멈추지 않는다.
         if (_fightingEnemy != null) { StopCoroutine("WriteText"); StartCoroutine(WriteText($"이름: 흥행행\n체력: {Moving.enemycurrnetHealth}/{Moving.enemyHealth}\n공격력: {Moving.enemyAttack}\n방어력: {Moving.enemyDefence}\n특징: 어쩔티비 ")); }
         else { StopCoroutine("WriteText"); StartCoroutine("WriteText", $"이름: 뽀스\n체력: {Moving.bosscurrnetHealth}/{Moving.bossHealth}\n공격력: {Moving.bossAttack}\n방어력: {Moving.bossDefence}\n특징: 꽤 쎄다 "); }
     }
 
     public void InputSkillButton()
     {
-        if(!Moving._isPlayerTurn)
+        if (!Moving._isPlayerTurn)
         {
             StopCoroutine("WriteText");
             StartCoroutine("WriteText", "아직 상대 턴입니다.");
@@ -123,7 +126,7 @@ public class SkillUI : MonoBehaviour
             SetCountText();
             StopCoroutine("WriteText");
             StartCoroutine("WriteText", "무엇을 하시겠습니까? ");
-            skillPanel.transform.DOLocalMoveX(670, 0.4f);
+            skillPanel.transform.DOLocalMoveX(670, 0.4f).SetLink(gameObject);
         }
     }
 
@@ -138,12 +141,18 @@ public class SkillUI : MonoBehaviour
         StartCoroutine("WriteText", text);
     }
 
+    /// <summary>
+    /// 문장을 한 글자씩 늘려 가며 보여 준다. 원본과 같이 마지막 글자는 표시되지 않는다.
+    /// (StopCoroutine("WriteText")로 멈출 수 있도록 호출부는 문자열 방식 그대로 둔다)
+    /// </summary>
     public IEnumerator WriteText(string text)
     {
-        for (int i = 0; i < text.Length; i++)
+        char[] chars = text.ToCharArray();
+        WaitForSeconds wait = Waits.Seconds(0.037f);
+        for (int i = 0; i < chars.Length; i++)
         {
-            _stateText.text = string.Format("{0}", text.Substring(0, i));
-            yield return new WaitForSeconds(0.037f);
+            _stateText.SetCharArray(chars, 0, i);
+            yield return wait;
         }
     }
 
@@ -152,15 +161,15 @@ public class SkillUI : MonoBehaviour
         if (!_isAttaking && _skillCount[1] > 0)
         {
             StartCoroutine(HideButtons());
-            playerBehave.SetTrigger("Heal");
+            playerBehave.SetTrigger(_healHash);
             GameObject effect = Instantiate(PlayerBehave.instance._healEffect);
             effect.transform.position = PlayerBehave.instance.transform.position;
             StopCoroutine("WriteText");
             StartCoroutine("WriteText", $"체력을 {Mathf.Min(7, Moving.playerAddHealth - Moving.playerCurrentHealth)}회복 하였습니다.");
             Moving.playerCurrentHealth = Mathf.Min(Moving.playerCurrentHealth + 7, Moving.playerAddHealth);
             _stateUI.UpdateStateText();
-            if (_fightingEnemy != null) _fightingEnemy.StartCoroutine("EnemyAttack", 0);
-            else _fightingBoss.StartCoroutine("EnemyAttack", 0);
+            if (_fightingEnemy != null) _fightingEnemy.EnemyAttack(0);
+            else _fightingBoss.EnemyAttack(0);
             EnemyTurn();
             _skillCount[1]--;
             SetCountText();
@@ -220,6 +229,7 @@ public class SkillUI : MonoBehaviour
     {
         _storeUI.AblingButtons(false);
 
+        // 상점 문장은 원본대로 이전 타이핑을 멈추지 않고 시작한다
         if (Moving.currentMoney < _storeUI.skillPrice[num] / _storeUI.passive_Sale && !Moving.passive_TheKing) { _storeUI.StartCoroutine("ShowStoreBehave", "돈이 부족해요."); return; }
         if (_skillCount[num] >= skillLimite) { _storeUI.StartCoroutine("ShowStoreBehave", $"스킬은 최대 {skillLimite}개까지 살수 있습니다."); return; }
 
@@ -241,28 +251,36 @@ public class SkillUI : MonoBehaviour
 
     private void SetCountText()
     {
-        _skillCountText[0].text = string.Format($"{_skillCount[0]} X");
-        _skillCountText[1].text = string.Format($"{_skillCount[1]} X");
+        _skillCountText[0].text = $"{_skillCount[0]} X";
+        _skillCountText[1].text = $"{_skillCount[1]} X";
     }
 
     public IEnumerator HideButtons()
     {
-        yield return new WaitForSeconds(0.2f);
+        yield return Waits.Seconds(0.2f);
+        WaitForSeconds wait = Waits.Seconds(0.04f);
         for (int i = 0; i < buttons.Length; i++)
         {
-            buttons[i].transform.DOLocalMoveX(1800, 0.18f);
-            yield return new WaitForSeconds(0.04f);
+            buttons[i].transform.DOLocalMoveX(1800, 0.18f).SetLink(gameObject);
+            yield return wait;
         }
+    }
+
+    /// <summary>적·보스가 자기 차례를 마쳤을 때 버튼을 다시 보여 준다.</summary>
+    public void PlayShowButtons()
+    {
+        StartCoroutine(ShowButtons());
     }
 
     public IEnumerator ShowButtons()
     {
-        yield return new WaitForSeconds(0.2f);
-        
+        yield return Waits.Seconds(0.2f);
+
+        WaitForSeconds wait = Waits.Seconds(0.08f);
         for (int i = 0; i < buttons.Length; i++)
         {
-            buttons[i].transform.DOLocalMoveX(680, 0.12f);
-            yield return new WaitForSeconds(0.08f);
+            buttons[i].transform.DOLocalMoveX(680, 0.12f).SetLink(gameObject);
+            yield return wait;
         }
     }
 }

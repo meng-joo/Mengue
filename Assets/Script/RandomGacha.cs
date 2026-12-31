@@ -57,10 +57,10 @@ public class RandomGacha : MonoBehaviour
         {
             alphha.a += 0.02f;
             fadeImage.color = alphha;
-            yield return new WaitForSeconds(0.01f);
+            yield return Waits.Seconds(0.01f);
         }
 
-        yield return new WaitForSeconds(1.2f);
+        yield return Waits.Seconds(1.2f);
 
         RandomItemValue temp = StartGacha();
 
@@ -73,7 +73,7 @@ public class RandomGacha : MonoBehaviour
         count++;
 
         _showGachaItem.image.sprite = idleImage;
-        _showGachaItem.transform.DOLocalMoveY(0, 0.4f);
+        _showGachaItem.transform.DOLocalMoveY(0, 0.4f).SetLink(gameObject);
     }
 
     public RandomItemValue StartGacha()
@@ -90,11 +90,9 @@ public class RandomGacha : MonoBehaviour
             if (selectNum <= weight)
             {
                 RandomItemValue temp = new RandomItemValue(items[i]);
-                //items[i].isactive = true;
                 _playerPassiveData.activeItem[i].isactive = true;
                 total -= items[i].weight;
                 items[i].weight = -1;
-                //items.Remove(items[i]);
                 return temp;
             }
         }
@@ -107,7 +105,7 @@ public class RandomGacha : MonoBehaviour
         Color whitecolor = Color.white;
         pal.a = 0;
 
-        Sequence seq = DOTween.Sequence();
+        Sequence seq = DOTween.Sequence().SetLink(gameObject);
         _showGachaItem.enabled = false;
 
         StartCoroutine(WhiteImage());
@@ -151,7 +149,7 @@ public class RandomGacha : MonoBehaviour
         });
         
         seq.Append(_showGachaItem.transform.DOScale(1, 0.1f));
-        seq.Join(screenWhite.DOFade(0, 0.8f));//.SetEase(Ease.OutQuint);
+        seq.Join(screenWhite.DOFade(0, 0.8f));
         seq.AppendCallback(() => screenWhite.gameObject.SetActive(false));
 
         seq.AppendInterval(1f);
@@ -159,7 +157,7 @@ public class RandomGacha : MonoBehaviour
         seq.AppendCallback(() => 
         {
             _itemName.gameObject.SetActive(true);
-            _itemName.text = string.Format(_name + " ");
+            _itemName.text = _name + " ";
         });
 
         seq.AppendCallback(() =>
@@ -208,7 +206,7 @@ public class RandomGacha : MonoBehaviour
 
             _itemGrade.colorGradient = ver;
 
-            _itemGrade.text = string.Format(_grade + " ");
+            _itemGrade.text = _grade + " ";
         });
         
         seq.Append(_exitButton.transform.DOLocalMoveY(-403, 0.1f));
@@ -222,7 +220,7 @@ public class RandomGacha : MonoBehaviour
         {
             alphaa.a += 0.01f;
             whiteImage.color = alphaa;
-            yield return new WaitForSeconds(0.005f);
+            yield return Waits.Seconds(0.005f);
         }
     }
 
@@ -233,11 +231,11 @@ public class RandomGacha : MonoBehaviour
 
     IEnumerator Exit()
     {
-        _showGachaItem.transform.DOLocalMoveY(-830, 0.18f);
-        _exitButton.transform.DOLocalMoveY(-760, 0.1f);
+        _showGachaItem.transform.DOLocalMoveY(-830, 0.18f).SetLink(gameObject);
+        _exitButton.transform.DOLocalMoveY(-760, 0.1f).SetLink(gameObject);
 
-        yield return new WaitForSeconds(1f);
-        SoundClips.instance.StartCoroutine("SetStoreSound");
+        yield return Waits.Seconds(1f);
+        SoundClips.instance.PlayStoreBgm();
 
         PlayerBehave.instance._storeUI.UpdatePriceText();
 
@@ -246,12 +244,12 @@ public class RandomGacha : MonoBehaviour
         {
             alphha.a -= 0.02f;
             fadeImage.color = alphha;
-            yield return new WaitForSeconds(0.01f);
+            yield return Waits.Seconds(0.01f);
         }
         Moving._isGacha = false;
 
-        _itemName.text = string.Format(" ");
-        _itemGrade.text = string.Format(" ");
+        _itemName.text = " ";
+        _itemGrade.text = " ";
         _showGachaItem.enabled = true;
         fadeImage.gameObject.SetActive(false);
     }

@@ -18,14 +18,14 @@ public class GameClient : MonoBehaviour
     public void StartGame()
     {
         gameObject.SetActive(true);
-        transform.DOScale(Vector3.one, 0.3f).SetEase(Ease.OutQuart);
+        transform.DOScale(Vector3.one, 0.3f).SetEase(Ease.OutQuart).SetLink(gameObject);
         StartCoroutine(ActiveUI());
     }
 
     public void ExitGame()
     {
-        _mengue.text = string.Format("");
-        transform.DOScale(Vector3.zero, 0.2f).SetEase(Ease.OutQuart);
+        _mengue.text = "";
+        transform.DOScale(Vector3.zero, 0.2f).SetEase(Ease.OutQuart).SetLink(gameObject);
         consoleImage.gameObject.SetActive(false);
         gameObject.SetActive(false);
     }
@@ -34,17 +34,17 @@ public class GameClient : MonoBehaviour
     {
         consoleImage.gameObject.SetActive(true);
 
-        yield return new WaitForSeconds(0.5f);
+        yield return Waits.Seconds(0.5f);
 
         for (int i = 0; i < _mengueText.Length; i++)
         {
-            _mengue.text = string.Format("{0}", _mengueText.Substring(0, i));
+            _mengue.text = _mengueText.Substring(0, i);
             _audio.Play();
-            yield return new WaitForSeconds(0.4f);
+            yield return Waits.Seconds(0.4f);
         }
 
         _startbutton.gameObject.SetActive(true);
-        yield return new WaitForSeconds(0.1f);
+        yield return Waits.Seconds(0.1f);
         _exitbutton.gameObject.SetActive(true);
     }
 

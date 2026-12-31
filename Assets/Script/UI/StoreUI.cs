@@ -11,7 +11,6 @@ public class StoreUI : MonoBehaviour
     public Button[] skillPanel;
     private TextMeshProUGUI[] lvText = new TextMeshProUGUI[5];
     private List<Text> priceText = new List<Text>();
-    //private int[] skillLv;
     public int[] price = new int[5];
     private int[] skillLevel = new int[5];
     private TextMeshProUGUI[] skillPricetext = new TextMeshProUGUI[4];
@@ -34,7 +33,6 @@ public class StoreUI : MonoBehaviour
     {
         SetPrice();
         SetLevel();
-        
     }
 
     public void SetLevel()
@@ -50,7 +48,6 @@ public class StoreUI : MonoBehaviour
     {
         for (int i = 0; i < upgradePanel.Length; i++)
         {
-            //Debug.Log(upgradePanel[i].transform.Find("GoldText").GetComponent<Text>().text);
             priceText.Add(upgradePanel[i].transform.Find("GoldText").GetComponent<Text>());
             price[i] = 10;
         }
@@ -93,7 +90,7 @@ public class StoreUI : MonoBehaviour
                 _randomGacha.SetPassiveItem();
                 SoundClips.instance.StopSound();
 
-                SetText($"랜덤 뽑기!");
+                SetText("랜덤 뽑기!");
             }
         }
 
@@ -101,7 +98,7 @@ public class StoreUI : MonoBehaviour
         {
             if (num == 3)
             {
-                SetText($"'왕은 돈을 내지 않습니다' ");
+                SetText("'왕은 돈을 내지 않습니다' ");
                 Moving.playerCurrentHealth = Mathf.Min(Moving.playerCurrentHealth + 15, Moving.playerAddHealth);
             }
 
@@ -110,20 +107,20 @@ public class StoreUI : MonoBehaviour
                 Moving._isGacha = true;
                 _randomGacha.SetPassiveItem();
 
-                SetText($"랜덤 뽑기!");
+                SetText("랜덤 뽑기!");
             }
         }
     }
 
     public void SetStoreUI()
     {
-        Sequence seq = DOTween.Sequence();
+        Sequence seq = DOTween.Sequence().SetLink(gameObject);
 
         Moving._isStoresetting = true;
         _playerCoin.text = string.Format("{0}＄", Moving.currentMoney);
 
         skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, Moving.moneyValue * Moving.moneyValue * 3.6f));
-        skillPricetext[2].text = string.Format($"$ {skillPrice[2] / passive_Sale}");
+        skillPricetext[2].text = $"$ {skillPrice[2] / passive_Sale}";
 
         seq.Append(transform.DOLocalMoveY(14, 0.4f));
         for (int i = 0; i < upgradePanel.Length; i++)
@@ -140,14 +137,14 @@ public class StoreUI : MonoBehaviour
         seq.AppendCallback(() => Moving._isStoresetting = false);
         UpdatePriceText();
 
-        SetText($"어서오세요~~~!");
+        SetText("어서오세요~~~!");
     }
 
     public void GetBackStoreUI()
     {
-        Sequence seq = DOTween.Sequence();
+        Sequence seq = DOTween.Sequence().SetLink(gameObject);
 
-        SoundClips.instance.StartCoroutine("StartSound");
+        SoundClips.instance.PlayFieldBgm();
 
         for (int i = 0; i < upgradePanel.Length; i++)
         {
@@ -180,17 +177,17 @@ public class StoreUI : MonoBehaviour
             Moving.currentMoney -= price[num] / passive_Sale;
             price[num] += Mathf.RoundToInt(price[num] / passive_Sale * 0.24f);
             skillLevel[num]++;
-            lvText[num].text = string.Format($"Lv.{skillLevel[num]}");
-            priceText[num].text = string.Format($"$ {price[num]/ passive_Sale}");
+            lvText[num].text = $"Lv.{skillLevel[num]}";
+            priceText[num].text = $"$ {price[num] / passive_Sale}";
             skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, Moving.moneyValue * Moving.moneyValue * 3.6f));
-            skillPricetext[2].text = string.Format($"$ {skillPrice[2] / passive_Sale}");
+            skillPricetext[2].text = $"$ {skillPrice[2] / passive_Sale}";
             _playerCoin.text = string.Format("{0}＄", Moving.currentMoney);
         }
         else
         {
-            SetText($"'왕은 돈을 내지 않습니다' ");
+            SetText("'왕은 돈을 내지 않습니다' ");
             skillLevel[num]++;
-            lvText[num].text = string.Format($"Lv.{skillLevel[num]}");
+            lvText[num].text = $"Lv.{skillLevel[num]}";
         }
         AblingButtons(true);
         UpgradeState(num);
@@ -232,7 +229,7 @@ public class StoreUI : MonoBehaviour
 
     IEnumerator SetIdle(float value)
     {
-        yield return new WaitForSeconds(value);
+        yield return Waits.Seconds(value);
         if (!_ischatting)
         {
             if (!Moving.passive_TheKing) SetText("어떤게 좋으신가요? ");
@@ -259,13 +256,19 @@ public class StoreUI : MonoBehaviour
         StartCoroutine("ShowStoreBehave", text);
     }
 
+    /// <summary>
+    /// 상점 문장을 한 글자씩 늘려 가며 보여 준다. 원본과 같이 마지막 글자는 표시되지 않는다.
+    /// (StopCoroutine("ShowStoreBehave")로 멈출 수 있도록 호출부는 문자열 방식 그대로 둔다)
+    /// </summary>
     IEnumerator ShowStoreBehave(string text)
     {
         _ischatting = true;
-        for (int i = 0; i < text.Length; i++)
+        char[] chars = text.ToCharArray();
+        WaitForSeconds wait = Waits.Seconds(0.05f);
+        for (int i = 0; i < chars.Length; i++)
         {
-            _storeBuyPanelText.text = string.Format(text.Substring(0, i));
-            yield return new WaitForSeconds(0.05f);
+            _storeBuyPanelText.SetCharArray(chars, 0, i);
+            yield return wait;
         }
         _ischatting = false;
 
@@ -277,12 +280,12 @@ public class StoreUI : MonoBehaviour
         skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, Moving.moneyValue * Moving.moneyValue * 3.6f));
         for (int i = 0; i < priceText.Count; i++)
         {
-            priceText[i].text = string.Format($"$ {price[i] / passive_Sale}");
+            priceText[i].text = $"$ {price[i] / passive_Sale}";
         }
 
-        for(int i = 0;i< skillPanel.Length;i++)
+        for (int i = 0; i < skillPanel.Length; i++)
         {
-            skillPricetext[i].text = string.Format($"$ {skillPrice[i]/passive_Sale}");
+            skillPricetext[i].text = $"$ {skillPrice[i] / passive_Sale}";
         }
     }
 }

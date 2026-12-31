@@ -1,8 +1,5 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
-using DG.Tweening;
 using TMPro;
 using UnityEngine.SceneManagement;
 
@@ -30,20 +27,30 @@ public class PlayerBehave : Moving
     public static PlayerBehave instance;
 
     public BattleEffect _battleEffect;
-    private bool[] isPassiveOn = new bool[20];
 
     public BackGround _backGround;
 
     public Canvas[] _canvas;
     public Camera _battleCam;
 
+    #region 애니메이터 파라미터
+    private static readonly int _battleHash = Animator.StringToHash("Battle");
+    private static readonly int _noBattleHash = Animator.StringToHash("NoBattle");
+    private static readonly int _getHitHash = Animator.StringToHash("GetHit");
+    private bool _hasGetHitParameter;
+    #endregion
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetInstance()
+    {
+        instance = null;
+    }
+
     private void Awake()
     {
         instance = this;
 
-        Debug.Log("전에 백그라운드" + _backGround);
-        if (_backGround == null) _backGround = FindObjectOfType<BackGround>();
-        Debug.Log("후에 백그라운드" + _backGround);
+        if (_backGround == null) _backGround = FindAnyObjectByType<BackGround>();
     }
 
     private void Start()
@@ -53,18 +60,20 @@ public class PlayerBehave : Moving
         _passiveData = transform.Find("PassiveData").GetComponent<PassiveData>();
         ani = GetComponent<Animator>();
         _boxCollider = GetComponent<BoxCollider>();
-        for (int i = 0; i < isPassiveOn.Length; i++)
+
+        AnimatorControllerParameter[] parameters = ani.parameters;
+        for (int i = 0; i < parameters.Length; i++)
         {
-            isPassiveOn[i] = false;
+            if (parameters[i].nameHash == _getHitHash) _hasGetHitParameter = true;
         }
     }
 
     protected override void Move()
     {
         base.Move();
-        if(_playerState == PlayerState.INSTORE && !_isGacha && !_isStoresetting)
+        if (_playerState == PlayerState.INSTORE && !_isGacha && !_isStoresetting)
         {
-            if(Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
             {
                 ExitStoreButton();
             }
@@ -84,14 +93,15 @@ public class PlayerBehave : Moving
         playerCurrentDefence = playerDefence;
         playerCurrentAttack = playerAttack;
 
-        for (int i = 0; i < _passiveData.activeItem.Count; i++) {
-            if(_passiveData.activeItem[i].isactive == true)
+        for (int i = 0; i < _passiveData.activeItem.Count; i++)
+        {
+            if (_passiveData.activeItem[i].isactive == true)
             {
                 if (i == 0)
                 {
                     playerCurrentAttack = Mathf.RoundToInt(playerAttack * 1.15f);
                 }
-                else if(i == 1)
+                else if (i == 1)
                 {
                     int Ran = Random.Range(0, 3);
                     switch (Ran)
@@ -117,7 +127,7 @@ public class PlayerBehave : Moving
                     playerCurrentHealth += Mathf.RoundToInt(playerHealth * 0.2f);
                     playerCurrentHealth = playerCurrentHealth > playerAddHealth ? playerAddHealth : playerCurrentHealth;
                 }
-                else if (i == 4) // 
+                else if (i == 4) //
                 {
                     _skillUI.runvalue = 5;
                 }
@@ -209,41 +219,23 @@ public class PlayerBehave : Moving
             return;
         }
 
-        Debug.Log($"{vertical}, {horizontal}");
-
         Vector3 inputTransform = new Vector3(horizontal, 0, vertical);
         if (inputTransform != Vector3.zero) transform.rotation = Quaternion.LookRotation(inputTransform);
 
         inputTransform.y = 0;
-        
-        if(transform.position.x + inputTransform.x >= BackGround.MaxX || transform.position.x + inputTransform.x <= BackGround.MinX || transform.position.z + inputTransform.z >= BackGround.MaxZ || transform.position.z + inputTransform.z <= BackGround.MinZ)
+
+        Vector3 position = transform.position;
+        if (position.x + inputTransform.x >= BackGround.MaxX || position.x + inputTransform.x <= BackGround.MinX || position.z + inputTransform.z >= BackGround.MaxZ || position.z + inputTransform.z <= BackGround.MinZ)
         {
             return;
         }
 
         characterController.Move(inputTransform);
     }
-    
-    //private void OnGUI()
-    //{
-    //    var labelStyle1 = new GUIStyle();
-    //    var labelStyle2 = new GUIStyle();
-    //    labelStyle1.fontSize = 20;
-    //    labelStyle2.fontSize = 15;
-    //    labelStyle1.normal.textColor = Color.red;
-    //    labelStyle2.normal.textColor = Color.yellow;
-    //    GUILayout.Label("\n\n현재 플레이어의 공격력 : " + playerCurrentAttack, labelStyle1);
-    //    GUILayout.Label("현재 플레이어의 방어력 : " + playerCurrentDefence, labelStyle1);
-    //    GUILayout.Label("현재 플레이어의 체력 : " + playerCurrentHealth, labelStyle1);
-    //    //캐릭터 현재 돈
-    //    GUILayout.Label("현재 가진 돈 : " + currentMoney, labelStyle2);
-    //    //현재 돈의 가치
-    //    GUILayout.Label("현재 돈의 가치 : " + moneyValue, labelStyle2);
-    //}
 
     private void OnTriggerEnter(Collider collison)
     {
-        if(collison.tag == "Coin")
+        if (collison.CompareTag("Coin"))
         {
             _backGround.coinCount = _backGround.coinCount - 1;
             SoundClips.instance.EffectSound(0);
@@ -255,24 +247,24 @@ public class PlayerBehave : Moving
             Destroy(collison.gameObject);
             _stateUI.UpdateStateText();
         }
-        if (collison.tag == "Enemy")
+        if (collison.CompareTag("Enemy"))
         {
             SetBattle(collison.gameObject, 0);
-            collison.gameObject.transform.parent.GetComponent<Enemy>().StartBattle(gameObject);
+            collison.transform.parent.GetComponent<Enemy>().StartBattle(gameObject);
         }
-        else if(collison.tag == "Boss")
+        else if (collison.CompareTag("Boss"))
         {
             SetBattle(collison.gameObject, 1);
-            collison.gameObject.transform.parent.GetComponent<Boss>().StartBattle(gameObject);
+            collison.transform.parent.GetComponent<Boss>().StartBattle(gameObject);
         }
-        if(collison.tag == "Store")
+        if (collison.CompareTag("Store"))
         {
             _backGround.StopCoroutine("SpawnCoin");
             _playerState = PlayerState.INSTORE;
-            SoundClips.instance.StartCoroutine("SetStoreSound");
+            SoundClips.instance.PlayStoreBgm();
             _storeUI._skillCountText[0].text = string.Format("{0}/{1}", _skillUI._skillCount[0], _skillUI.skillLimite);
             _storeUI._skillCountText[1].text = string.Format("{0}/{1}", _skillUI._skillCount[1], _skillUI.skillLimite);
-            StartCoroutine(PlayerInStore());
+            _storeUI.SetStoreUI();
             _stateUI.UpdateStateText();
         }
     }
@@ -284,7 +276,6 @@ public class PlayerBehave : Moving
         _skillUI.SetEnemy(g.transform.parent.gameObject);
         _enemy = g.gameObject;
         if (passive_Bouble) demageBlock = true;
-        //_currentEnemy = _enemy.transform.parent.GetComponent<Enemy>();
         StartCoroutine(PlayerFindEnemyToBattle(i));
     }
 
@@ -293,39 +284,40 @@ public class PlayerBehave : Moving
         exclamationMark.gameObject.SetActive(true);
         SoundClips.instance.EffectSound(6);
 
-        yield return new WaitForSeconds(1f);
+        yield return Waits.Seconds(1f);
 
         _battleEffect.SetProfile(i);
-        if (i == 0) SoundClips.instance.StartCoroutine("SetBattleSound");
-        else SoundClips.instance.StartCoroutine("SetBossBattleSound");
+        if (i == 0) SoundClips.instance.PlayBattleBgm();
+        else SoundClips.instance.PlayBossBattleBgm();
 
-        yield return new WaitForSeconds(5f);
+        yield return Waits.Seconds(5f);
 
         characterController.enabled = false;
         exclamationMark.gameObject.SetActive(false);
         _battleCamera.gameObject.SetActive(true);
         SetBattleCanvasCamera();
         StartBattle(i);
-        ani.SetTrigger("Battle");
+        ani.SetTrigger(_battleHash);
         _skillUI.ViewSkillUI();
-    }
-
-    IEnumerator PlayerInStore()
-    {
-        _storeUI.SetStoreUI();
-
-        yield return null;
     }
 
     private void StartBattle(int i)
     {
-        Debug.Log(transform.position);
         transform.position += new Vector3(0, 0.5f, 0);
-        Quaternion quaternion = Quaternion.Euler(new Vector3(75f , 0f , 0f));
+        Quaternion quaternion = Quaternion.Euler(new Vector3(75f, 0f, 0f));
         if (i == 0) transform.LookAt(_enemy.transform);
         else transform.LookAt(_enemy.transform.position - new Vector3(0, 0.8f, 0f));
         transform.rotation *= quaternion;
-        Debug.Log(transform.position);
+    }
+
+    /// <summary>
+    /// 적에게 맞았을 때의 애니메이션 트리거.
+    /// 현재 Player 애니메이터에는 "GetHit" 파라미터가 없어 원본에서도 경고만 찍히고 아무 일도 일어나지 않았다.
+    /// 파라미터가 있을 때만 호출해 경고 로그를 없앤다. (애니메이터에 파라미터를 추가하면 그대로 동작한다)
+    /// </summary>
+    public void PlayGetHit()
+    {
+        if (_hasGetHitParameter) ani.SetTrigger(_getHitHash);
     }
 
     public void PlayerDead()
@@ -336,7 +328,7 @@ public class PlayerBehave : Moving
 
     public void ChangeStateToMove()
     {
-        if(_playerState == PlayerState.IDLE)
+        if (_playerState == PlayerState.IDLE)
         {
             _playerState = PlayerState.MOVING;
             return;
@@ -352,18 +344,18 @@ public class PlayerBehave : Moving
     IEnumerator EndBattleSettting()
     {
         _skillUI.HideSkillUI();
-        yield return new WaitForSeconds(1.8f);
+        yield return Waits.Seconds(1.8f);
         _battleCamera.gameObject.SetActive(false);
         SetMainCanvasCamera();
         Vector3 currentPos = new Vector3(Mathf.RoundToInt(transform.position.x), 0, Mathf.RoundToInt(transform.position.z));
-        ani.ResetTrigger("Battle");
-        ani.SetTrigger("NoBattle");
+        ani.ResetTrigger(_battleHash);
+        ani.SetTrigger(_noBattleHash);
         _boxCollider.enabled = true;
-        SoundClips.instance.StartCoroutine("StartSound");
+        SoundClips.instance.PlayFieldBgm();
 
         if (passive_Bouble) demageBlock = true;
 
-        yield return new WaitForSeconds(0.9f);
+        yield return Waits.Seconds(0.9f);
         transform.localPosition = currentPos;
         transform.rotation = Quaternion.Euler(new Vector3(0f, 180f, 0f));
         characterController.enabled = true;
@@ -377,7 +369,7 @@ public class PlayerBehave : Moving
 
     void SetBattleCanvasCamera()
     {
-        for(int i=0;i<_canvas.Length;i++)
+        for (int i = 0; i < _canvas.Length; i++)
         {
             _canvas[i].worldCamera = _battleCam;
         }
@@ -385,9 +377,10 @@ public class PlayerBehave : Moving
 
     void SetMainCanvasCamera()
     {
+        Camera main = Camera.main;
         for (int i = 0; i < _canvas.Length; i++)
         {
-            _canvas[i].worldCamera = Camera.main;
+            _canvas[i].worldCamera = main;
         }
     }
 }

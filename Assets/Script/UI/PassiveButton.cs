@@ -13,7 +13,7 @@ public class PassiveButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
     {
         if (itemData == null) return;
         randomGacha.skillExplanText.gameObject.SetActive(true);
-        randomGacha.skillExplanText.text = string.Format("{0}", itemData.itemText);
+        randomGacha.skillExplanText.text = itemData.itemText;
     }
 
     public void OnPointerExit(PointerEventData eventData)

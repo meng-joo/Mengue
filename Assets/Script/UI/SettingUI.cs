@@ -46,8 +46,8 @@ public class SettingUI : MonoBehaviour
     public void OnClickExitButton()
     {
         Moving._playerState = Moving.PlayerState.IDLE;
-        transform.DOLocalMoveX(1920, 0.2f);
-        if(PlayerBehave.instance != null) PlayerBehave.instance._backGround.StartCoroutine("SpawnCoin");
+        transform.DOLocalMoveX(1920, 0.2f).SetLink(gameObject);
+        if (PlayerBehave.instance != null) PlayerBehave.instance._backGround.StartCoroutine("SpawnCoin");
     }
 
     public void OnClickSettingButton()
@@ -74,17 +74,6 @@ public class SettingUI : MonoBehaviour
             sound = -40 + _soundFillImage[0].fillAmount * 40;
             masterMixer.SetFloat("Background", sound);
         }
-
-        //_soundFillImage[0].fillAmount += 1 / 8f;
-
-        //sound = -40 + _soundFillImage[0].fillAmount * 40;
-
-        //if (masterMixer.SetFloat("Background", -80))
-        //{
-        //    masterMixer.SetFloat("Background", -40);
-        //}
-
-        //masterMixer.SetFloat("Background", sound);
     }
 
     public void DECBGBTN()
