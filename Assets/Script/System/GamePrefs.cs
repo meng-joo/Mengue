@@ -13,8 +13,10 @@ public static class GamePrefs
     public const string Width = "display.width";
     public const string Height = "display.height";
     public const string VSync = "display.vsync";
+    public const string AudioBgm = "audio.bgm";
+    public const string AudioEffect = "audio.effect";
 
-    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync };
+    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync, AudioBgm, AudioEffect };
     #endregion
 
     public static bool HasKey(string key)
