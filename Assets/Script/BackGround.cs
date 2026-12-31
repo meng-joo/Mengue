@@ -1,4 +1,4 @@
-using System.Collections;
+锘縰sing System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -123,7 +123,7 @@ public class BackGround : MonoBehaviour
 
     public void CreateEnemy(int Px = 0, int Pz = 0)
     {
-        Debug.Log("利捞 积己   利捞 积己   利捞 积己   利捞 积己   利捞 积己");
+        Debug.Log("鞝侅澊 靸濎劚   鞝侅澊 靸濎劚   鞝侅澊 靸濎劚   鞝侅澊 靸濎劚   鞝侅澊 靸濎劚");
         Enemy enemy = _enemy;
         int z1 = Random.Range(MinZ + 2, -3);
         int z2 = Random.Range(3, MaxZ - 2);

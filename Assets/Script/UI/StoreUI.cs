@@ -1,4 +1,4 @@
-using System.Collections;
+ï»¿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -73,17 +73,17 @@ public class StoreUI : MonoBehaviour
     public void BuySkills(int num)
     {
         AblingButtons(false);
-        if (Moving.currentMoney < skillPrice[num] / passive_Sale && !Moving.passive_TheKing) { SetText("µ·ÀÌ ºÎÁ·ÇÕ´Ï´Ù "); return; }
-        if (Moving.playerCurrentHealth == Moving.playerAddHealth && num == 3) { SetText("ÀÌ¹Ì ÃÖ´ëÃ¼·ÂÀÔ´Ï´Ù."); return; }
-        if (_randomGacha.count > 4 && num == 2) { SetText("¾ÆÀÌÅÛÀÌ °¡µæÃ¡½À´Ï´Ù."); return; }
+        if (Moving.currentMoney < skillPrice[num] / passive_Sale && !Moving.passive_TheKing) { SetText("ëˆì´ ë¶€ì¡±í•©ë‹ˆë‹¤ "); return; }
+        if (Moving.playerCurrentHealth == Moving.playerAddHealth && num == 3) { SetText("ì´ë¯¸ ìµœëŒ€ì²´ë ¥ì…ë‹ˆë‹¤."); return; }
+        if (_randomGacha.count > 4 && num == 2) { SetText("ì•„ì´í…œì´ ê°€ë“ì°¼ìŠµë‹ˆë‹¤."); return; }
 
         if (!Moving.passive_TheKing)
         {
             Moving.currentMoney -= skillPrice[num] / passive_Sale;
-            _playerCoin.text = string.Format("{0}£¤", Moving.currentMoney);
+            _playerCoin.text = string.Format("{0}ï¼„", Moving.currentMoney);
             if (num == 3)
             {
-                SetText($"Ã¼·ÂÀ» {Mathf.Min(Moving.playerAddHealth - Moving.playerCurrentHealth, 15)}¸¸Å­ È¸º¹ÇÏ¿´½À´Ï´Ù.");
+                SetText($"ì²´ë ¥ì„ {Mathf.Min(Moving.playerAddHealth - Moving.playerCurrentHealth, 15)}ë§Œí¼ íšŒë³µí•˜ì˜€ìŠµë‹ˆë‹¤.");
                 Moving.playerCurrentHealth = Mathf.Min(Moving.playerCurrentHealth + 15, Moving.playerAddHealth);
             }
 
@@ -93,7 +93,7 @@ public class StoreUI : MonoBehaviour
                 _randomGacha.SetPassiveItem();
                 SoundClips.instance.StopSound();
 
-                SetText($"·£´ı »Ì±â!");
+                SetText($"ëœë¤ ë½‘ê¸°!");
             }
         }
 
@@ -101,7 +101,7 @@ public class StoreUI : MonoBehaviour
         {
             if (num == 3)
             {
-                SetText($"'¿ÕÀº µ·À» ³»Áö ¾Ê½À´Ï´Ù' ");
+                SetText($"'ì™•ì€ ëˆì„ ë‚´ì§€ ì•ŠìŠµë‹ˆë‹¤' ");
                 Moving.playerCurrentHealth = Mathf.Min(Moving.playerCurrentHealth + 15, Moving.playerAddHealth);
             }
 
@@ -110,7 +110,7 @@ public class StoreUI : MonoBehaviour
                 Moving._isGacha = true;
                 _randomGacha.SetPassiveItem();
 
-                SetText($"·£´ı »Ì±â!");
+                SetText($"ëœë¤ ë½‘ê¸°!");
             }
         }
     }
@@ -120,7 +120,7 @@ public class StoreUI : MonoBehaviour
         Sequence seq = DOTween.Sequence();
 
         Moving._isStoresetting = true;
-        _playerCoin.text = string.Format("{0}£¤", Moving.currentMoney);
+        _playerCoin.text = string.Format("{0}ï¼„", Moving.currentMoney);
 
         skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, Moving.moneyValue * Moving.moneyValue * 3.6f));
         skillPricetext[2].text = string.Format($"$ {skillPrice[2] / passive_Sale}");
@@ -140,7 +140,7 @@ public class StoreUI : MonoBehaviour
         seq.AppendCallback(() => Moving._isStoresetting = false);
         UpdatePriceText();
 
-        SetText($"¾î¼­¿À¼¼¿ä~~~!");
+        SetText($"ì–´ì„œì˜¤ì„¸ìš”~~~!");
     }
 
     public void GetBackStoreUI()
@@ -169,11 +169,11 @@ public class StoreUI : MonoBehaviour
         AblingButtons(false);
         if (Moving.currentMoney < price[num] / passive_Sale && !Moving.passive_TheKing)
         {
-            SetText("µ·ÀÌ ¸ğÀÚ¶ø´Ï´Ù!!");
+            SetText("ëˆì´ ëª¨ìëë‹ˆë‹¤!!");
             return;
         }
 
-        if (skillLevel[num] > 150) { SetText("ÃÖ´ë ·¹º§ÀÔ´Ï´Ù."); return; }
+        if (skillLevel[num] > 150) { SetText("ìµœëŒ€ ë ˆë²¨ì…ë‹ˆë‹¤."); return; }
 
         if(!Moving.passive_TheKing)
         {
@@ -184,11 +184,11 @@ public class StoreUI : MonoBehaviour
             priceText[num].text = string.Format($"$ {price[num]/ passive_Sale}");
             skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, Moving.moneyValue * Moving.moneyValue * 3.6f));
             skillPricetext[2].text = string.Format($"$ {skillPrice[2] / passive_Sale}");
-            _playerCoin.text = string.Format("{0}£¤", Moving.currentMoney);
+            _playerCoin.text = string.Format("{0}ï¼„", Moving.currentMoney);
         }
         else
         {
-            SetText($"'¿ÕÀº µ·À» ³»Áö ¾Ê½À´Ï´Ù' ");
+            SetText($"'ì™•ì€ ëˆì„ ë‚´ì§€ ì•ŠìŠµë‹ˆë‹¤' ");
             skillLevel[num]++;
             lvText[num].text = string.Format($"Lv.{skillLevel[num]}");
         }
@@ -198,10 +198,10 @@ public class StoreUI : MonoBehaviour
 
     public void UpgradeState(int num)
     {
-        if (num == 0) { PlayerBehave.playerAttack += 2; SetText("°ø°İ·ÂÀÌ 2¿Ã¶ó°¬½À´Ï´Ù."); }
-        else if (num == 1) { PlayerBehave.playerHealth += 10; PlayerBehave.playerCurrentHealth += 10; SetText("Ã¼·ÂÀÌ 10¿Ã¶ó°¬½À´Ï´Ù."); }
-        else if (num == 2) { PlayerBehave.moneyValue += 1; SetText("µ·°¡Ä¡°¡ 1¿Ã¶ó°¬½À´Ï´Ù."); }
-        else if (num == 3) { PlayerBehave.playerDefence += 1; SetText("¹æ¾î·ÂÀÌ 1¿Ã¶ó°¬½À´Ï´Ù."); }
+        if (num == 0) { PlayerBehave.playerAttack += 2; SetText("ê³µê²©ë ¥ì´ 2ì˜¬ë¼ê°”ìŠµë‹ˆë‹¤."); }
+        else if (num == 1) { PlayerBehave.playerHealth += 10; PlayerBehave.playerCurrentHealth += 10; SetText("ì²´ë ¥ì´ 10ì˜¬ë¼ê°”ìŠµë‹ˆë‹¤."); }
+        else if (num == 2) { PlayerBehave.moneyValue += 1; SetText("ëˆê°€ì¹˜ê°€ 1ì˜¬ë¼ê°”ìŠµë‹ˆë‹¤."); }
+        else if (num == 3) { PlayerBehave.playerDefence += 1; SetText("ë°©ì–´ë ¥ì´ 1ì˜¬ë¼ê°”ìŠµë‹ˆë‹¤."); }
         else if (num == 4)
         {
             Moving.enemyHealth += Mathf.RoundToInt(Moving.enemyHealth * 0.18f);
@@ -214,7 +214,7 @@ public class StoreUI : MonoBehaviour
             Moving.bossAttack += Mathf.RoundToInt(Moving.enemyAttack * 0.4f);
             Moving.bossMoney += 3;
 
-            SetText("ÀûÀÌ °­È­µÇ¾ú½À´Ï´Ù.");
+            SetText("ì ì´ ê°•í™”ë˜ì—ˆìŠµë‹ˆë‹¤.");
             if (skillLevel[num] % 11 == 10)
             {
                 _backGround.CreateEnemy();
@@ -235,8 +235,8 @@ public class StoreUI : MonoBehaviour
         yield return new WaitForSeconds(value);
         if (!_ischatting)
         {
-            if (!Moving.passive_TheKing) SetText("¾î¶²°Ô ÁÁÀ¸½Å°¡¿ä? ");
-            else SetText("'¿ÕÀº µ·À» ³»Áö ¾Ê½À´Ï´Ù' ");
+            if (!Moving.passive_TheKing) SetText("ì–´ë–¤ê²Œ ì¢‹ìœ¼ì‹ ê°€ìš”? ");
+            else SetText("'ì™•ì€ ëˆì„ ë‚´ì§€ ì•ŠìŠµë‹ˆë‹¤' ");
         }
     }
 

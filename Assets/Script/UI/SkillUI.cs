@@ -1,4 +1,4 @@
-using System.Collections;
+ï»¿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
@@ -59,8 +59,8 @@ public class SkillUI : MonoBehaviour
         _runAwayCost.text = string.Format($"-{Mathf.RoundToInt(Mathf.Max(Moving.currentMoney / runvalue, 1))}$");
         sequence.Append(skillUI.transform.DOLocalMoveY(-354f, 1.3f));
         StopCoroutine("WriteText");
-        StartCoroutine("WriteText", "´ç½ÅÀº Àû(À»)¸¦ ¸¸³µ½À´Ï´Ù!");
-        //´Ù¸¥ ½ºÅ³À» ´õ ¶ç¾îÁÖ±â À§ÇØ ½ÃÄö½º ±¸ÇöÇØ¾ßÇÔ
+        StartCoroutine("WriteText", "ë‹¹ì‹ ì€ ì (ì„)ë¥¼ ë§Œë‚¬ìŠµë‹ˆë‹¤!");
+        //ë‹¤ë¥¸ ìŠ¤í‚¬ì„ ë” ë„ì–´ì£¼ê¸° ìœ„í•´ ì‹œí€€ìŠ¤ êµ¬í˜„í•´ì•¼í•¨
     }
 
     public void HideSkillUI()
@@ -69,7 +69,7 @@ public class SkillUI : MonoBehaviour
 
         sequence.AppendInterval(0.8f);
         sequence.Append(skillUI.transform.DOLocalMoveY(-800, 0.9f));
-        //´Ù¸¥ ½ºÅ³À» ´õ ¶ç¾îÁÖ±â À§ÇØ ½ÃÄö½º ±¸ÇöÇØ¾ßÇÔ
+        //ë‹¤ë¥¸ ìŠ¤í‚¬ì„ ë” ë„ì–´ì£¼ê¸° ìœ„í•´ ì‹œí€€ìŠ¤ êµ¬í˜„í•´ì•¼í•¨
     }
 
     public void AttackButton()
@@ -84,18 +84,18 @@ public class SkillUI : MonoBehaviour
             _skillCount[0]--;
             SetCountText();
         }
-        //Dotext°¡ ÅØ½ºÆ® ¸Ş½¬ ÇÁ·Î¿¡ ¾ø¾î...
+        //Dotextê°€ í…ìŠ¤íŠ¸ ë©”ì‰¬ í”„ë¡œì— ì—†ì–´...
         else
         {
             if (_skillCount[0] <= 0)
             {
                 StartCoroutine("WriteText");
-                StartCoroutine("WriteText", "½ºÅ³À» ´Ù ¼Ò¸ğÇÏ¿´½À´Ï´Ù.");
+                StartCoroutine("WriteText", "ìŠ¤í‚¬ì„ ë‹¤ ì†Œëª¨í•˜ì˜€ìŠµë‹ˆë‹¤.");
             }
             else if(!Moving._isPlayerTurn)
             {
                 StopCoroutine("WriteText");
-                StartCoroutine("WriteText", "¾ÆÁ÷ »ó´ë ÅÏÀÔ´Ï´Ù.");
+                StartCoroutine("WriteText", "ì•„ì§ ìƒëŒ€ í„´ì…ë‹ˆë‹¤.");
             }
         }
     }
@@ -107,8 +107,8 @@ public class SkillUI : MonoBehaviour
 
     public void EnemyStateButton()
     {
-        if (_fightingEnemy != null) { StopCoroutine("WriteText"); StartCoroutine(WriteText($"ÀÌ¸§: ÈïÇàÇà\nÃ¼·Â: {Moving.enemycurrnetHealth}/{Moving.enemyHealth}\n°ø°İ·Â: {Moving.enemyAttack}\n¹æ¾î·Â: {Moving.enemyDefence}\nÆ¯Â¡: ¾îÂ¿Æ¼ºñ ")); }
-        else { StopCoroutine("WriteText"); StartCoroutine("WriteText", $"ÀÌ¸§: »Ç½º\nÃ¼·Â: {Moving.bosscurrnetHealth}/{Moving.bossHealth}\n°ø°İ·Â: {Moving.bossAttack}\n¹æ¾î·Â: {Moving.bossDefence}\nÆ¯Â¡: ²Ï ½ê´Ù "); }
+        if (_fightingEnemy != null) { StopCoroutine("WriteText"); StartCoroutine(WriteText($"ì´ë¦„: í¥í–‰í–‰\nì²´ë ¥: {Moving.enemycurrnetHealth}/{Moving.enemyHealth}\nê³µê²©ë ¥: {Moving.enemyAttack}\në°©ì–´ë ¥: {Moving.enemyDefence}\níŠ¹ì§•: ì–´ì©”í‹°ë¹„ ")); }
+        else { StopCoroutine("WriteText"); StartCoroutine("WriteText", $"ì´ë¦„: ë½€ìŠ¤\nì²´ë ¥: {Moving.bosscurrnetHealth}/{Moving.bossHealth}\nê³µê²©ë ¥: {Moving.bossAttack}\në°©ì–´ë ¥: {Moving.bossDefence}\níŠ¹ì§•: ê½¤ ì„ë‹¤ "); }
     }
 
     public void InputSkillButton()
@@ -116,13 +116,13 @@ public class SkillUI : MonoBehaviour
         if(!Moving._isPlayerTurn)
         {
             StopCoroutine("WriteText");
-            StartCoroutine("WriteText", "¾ÆÁ÷ »ó´ë ÅÏÀÔ´Ï´Ù.");
+            StartCoroutine("WriteText", "ì•„ì§ ìƒëŒ€ í„´ì…ë‹ˆë‹¤.");
         }
         else
         {
             SetCountText();
             StopCoroutine("WriteText");
-            StartCoroutine("WriteText", "¹«¾ùÀ» ÇÏ½Ã°Ú½À´Ï±î? ");
+            StartCoroutine("WriteText", "ë¬´ì—‡ì„ í•˜ì‹œê² ìŠµë‹ˆê¹Œ? ");
             skillPanel.transform.DOLocalMoveX(670, 0.4f);
         }
     }
@@ -156,7 +156,7 @@ public class SkillUI : MonoBehaviour
             GameObject effect = Instantiate(PlayerBehave.instance._healEffect);
             effect.transform.position = PlayerBehave.instance.transform.position;
             StopCoroutine("WriteText");
-            StartCoroutine("WriteText", $"Ã¼·ÂÀ» {Mathf.Min(7, Moving.playerAddHealth - Moving.playerCurrentHealth)}È¸º¹ ÇÏ¿´½À´Ï´Ù.");
+            StartCoroutine("WriteText", $"ì²´ë ¥ì„ {Mathf.Min(7, Moving.playerAddHealth - Moving.playerCurrentHealth)}íšŒë³µ í•˜ì˜€ìŠµë‹ˆë‹¤.");
             Moving.playerCurrentHealth = Mathf.Min(Moving.playerCurrentHealth + 7, Moving.playerAddHealth);
             _stateUI.UpdateStateText();
             if (_fightingEnemy != null) _fightingEnemy.StartCoroutine("EnemyAttack", 0);
@@ -170,12 +170,12 @@ public class SkillUI : MonoBehaviour
             if (_skillCount[1] <= 0)
             {
                 StopCoroutine("WriteText");
-                StartCoroutine("WriteText", "½ºÅ³À» ´Ù ¼Ò¸ğÇÏ¿´½À´Ï´Ù.");
+                StartCoroutine("WriteText", "ìŠ¤í‚¬ì„ ë‹¤ ì†Œëª¨í•˜ì˜€ìŠµë‹ˆë‹¤.");
             }
             else if (!Moving._isPlayerTurn)
             {
                 StopCoroutine("WriteText");
-                StartCoroutine("WriteText", "¾ÆÁ÷ »ó´ë ÅÏÀÔ´Ï´Ù.");
+                StartCoroutine("WriteText", "ì•„ì§ ìƒëŒ€ í„´ì…ë‹ˆë‹¤.");
             }
         }
     }
@@ -187,7 +187,7 @@ public class SkillUI : MonoBehaviour
             if (_fightingEnemy != null)
             {
                 StopCoroutine("WriteText");
-                StartCoroutine("WriteText", "µµ¸Á°¡~~! ");
+                StartCoroutine("WriteText", "ë„ë§ê°€~~! ");
                 Moving.currentMoney -= Mathf.RoundToInt(Mathf.Max(Moving.currentMoney / runvalue, 0));
                 _backGround.CreateEnemy();
                 Moving.enemycurrnetHealth = Moving.enemyHealth;
@@ -199,7 +199,7 @@ public class SkillUI : MonoBehaviour
             else
             {
                 StopCoroutine("WriteText");
-                StartCoroutine("WriteText", "µµ¸Á°¡~~! ");
+                StartCoroutine("WriteText", "ë„ë§ê°€~~! ");
                 Moving.currentMoney -= Mathf.RoundToInt(Mathf.Max(Moving.currentMoney / runvalue, 0));
                 _backGround.CreateBoss();
                 Moving.bosscurrnetHealth = Moving.bossHealth;
@@ -211,7 +211,7 @@ public class SkillUI : MonoBehaviour
         }
         else
         {
-            StartCoroutine(WriteText("¾ÆÁ÷ »ó´ë ÅÏÀÔ´Ï´Ù."));
+            StartCoroutine(WriteText("ì•„ì§ ìƒëŒ€ í„´ì…ë‹ˆë‹¤."));
         }
         _stateUI.UpdateStateText();
     }
@@ -220,23 +220,23 @@ public class SkillUI : MonoBehaviour
     {
         _storeUI.AblingButtons(false);
 
-        if (Moving.currentMoney < _storeUI.skillPrice[num] / _storeUI.passive_Sale && !Moving.passive_TheKing) { _storeUI.StartCoroutine("ShowStoreBehave", "µ·ÀÌ ºÎÁ·ÇØ¿ä."); return; }
-        if (_skillCount[num] >= skillLimite) { _storeUI.StartCoroutine("ShowStoreBehave", $"½ºÅ³Àº ÃÖ´ë {skillLimite}°³±îÁö »ì¼ö ÀÖ½À´Ï´Ù."); return; }
+        if (Moving.currentMoney < _storeUI.skillPrice[num] / _storeUI.passive_Sale && !Moving.passive_TheKing) { _storeUI.StartCoroutine("ShowStoreBehave", "ëˆì´ ë¶€ì¡±í•´ìš”."); return; }
+        if (_skillCount[num] >= skillLimite) { _storeUI.StartCoroutine("ShowStoreBehave", $"ìŠ¤í‚¬ì€ ìµœëŒ€ {skillLimite}ê°œê¹Œì§€ ì‚´ìˆ˜ ìˆìŠµë‹ˆë‹¤."); return; }
 
 
         if (!Moving.passive_TheKing)
         {
             Moving.currentMoney -= _storeUI.skillPrice[num] / _storeUI.passive_Sale;
-            _storeUI.StartCoroutine("ShowStoreBehave", "½ºÅ³À» ±¸¸ÅÇÏ¿´½À´Ï´Ù.");
+            _storeUI.StartCoroutine("ShowStoreBehave", "ìŠ¤í‚¬ì„ êµ¬ë§¤í•˜ì˜€ìŠµë‹ˆë‹¤.");
         }
         else
         {
-            _storeUI.StartCoroutine("ShowStoreBehave", "'¿ÕÀº µ·À» ³»Áö ¾Ê½À´Ï´Ù' ");
+            _storeUI.StartCoroutine("ShowStoreBehave", "'ì™•ì€ ëˆì„ ë‚´ì§€ ì•ŠìŠµë‹ˆë‹¤' ");
         }
 
         _skillCount[num] += 1;
         _storeUI._skillCountText[num].text = string.Format("{0}/{1}", _skillCount[num], skillLimite);
-        _storeUI._playerCoin.text = string.Format("{0}£¤", Moving.currentMoney);
+        _storeUI._playerCoin.text = string.Format("{0}ï¼„", Moving.currentMoney);
     }
 
     private void SetCountText()

@@ -1,4 +1,4 @@
-using System.Collections;
+ï»¿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using DG.Tweening;
@@ -29,9 +29,9 @@ public class Enemy : Moving
         _skillUI = FindObjectOfType<SkillUI>();
         tempVec = transform.position;
 
-        Debug.Log("Àü¿¡ ¹é±×¶ó¿îµå" + _backGround);
+        Debug.Log("ì „ì— ë°±ê·¸ë¼ìš´ë“œ" + _backGround);
         if (_backGround == null) _backGround = FindObjectOfType<BackGround>();
-        Debug.Log("ÈÄ¿¡ ¹é±×¶ó¿îµå" + _backGround);
+        Debug.Log("í›„ì— ë°±ê·¸ë¼ìš´ë“œ" + _backGround);
     }
 
     protected override void InputEnemyMovingKey()
@@ -86,13 +86,13 @@ public class Enemy : Moving
 
         if ((enemyX >= BackGround.MaxX - 1) || (enemyX <= BackGround.MinX + 1) || (enemyZ <= BackGround.MinZ + 1) || (enemyZ >= BackGround.MaxZ - 2) || isOverlap || isOverlapToPlayer)
         {
-            Debug.Log("¾ÈµÅ µ¹¾Æ°¡");
+            Debug.Log("ì•ˆë¼ ëŒì•„ê°€");
             _canEnemyMove = true;
             return;
         }
         else
         {
-            Debug.Log("ÀÌ°Ô ¿Ö....");
+            Debug.Log("ì´ê²Œ ì™œ....");
             transform.DOKill();
             int goX = Mathf.CeilToInt(transform.position.x);
             int goZ = Mathf.CeilToInt(transform.position.z);
@@ -150,8 +150,8 @@ public class Enemy : Moving
 
         else
         {
-            if (!_isCri) _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº »ó´ë¹æÀÇ ÇÇ¸¦ {realDamage}(+{midasExtraDamage}) ¸¸Å­ ±ğ¾Ò½À´Ï´Ù. ");
-            else _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº »ó´ë¹æÀÇ ÇÇ¸¦ {Mathf.RoundToInt(Mathf.Max(2, (realDamage) * 1.7f))}(+{midasExtraDamage}) ¸¸Å­ ±ğ¾Ò½À´Ï´Ù. ");
+            if (!_isCri) _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ ìƒëŒ€ë°©ì˜ í”¼ë¥¼ {realDamage}(+{midasExtraDamage}) ë§Œí¼ ê¹ì•˜ìŠµë‹ˆë‹¤. ");
+            else _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ ìƒëŒ€ë°©ì˜ í”¼ë¥¼ {Mathf.RoundToInt(Mathf.Max(2, (realDamage) * 1.7f))}(+{midasExtraDamage}) ë§Œí¼ ê¹ì•˜ìŠµë‹ˆë‹¤. ");
             EnemyTurn(realDamage / 2);
         }
     }
@@ -160,13 +160,13 @@ public class Enemy : Moving
     {
         StartCoroutine(EnemyHitParticle());
 
-        if (passive_Boold) { yield return new WaitForSeconds(2f); _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº +{a}¸¸Å­ ÇÇ¸¦ »¡¾Ò½À´Ï´Ù. "); }
-        if (critical) { yield return new WaitForSeconds(2f); _skillUI.SendMessage("OtherWriteText", $"Ä¡¸íÀûÀÎ °ø°İ!!!"); }
+        if (passive_Boold) { yield return new WaitForSeconds(2f); _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ +{a}ë§Œí¼ í”¼ë¥¼ ë¹¨ì•˜ìŠµë‹ˆë‹¤. "); }
+        if (critical) { yield return new WaitForSeconds(2f); _skillUI.SendMessage("OtherWriteText", $"ì¹˜ëª…ì ì¸ ê³µê²©!!!"); }
         //if(critical)
 
         yield return new WaitForSeconds(2f);
 
-        _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº ÈïÇóÇóÀ» Á×ÀÌ°í {moneyValue * enemyMoney}¿øÀ» ¾ò¾ú½À´Ï´Ù! ");
+        _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ í¥í—¹í—¹ì„ ì£½ì´ê³  {moneyValue * enemyMoney}ì›ì„ ì–»ì—ˆìŠµë‹ˆë‹¤! ");
         currentMoney += moneyValue * enemyMoney;
         if (currentMoney >= 1000000)
             PlayerBehave.instance.PlayerWin();
@@ -189,7 +189,7 @@ public class Enemy : Moving
     IEnumerator EnemyHitParticle()
     {
         yield return new WaitForSeconds(0.8f);
-        Debug.Log("ÀÌÀç¿±ÀÌÀç¿±ÀÌÀç¿±");
+        Debug.Log("ì´ì¬ì—½ì´ì¬ì—½ì´ì¬ì—½");
         SoundClips.instance.EffectSound(2);
         Instantiate(_particleSystem[0], transform.position + Vector3.forward, Quaternion.identity);
     }
@@ -212,13 +212,13 @@ public class Enemy : Moving
 
         yield return new WaitForSeconds(2f);
 
-        if (passive_Boold) { _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº +{a}¸¸Å­ ÇÇ¸¦ »¡¾Ò½À´Ï´Ù. "); _stateUI.UpdateStateText(); }
+        if (passive_Boold) { _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ +{a}ë§Œí¼ í”¼ë¥¼ ë¹¨ì•˜ìŠµë‹ˆë‹¤. "); _stateUI.UpdateStateText(); }
 
         if (demageBlock)
         {
             _isPlayerTurn = false;
             yield return new WaitForSeconds(3f);
-            _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº ºñ´°¹æ¿ï·Î °ø°İÀ» ¸·¾Ò½À´Ï´Ù! ºñ´°¹æ¿ïÀº ÅÍÁ³½À´Ï´Ù.");
+            _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ ë¹„ëˆ—ë°©ìš¸ë¡œ ê³µê²©ì„ ë§‰ì•˜ìŠµë‹ˆë‹¤! ë¹„ëˆ—ë°©ìš¸ì€ í„°ì¡ŒìŠµë‹ˆë‹¤.");
             yield return new WaitForSeconds(4.3f);
 
             _skillUI.StartCoroutine("ShowButtons");
@@ -234,7 +234,7 @@ public class Enemy : Moving
                 _isPlayerTurn = false;
                 yield return new WaitForSeconds(2f);
                 pPos._battleCamera.EnemyAttack();
-                _skillUI.SendMessage("OtherWriteText", $"ÈåÇóÇó(ÀÇ)¿¡ Æø¹ßÆİÄ¡!! ");
+                _skillUI.SendMessage("OtherWriteText", $"íí—¹í—¹(ì˜)ì— í­ë°œí€ì¹˜!! ");
                 yield return new WaitForSeconds(2.2f);
 
                 SoundClips.instance.EffectSound(3);
@@ -254,11 +254,11 @@ public class Enemy : Moving
                 
                 yield return new WaitForSeconds(1.2f);
 
-                if (!ispoison) _skillUI.SendMessage("OtherWriteText", $"ÈåÇóÇó(ÀÌ)°¡ ´ç½ÅÀÇ ÇÇ¸¦ {damage}¸¸Å­ ±ğ¾Ò½À´Ï´Ù.");
-                else _skillUI.SendMessage("OtherWriteText", $"[Áßµ¶µÈ] ÈåÇóÇó(ÀÌ)°¡ ´ç½ÅÀÇ ÇÇ¸¦ {damage}¸¸Å­ ±ğ¾Ò½À´Ï´Ù.");
+                if (!ispoison) _skillUI.SendMessage("OtherWriteText", $"íí—¹í—¹(ì´)ê°€ ë‹¹ì‹ ì˜ í”¼ë¥¼ {damage}ë§Œí¼ ê¹ì•˜ìŠµë‹ˆë‹¤.");
+                else _skillUI.SendMessage("OtherWriteText", $"[ì¤‘ë…ëœ] íí—¹í—¹(ì´)ê°€ ë‹¹ì‹ ì˜ í”¼ë¥¼ {damage}ë§Œí¼ ê¹ì•˜ìŠµë‹ˆë‹¤.");
 
 
-                if (passive_Reflect) { yield return new WaitForSeconds(2f); Instantiate(_particleSystem[0], transform); _skillUI.SendMessage("OtherWriteText", $"ÈåÇóÇóÀº ´ç½ÅÀ» ¶§¸®´Ù°¡ °¡½Ã¿¡ Âñ·Á {Mathf.Max(damage / 4, 1)}ÀÇ µ¥¹ÌÁö¸¦ ¹Ş¾Ò½À´Ï´Ù."); }
+                if (passive_Reflect) { yield return new WaitForSeconds(2f); Instantiate(_particleSystem[0], transform); _skillUI.SendMessage("OtherWriteText", $"íí—¹í—¹ì€ ë‹¹ì‹ ì„ ë•Œë¦¬ë‹¤ê°€ ê°€ì‹œì— ì°”ë ¤ {Mathf.Max(damage / 4, 1)}ì˜ ë°ë¯¸ì§€ë¥¼ ë°›ì•˜ìŠµë‹ˆë‹¤."); }
                 enemycurrnetHealth -= Mathf.Max(damage / 4, 1);
                 if (enemycurrnetHealth <= 0) { StartCoroutine(EnemyDead()); yield return null; }
 
@@ -267,9 +267,9 @@ public class Enemy : Moving
                     if (!passive_DemiGod)
                     {
                         yield return new WaitForSeconds(0.6f);
-                        _skillUI.SendMessage("OtherWriteText", $"Çæ... ´ç½ÅÀº ÈåÇóÇó¿¡°Ô Á×°í ¸»¾Ò½À´Ï´Ù!! ");
+                        _skillUI.SendMessage("OtherWriteText", $"í—... ë‹¹ì‹ ì€ íí—¹í—¹ì—ê²Œ ì£½ê³  ë§ì•˜ìŠµë‹ˆë‹¤!! ");
                         yield return new WaitForSeconds(3.3f);
-                        _skillUI.SendMessage("OtherWriteText", $"Ç±.. Ã¢ÇÇÇÏÁöµµ ¾ÊÀ¸½Å°¡¿ä? ´ç½ÅÀº ¸ğµç °ÍÀ» ÀÒ¾ú½À´Ï´Ù. Ã³À½À¸·Î µ¹¾Æ°©´Ï´Ù");
+                        _skillUI.SendMessage("OtherWriteText", $"í’‰.. ì°½í”¼í•˜ì§€ë„ ì•Šìœ¼ì‹ ê°€ìš”? ë‹¹ì‹ ì€ ëª¨ë“  ê²ƒì„ ìƒì—ˆìŠµë‹ˆë‹¤. ì²˜ìŒìœ¼ë¡œ ëŒì•„ê°‘ë‹ˆë‹¤");
                         yield return new WaitForSeconds(4f);
 
                         PlayerBehave.instance.PlayerDead();
@@ -277,7 +277,7 @@ public class Enemy : Moving
                     }
                     else
                     {
-                        _skillUI.SendMessage("OtherWriteText", $"'½ÅÀº Á×Áö ¾Ê´Â´Ù'");
+                        _skillUI.SendMessage("OtherWriteText", $"'ì‹ ì€ ì£½ì§€ ì•ŠëŠ”ë‹¤'");
                         playerCurrentHealth = 1;
 
                         _skillUI.StartCoroutine("ShowButtons");
@@ -301,7 +301,7 @@ public class Enemy : Moving
             {
                 _isPlayerTurn = false;
                 yield return new WaitForSeconds(3f);
-                _skillUI.SendMessage("OtherWriteText", $"ÀûÀº ´ç½Å¿¡°Ô ¼ÕÀÌ ´êÁö ¾Ê½À´Ï´Ù! ");
+                _skillUI.SendMessage("OtherWriteText", $"ì ì€ ë‹¹ì‹ ì—ê²Œ ì†ì´ ë‹¿ì§€ ì•ŠìŠµë‹ˆë‹¤! ");
                 yield return new WaitForSeconds(2f);
 
                 _skillUI.StartCoroutine("ShowButtons");
@@ -312,6 +312,6 @@ public class Enemy : Moving
         }
 
         yield return new WaitForSeconds(0.5f);
-        _skillUI.SendMessage("OtherWriteText", $"¹«¾ùÀ» ÇÏ½Ã°Ú½À´Ï±î? ");
+        _skillUI.SendMessage("OtherWriteText", $"ë¬´ì—‡ì„ í•˜ì‹œê² ìŠµë‹ˆê¹Œ? ");
     }
 }

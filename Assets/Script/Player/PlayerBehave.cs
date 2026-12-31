@@ -1,4 +1,4 @@
-using System.Collections;
+ï»¿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -41,9 +41,9 @@ public class PlayerBehave : Moving
     {
         instance = this;
 
-        Debug.Log("Àü¿¡ ¹é±×¶ó¿îµå" + _backGround);
+        Debug.Log("ì „ì— ë°±ê·¸ë¼ìš´ë“œ" + _backGround);
         if (_backGround == null) _backGround = FindObjectOfType<BackGround>();
-        Debug.Log("ÈÄ¿¡ ¹é±×¶ó¿îµå" + _backGround);
+        Debug.Log("í›„ì— ë°±ê·¸ë¼ìš´ë“œ" + _backGround);
     }
 
     private void Start()
@@ -121,11 +121,11 @@ public class PlayerBehave : Moving
                 {
                     _skillUI.runvalue = 5;
                 }
-                else if (i == 5) // ¹æ¾îÁõ°¡
+                else if (i == 5) // ë°©ì–´ì¦ê°€
                 {
                     playerCurrentDefence = Mathf.RoundToInt(playerCurrentDefence > playerDefence ? playerCurrentDefence * 1.15f : playerDefence * 1.15f);
                 }
-                else if (i == 6) //°¡¹æ
+                else if (i == 6) //ê°€ë°©
                 {
                     _skillUI.skillLimite = 24;
                     _storeUI._skillCountText[0].text = string.Format("{0}/{1}", _skillUI._skillCount[0], _skillUI.skillLimite);
@@ -133,7 +133,7 @@ public class PlayerBehave : Moving
                 }
                 else if (i == 7)
                 {
-                    //¹æ¿ï ¹æÆĞ
+                    //ë°©ìš¸ ë°©íŒ¨
                     passive_Bouble = true;
                 }
                 else if (i == 8)
@@ -142,17 +142,17 @@ public class PlayerBehave : Moving
                 }
                 else if (i == 9)
                 {
-                    //¹Ì´Ù½ºÀÇ Èû
+                    //ë¯¸ë‹¤ìŠ¤ì˜ í˜
                     passive_Midas = true;
                 }
                 else if (i == 10)
                 {
-                    //µ¶
+                    //ë…
                     passive_Poison = true;
                 }
                 else if (i == 11)
                 {
-                    //°¡½Ã¹æÆĞ
+                    //ê°€ì‹œë°©íŒ¨
                     passive_Reflect = true;
                 }
                 else if (i == 12)
@@ -166,12 +166,12 @@ public class PlayerBehave : Moving
                 }
                 else if (i == 14)
                 {
-                    //°­°­¾à¾à
+                    //ê°•ê°•ì•½ì•½
                     passive_David = true;
                 }
                 else if (i == 15)
                 {
-                    //ÇÇÇØ ÈíÇ÷
+                    //í”¼í•´ í¡í˜ˆ
                     passive_Boold = true;
                 }
                 else if (i == 16)
@@ -232,13 +232,13 @@ public class PlayerBehave : Moving
     //    labelStyle2.fontSize = 15;
     //    labelStyle1.normal.textColor = Color.red;
     //    labelStyle2.normal.textColor = Color.yellow;
-    //    GUILayout.Label("\n\nÇöÀç ÇÃ·¹ÀÌ¾îÀÇ °ø°İ·Â : " + playerCurrentAttack, labelStyle1);
-    //    GUILayout.Label("ÇöÀç ÇÃ·¹ÀÌ¾îÀÇ ¹æ¾î·Â : " + playerCurrentDefence, labelStyle1);
-    //    GUILayout.Label("ÇöÀç ÇÃ·¹ÀÌ¾îÀÇ Ã¼·Â : " + playerCurrentHealth, labelStyle1);
-    //    //Ä³¸¯ÅÍ ÇöÀç µ·
-    //    GUILayout.Label("ÇöÀç °¡Áø µ· : " + currentMoney, labelStyle2);
-    //    //ÇöÀç µ·ÀÇ °¡Ä¡
-    //    GUILayout.Label("ÇöÀç µ·ÀÇ °¡Ä¡ : " + moneyValue, labelStyle2);
+    //    GUILayout.Label("\n\ní˜„ì¬ í”Œë ˆì´ì–´ì˜ ê³µê²©ë ¥ : " + playerCurrentAttack, labelStyle1);
+    //    GUILayout.Label("í˜„ì¬ í”Œë ˆì´ì–´ì˜ ë°©ì–´ë ¥ : " + playerCurrentDefence, labelStyle1);
+    //    GUILayout.Label("í˜„ì¬ í”Œë ˆì´ì–´ì˜ ì²´ë ¥ : " + playerCurrentHealth, labelStyle1);
+    //    //ìºë¦­í„° í˜„ì¬ ëˆ
+    //    GUILayout.Label("í˜„ì¬ ê°€ì§„ ëˆ : " + currentMoney, labelStyle2);
+    //    //í˜„ì¬ ëˆì˜ ê°€ì¹˜
+    //    GUILayout.Label("í˜„ì¬ ëˆì˜ ê°€ì¹˜ : " + moneyValue, labelStyle2);
     //}
 
     private void OnTriggerEnter(Collider collison)
@@ -330,7 +330,7 @@ public class PlayerBehave : Moving
 
     public void PlayerDead()
     {
-        //¾ÆÁ÷ ¾Æ¹«°Íµµ ¾øÀ½
+        //ì•„ì§ ì•„ë¬´ê²ƒë„ ì—†ìŒ
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 

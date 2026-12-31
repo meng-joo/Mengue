@@ -1,4 +1,4 @@
-using System.Collections;
+ï»¿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -25,7 +25,7 @@ public class Store : MonoBehaviour
             exppr = level + ((Mathf.Pow(level * 2, 2) / 2) + level);
             expsi = level - (Mathf.Log(level, level + 1f));
 
-            Debug.Log($"Çö ·¹º§ : {level} ·¹º§ ´ç ´ÙÀ½ ·¹º§±îÁö ¾ò¾î¾ß ÇÏ´Â exp : {exppr} exp°¡Ä¡ : {expsi}");
+            Debug.Log($"í˜„ ë ˆë²¨ : {level} ë ˆë²¨ ë‹¹ ë‹¤ìŒ ë ˆë²¨ê¹Œì§€ ì–»ì–´ì•¼ í•˜ëŠ” exp : {exppr} expê°€ì¹˜ : {expsi}");
         }
     }
 }

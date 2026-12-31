@@ -1,15 +1,14 @@
-using System.Collections;
+ï»¿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using System;
-using Cinemachine;
 
 public abstract class Moving : MonoBehaviour
 {
     public static int currentMoney = 200000;
     public static int moneyValue = 1;
 
-    #region ÇÃ·¹ÀÌ¾îÀÇ °ø°İ·Â, ÇÇ, ¹æ¾î·Â
+    #region í”Œë ˆì´ì–´ì˜ ê³µê²©ë ¥, í”¼, ë°©ì–´ë ¥
     public static int playerAttack = 3;
     public static int playerCurrentAttack = playerAttack;
     public static int playerHealth = 20;
@@ -19,7 +18,7 @@ public abstract class Moving : MonoBehaviour
     public static int playerCurrentDefence = playerDefence;
     #endregion
 
-    #region ÀûÀÇ °ø°İ·Â, ÇÇ, ¹æ¾î·Â
+    #region ì ì˜ ê³µê²©ë ¥, í”¼, ë°©ì–´ë ¥
     public static int enemyAttack = 3;
     public static int enemyHealth = 17;
     public static int enemycurrnetHealth = enemyHealth;
@@ -27,7 +26,7 @@ public abstract class Moving : MonoBehaviour
     public static int enemyMoney = 3;
     #endregion
 
-    #region º¸½º °ø°İ·Â, ÇÇ, ¹æ¾î·Â
+    #region ë³´ìŠ¤ ê³µê²©ë ¥, í”¼, ë°©ì–´ë ¥
     public static int bossAttack = 11;
     public static int bossHealth = 72;
     public static int bosscurrnetHealth = bossHealth;
@@ -45,7 +44,7 @@ public abstract class Moving : MonoBehaviour
     
     protected static bool demageBlock = false;
 
-    #region ÆĞ½Ãºê ¾ÆÀÌÅÛ ºÒÃ¼Å©
+    #region íŒ¨ì‹œë¸Œ ì•„ì´í…œ ë¶ˆì²´í¬
     public static bool passive_Critical = false;
     public static bool passive_Bouble = false;
     public static bool passive_Midas = false;
@@ -99,11 +98,11 @@ public abstract class Moving : MonoBehaviour
 
     protected virtual void InputPlayerMovingKey()
     {
-        //ÈåÇìÇì
+        //íí—¤í—¤
     }
 
     protected virtual void InputEnemyMovingKey()
     {
-        //ÈåÇìÇì
+        //íí—¤í—¤
     }
 }
