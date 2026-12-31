@@ -34,6 +34,12 @@ public class SkillUI : MonoBehaviour
     private static readonly int _attackHash = Animator.StringToHash("Attack");
     private static readonly int _healHash = Animator.StringToHash("Heal");
 
+    #region 대사 즉시 완성
+    private int _typeSerial;        // 문장을 찍기 시작할 때마다 1씩 늘어난다
+    private int _typeSkipSerial;    // 이 번호까지의 문장은 클릭으로 끝낸 것
+    private char[] _typingChars;    // 지금 찍고 있는(가장 나중에 시작한) 문장. 찍는 중이 아니면 null
+    #endregion
+
     private void Start()
     {
         skillUI = GetComponent<Image>();
@@ -148,12 +154,38 @@ public class SkillUI : MonoBehaviour
     public IEnumerator WriteText(string text)
     {
         char[] chars = text.ToCharArray();
+        int serial = ++_typeSerial;
+        _typingChars = chars;
+
         WaitForSeconds wait = Waits.Seconds(0.037f);
         for (int i = 0; i < chars.Length; i++)
         {
+            if (serial <= _typeSkipSerial) yield break;   // 클릭으로 이미 다 보여 줬다
             _stateText.SetCharArray(chars, 0, i);
             yield return wait;
         }
+
+        if (serial == _typeSerial) _typingChars = null;
+    }
+
+    // 글자가 찍히는 중에 화면을 클릭하면 문장을 바로 다 보여 준다
+    private void LateUpdate()
+    {
+        if (_typingChars != null && !PauseMenu.IsOpen && Input.GetMouseButtonDown(0)) CompleteTyping();
+    }
+
+    /// <summary>
+    /// 찍고 있던 문장을 다 찍은 상태로 바로 넘긴다. (원본과 같이 마지막 글자는 표시되지 않는다)
+    /// 찍는 중이 아니면 false.
+    /// </summary>
+    public bool CompleteTyping()
+    {
+        if (_typingChars == null) return false;
+
+        _typeSkipSerial = _typeSerial;
+        _stateText.SetCharArray(_typingChars, 0, Mathf.Max(0, _typingChars.Length - 1));
+        _typingChars = null;
+        return true;
     }
 
     public void HealButton()

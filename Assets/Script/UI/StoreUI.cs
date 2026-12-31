@@ -29,6 +29,12 @@ public class StoreUI : MonoBehaviour
     public int passive_Sale = 1;
     public TextMeshProUGUI[] _skillCountText = new TextMeshProUGUI[2];
 
+    #region 대사 즉시 완성
+    private int _typeSerial;        // 문장을 찍기 시작할 때마다 1씩 늘어난다
+    private int _typeSkipSerial;    // 이 번호까지의 문장은 클릭으로 끝낸 것
+    private char[] _typingChars;    // 지금 찍고 있는(가장 나중에 시작한) 문장. 찍는 중이 아니면 null
+    #endregion
+
     void Start()
     {
         SetPrice();
@@ -264,15 +270,43 @@ public class StoreUI : MonoBehaviour
     {
         _ischatting = true;
         char[] chars = text.ToCharArray();
+        int serial = ++_typeSerial;
+        _typingChars = chars;
+
         WaitForSeconds wait = Waits.Seconds(0.05f);
         for (int i = 0; i < chars.Length; i++)
         {
+            if (serial <= _typeSkipSerial) yield break;   // 클릭으로 이미 다 보여 줬다 (마무리도 거기서 했다)
             _storeBuyPanelText.SetCharArray(chars, 0, i);
             yield return wait;
         }
+        if (serial == _typeSerial) _typingChars = null;
         _ischatting = false;
 
         AblingButtons(true);
+    }
+
+    // 글자가 찍히는 중에 화면을 클릭하면 문장을 바로 다 보여 준다
+    private void LateUpdate()
+    {
+        if (_typingChars != null && !PauseMenu.IsOpen && Input.GetMouseButtonDown(0)) CompleteTyping();
+    }
+
+    /// <summary>
+    /// 찍고 있던 문장을 다 찍은 상태로 바로 넘긴다. 다 찍었을 때 하던 마무리(버튼 다시 켜기)도 함께 한다.
+    /// (원본과 같이 마지막 글자는 표시되지 않는다) 찍는 중이 아니면 false.
+    /// </summary>
+    public bool CompleteTyping()
+    {
+        if (_typingChars == null) return false;
+
+        _typeSkipSerial = _typeSerial;
+        _storeBuyPanelText.SetCharArray(_typingChars, 0, Mathf.Max(0, _typingChars.Length - 1));
+        _typingChars = null;
+        _ischatting = false;
+
+        AblingButtons(true);
+        return true;
     }
 
     public void UpdatePriceText()
