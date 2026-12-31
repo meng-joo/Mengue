@@ -1,25 +1,25 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.UI;
 using DG.Tweening;
 using TMPro;
+using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 
+/// <summary>
+/// 플레이어. 칸 단위 이동, 밟은 칸의 처리(코인·상점·계단·설정), 전투 들어가기/나오기를 맡는다.
+/// 능력치는 여기 없다. GameManager(Run, Attack, MaxHealth...)를 쓴다.
+/// </summary>
 public class PlayerBehave : MonoBehaviour
 {
     public Camera maincam;
-    private GameObject _enemy = null;
     public PassiveData _passiveData;
 
     public BattleCamera _battleCamera = null;
     [Range(1, 60f)]
     public float moveSpeed = 20;
-    private TextMeshPro exclamationMark;
     public Animator ani;
     public SkillUI _skillUI;
-    private BoxCollider _boxCollider;
     public StoreUI _storeUI;
     public StateUI _stateUI;
 
@@ -34,7 +34,6 @@ public class PlayerBehave : MonoBehaviour
     public static PlayerBehave instance;
 
     public BattleEffect _battleEffect;
-    private bool[] isPassiveOn = new bool[20];
 
     public Setting _setting;
 
@@ -58,62 +57,114 @@ public class PlayerBehave : MonoBehaviour
 
     public static PlayerState _playerState = PlayerState.IDLE;
 
+    /// <summary>지금 서 있는 칸.</summary>
+    public int GridX { get; private set; }
+    public int GridZ { get; private set; }
+
+    private TextMeshPro exclamationMark;
+    private float _defaultCameraSize;
+    private Enemy _battleEnemy;
+
+    #region 애니메이터 파라미터
+    private static readonly int _battleHash = Animator.StringToHash("Battle");
+    private static readonly int _noBattleHash = Animator.StringToHash("NoBattle");
+    private static readonly int _getHitHash = Animator.StringToHash("GetHit");
+    private static readonly int _attackHash = Animator.StringToHash("Attack");
+    private static readonly int _healHash = Animator.StringToHash("Heal");
+    private readonly HashSet<int> _animatorTriggers = new HashSet<int>();
+    #endregion
+
+    #region 전투 진입 연출 건너뛰기
+    private Coroutine _battleIntro;
+    private int _skippableBattleIntro = -1;   // 0: 적, 1: 보스의 VS 연출이 나오는 중. -1: 건너뛸 것이 없음
+    #endregion
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetInstance()
+    {
+        instance = null;
+        _playerState = PlayerState.NONE;
+    }
+
     private void Awake()
     {
         instance = this;
 
         if (_setting == null) _setting = FindAnyObjectByType<Setting>();
+        if (_skillUI == null) _skillUI = FindAnyObjectByType<SkillUI>(FindObjectsInactive.Include);
+        if (_storeUI == null) _storeUI = FindAnyObjectByType<StoreUI>(FindObjectsInactive.Include);
+        if (_stateUI == null) _stateUI = FindAnyObjectByType<StateUI>(FindObjectsInactive.Include);
+        if (_battleEffect == null) _battleEffect = FindAnyObjectByType<BattleEffect>(FindObjectsInactive.Include);
+        if (maincam == null) maincam = Camera.main;
+
+        // VS 연출 오브젝트가 꺼져 있으면 코루틴을 돌릴 수 없다
+        if (_battleEffect != null && !_battleEffect.gameObject.activeSelf) _battleEffect.gameObject.SetActive(true);
+
+        exclamationMark = transform.Find("ExclamationMark").GetComponent<TextMeshPro>();
+        _passiveData = transform.Find("PassiveData").GetComponent<PassiveData>();
+        ani = GetComponent<Animator>();
+        _defaultCameraSize = maincam.orthographicSize;
+
+        // 위치는 칸으로 직접 옮긴다. 물리가 밀거나 떨어뜨리지 않게 한다
+        Rigidbody body = GetComponent<Rigidbody>();
+        if (body != null) body.isKinematic = true;
+
+        AnimatorControllerParameter[] parameters = ani.parameters;
+        for (int i = 0; i < parameters.Length; i++) _animatorTriggers.Add(parameters[i].nameHash);
+    }
+
+    private void OnEnable()
+    {
+        // 집이든 동굴이든 가운데(0, 0)에서 나타난다
+        GridX = 0;
+        GridZ = 0;
+        transform.DOKill();
+        transform.position = Vector3.zero;
+        currentDelay = moveDelay;
     }
 
     private void Start()
     {
-        exclamationMark = transform.Find("ExclamationMark").GetComponent<TextMeshPro>();
-        _passiveData = transform.Find("PassiveData").GetComponent<PassiveData>();
-        ani = GetComponent<Animator>();
-        _boxCollider = GetComponent<BoxCollider>();
-        for (int i = 0; i < isPassiveOn.Length; i++)
-        {
-            isPassiveOn[i] = false;
-        }
+        PassiveApply();
     }
 
     private void Update()
     {
+        if (PauseMenu.IsOpen) return;
+
+        if (_playerState != PlayerState.NONE) GameManager.Run.playTime += Time.unscaledDeltaTime;
+
         Move();
     }
 
     private void Move()
     {
-        if (_playerState == PlayerState.IDLE && _playerState != PlayerState.INSTORE && _playerState != PlayerState.INSETTING)
+        if (_playerState == PlayerState.IDLE)
         {
             InputPlayerMovingKey();
         }
-
-        if (_playerState == PlayerState.INSTORE && !GameManager._isGacha && !GameManager._isStoresetting)
+        else if (_playerState == PlayerState.INSTORE && !GameManager._isGacha && !GameManager._isStoresetting)
         {
-            if(Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
             {
-                ExitStoreButton();
+                GameInput.MarkEscapeUsed();
+                if (!_storeUI.CloseInventory()) ExitStoreButton();
             }
+        }
+        else if (_skippableBattleIntro >= 0 && GameInput.TakeEscape())
+        {
+            SkipBattleIntro();
         }
     }
 
-    public void ExitStoreButton()
-    {
-        _storeUI.GetBackStoreUI();
-        //_setting.StartCoroutine("SpawnCoin");
-        //_stateUI.UpdateStateText();
-    }
-
+    #region 이동
     private void InputPlayerMovingKey()
     {
-        if(currentDelay > 0)
+        if (currentDelay > 0)
         {
             currentDelay -= Time.deltaTime;
             return;
         }
-
-        currentDelay = moveDelay;
 
         int vertical = Mathf.RoundToInt(Input.GetAxisRaw("Vertical"));
         int horizontal = Mathf.RoundToInt(Input.GetAxisRaw("Horizontal"));
@@ -123,128 +174,167 @@ public class PlayerBehave : MonoBehaviour
             return;
         }
 
-        Vector3 inputTransform = new Vector3(horizontal, 0, vertical);
-        if (inputTransform != Vector3.zero) transform.rotation = Quaternion.LookRotation(inputTransform);
+        TryStep(horizontal, vertical);
+    }
 
-        inputTransform.y = 0;
+    /// <summary>한 칸 움직인다. 벽이면 방향만 바꾼다. 움직였으면 true.</summary>
+    public bool TryStep(int horizontal, int vertical)
+    {
+        if (_playerState != PlayerState.IDLE) return false;
+
+        currentDelay = moveDelay;
+
+        transform.rotation = Quaternion.LookRotation(new Vector3(horizontal, 0, vertical));
+
+        int nextX = GridX + horizontal;
+        int nextZ = GridZ + vertical;
 
         if (!_isCave)
         {
-            if (transform.position.x + inputTransform.x >= Setting.MaxX || transform.position.x + inputTransform.x <= Setting.MinX || transform.position.z + inputTransform.z >= Setting.MaxZ || transform.position.z + inputTransform.z <= Setting.MinZ)
-            {
-                return;
-            }
+            if (nextX >= Setting.MaxX || nextX <= Setting.MinX || nextZ >= Setting.MaxZ || nextZ <= Setting.MinZ) return false;
         }
         else
         {
-            if (transform.position.x + inputTransform.x >= Setting.CaveMaxX || transform.position.x + inputTransform.x <= Setting.CaveMinX || transform.position.z + inputTransform.z >= Setting.CaveMaxZ || transform.position.z + inputTransform.z <= Setting.CaveMinZ)
+            if (nextX >= Setting.CaveMaxX || nextX <= Setting.CaveMinX || nextZ >= Setting.CaveMaxZ || nextZ <= Setting.CaveMinZ) return false;
+        }
+
+        GridX = nextX;
+        GridZ = nextZ;
+
+        transform.DOKill();
+        transform.DOMove(new Vector3(GridX, 0, GridZ), Mathf.Min(0.08f, moveDelay * 0.7f)).SetEase(Ease.OutQuad).SetLink(gameObject);
+        SoundClips.instance.MoveSound();
+
+        OnStepped();
+        return true;
+    }
+
+    // 새 칸에 들어선 뒤: 코인 → 특수 블록 → 적의 차례 → 적의 시야
+    private void OnStepped()
+    {
+        if (_isCave && _setting.TryPickCoin(GridX, GridZ))
+        {
+            SoundClips.instance.EffectSound(0);
+            GameManager.AddMoney(GameManager.CoinValue);
+            _stateUI.UpdateStateText();
+
+            if (GameManager.ReachedGoal)
             {
+                PlayerWin();
                 return;
             }
         }
 
-        transform.position += inputTransform;
-
-        IfSpecialButton();
-    }
-    
-    //private void OnGUI()
-    //{
-    //    var labelStyle1 = new GUIStyle();
-    //    var labelStyle2 = new GUIStyle();
-    //    labelStyle1.fontSize = 20;
-    //    labelStyle2.fontSize = 15;
-    //    labelStyle1.normal.textColor = Color.red;
-    //    labelStyle2.normal.textColor = Color.yellow;
-    //    GUILayout.Label("\n\n현재 플레이어의 공격력 : " + playerCurrentAttack, labelStyle1);
-    //    GUILayout.Label("현재 플레이어의 방어력 : " + playerCurrentDefence, labelStyle1);
-    //    GUILayout.Label("현재 플레이어의 체력 : " + playerCurrentHealth, labelStyle1);
-    //    //캐릭터 현재 돈
-    //    GUILayout.Label("현재 가진 돈 : " + currentMoney, labelStyle2);
-    //    //현재 돈의 가치
-    //    GUILayout.Label("현재 돈의 가치 : " + moneyValue, labelStyle2);
-    //}
-
-    //private void OnTriggerEnter(Collider collison)
-    //{
-    //    if(collison.tag == "Coin")
-    //    {
-    //        _backGround.coinCount = _backGround.coinCount - 1;
-    //        SoundClips.instance.EffectSound(0);
-
-    //        currentMoney += moneyValue;
-
-    //        if (currentMoney >= 1000000) PlayerWin();
-
-    //        Destroy(collison.gameObject);
-    //        _stateUI.UpdateStateText();
-    //    }
-    //    if (collison.tag == "Enemy")
-    //    {
-    //        SetBattle(collison.gameObject, 0);
-    //        collison.gameObject.transform.parent.GetComponent<CommonEnemy>().StartBattle(gameObject);
-    //    }
-    //    else if(collison.tag == "Boss")
-    //    {
-    //        SetBattle(collison.gameObject, 1);
-    //        collison.gameObject.transform.parent.GetComponent<Boss>().StartBattle(gameObject);
-    //    }
-    //    if(collison.tag == "Store")
-    //    {
-    //        _backGround.StopCoroutine("SpawnCoin");
-    //        _playerState = PlayerState.INSTORE;
-    //        SoundClips.instance.StartCoroutine("SetStoreSound");
-    //        _storeUI._skillCountText[0].text = string.Format("{0}/{1}", _skillUI._skillCount[0], _skillUI.skillLimite);
-    //        _storeUI._skillCountText[1].text = string.Format("{0}/{1}", _skillUI._skillCount[1], _skillUI.skillLimite);
-    //        StartCoroutine(PlayerInStore());
-    //        _stateUI.UpdateStateText();
-    //    }
-    //}
-
-    void IfSpecialButton()
-    {
-        for (int i = 0; i < GameManager.instance.blockInfo.Count; i++)
+        BlockInformation block = GameManager.instance.FindBlock(GridX, GridZ);
+        if (block != null)
         {
-            if (GameManager.instance.blockInfo[i]._x == transform.position.x && GameManager.instance.blockInfo[i]._z == transform.position.z)
+            if (block.isStore)
             {
-                if(GameManager.instance.blockInfo[i].isStore)
-                {
-                    SoundClips.instance.StartCoroutine("SetStoreSound");
-                    //_storeUI._skillCountText[0].text = string.Format("{0}/{1}", _skillUI._skillCount[0], _skillUI.skillLimite);
-                    //_storeUI._skillCountText[1].text = string.Format("{0}/{1}", _skillUI._skillCount[1], _skillUI.skillLimite);
-                    PlayerInStore();
-                    //_stateUI.UpdateStateText();
-                }
-                else if (GameManager.instance.blockInfo[i].is_Setting)
-                {
-                    
-                }
-                else if (GameManager.instance.blockInfo[i].is_Stair)
-                {
-                    _PlayerMove.Invoke();
-                }
-                else if (GameManager.instance.blockInfo[i].isCommon_Enemy)
-                {
-
-                }
-                else if (GameManager.instance.blockInfo[i].is_Boss)
-                {
-
-                }
-                Debug.Log("상점입니다.");
+                PlayerInStore();
+                return;
             }
+            if (block.is_Setting)
+            {
+                SnapToGrid();
+                _stateUI.OnClickSettingButton();
+                return;
+            }
+            if (block.is_Stair)
+            {
+                SnapToGrid();
+                if (_PlayerMove.GetPersistentEventCount() > 0) _PlayerMove.Invoke();
+                else _setting.IsPlayerInCave();
+                return;
+            }
+        }
+
+        if (_isCave)
+        {
+            _setting.StepEnemies();
+
+            Enemy enemy = _setting.FindEnemySeeing(GridX, GridZ);
+            if (enemy != null) SetBattle(enemy);
         }
     }
 
-    void SetBattle(GameObject g, int i)
+    private void SnapToGrid()
     {
-        _boxCollider.enabled = false;
+        transform.DOKill();
+        transform.position = new Vector3(GridX, 0, GridZ);
+    }
+
+    /// <summary>집이나 동굴에 도착했을 때 (Setting 이 부른다).</summary>
+    public void OnArrived(bool cave)
+    {
+        PassiveApply();
+
+        if (cave)
+        {
+            _stateUI.ShowInfo($"동굴  (적 Lv.{GameManager.EnemyLevel})\n코인 1개 = ${GameManager.CoinValue}");
+        }
+        else if (GameManager.Run.playTime < 1f)
+        {
+            _stateUI.ShowInfo($"${GameBalance.GoalMoney}을 모아\n던전을 탈출하자!");
+        }
+        else
+        {
+            _stateUI.ShowInfo("집에 돌아왔다\n(자동 저장됨)");
+        }
+
+        SaveGame.Save();
+    }
+    #endregion
+
+    #region 상점
+    void PlayerInStore()
+    {
+        SnapToGrid();
+        _playerState = PlayerState.INSTORE;
+        SoundClips.instance.PlayStoreBgm();
+        _storeUI.SetStoreUI();
+        _stateUI.UpdateStateText();
+    }
+
+    /// <summary>상점에서 나간다. (씬의 상점 뒤로가기 버튼, Esc, Tab)</summary>
+    public void ExitStoreButton()
+    {
+        if (_playerState != PlayerState.INSTORE || GameManager._isGacha || GameManager._isStoresetting) return;
+        if (!_storeUI.GetBackStoreUI()) return;
+
+        PassiveApply();
+        SaveGame.Save();
+    }
+
+    /// <summary>
+    /// 강화·장착 아이템이 바뀐 뒤 능력치와 화면을 맞춘다. (씬의 뽑기 닫기 버튼도 이 메서드를 부른다)
+    /// </summary>
+    public void PassiveApply()
+    {
+        GameManager.Recalculate();
+
+        if (maincam != null && _defaultCameraSize > 0f)
+        {
+            maincam.orthographicSize = GameManager.passive_EagleEye ? GameBalance.EagleEyeCameraSize : _defaultCameraSize;
+        }
+
+        if (_stateUI != null) _stateUI.UpdateStateText();
+        if (_storeUI != null) _storeUI.UpdatePriceText();
+    }
+    #endregion
+
+    #region 전투
+    void SetBattle(Enemy enemy)
+    {
+        SnapToGrid();
         _playerState = PlayerState.BATTLE;
-        //_skillUI.SetEnemy(g.transform.parent.gameObject);
-        _enemy = g.gameObject;
-        //if (passive_Bouble) demageBlock = true;
-        //_currentEnemy = _enemy.transform.parent.GetComponent<Enemy>();
-        StartCoroutine(PlayerFindEnemyToBattle(i));
+        _battleEnemy = enemy;
+        _setting.StopCoinSpawn();
+
+        int i = enemy.IsBoss ? 1 : 0;
+        _skillUI.SetEnemy(enemy);
+        enemy.StartBattle(gameObject);
+        _PlayerBattle.Invoke();
+        _battleIntro = StartCoroutine(PlayerFindEnemyToBattle(i));
     }
 
     IEnumerator PlayerFindEnemyToBattle(int i)
@@ -252,48 +342,124 @@ public class PlayerBehave : MonoBehaviour
         exclamationMark.gameObject.SetActive(true);
         SoundClips.instance.EffectSound(6);
 
-        yield return new WaitForSeconds(1f);
+        yield return Waits.Seconds(1f);
 
         _battleEffect.SetProfile(i);
-        if (i == 0) SoundClips.instance.StartCoroutine("SetBattleSound");
-        else SoundClips.instance.StartCoroutine("SetBossBattleSound");
+        if (i == 0) SoundClips.instance.PlayBattleBgm();
+        else SoundClips.instance.PlayBossBattleBgm();
 
-        yield return new WaitForSeconds(5f);
+        // VS 연출이 나오는 동안에는 Esc로 건너뛸 수 있다
+        _skippableBattleIntro = i;
+        yield return Waits.Seconds(5f);
+
+        EnterBattleView(i);
+    }
+
+    /// <summary>전투에 들어가는 VS 연출을 끝내고 바로 전투 화면으로 넘어간다. 건너뛸 것이 없으면 false.</summary>
+    public bool SkipBattleIntro()
+    {
+        if (_skippableBattleIntro < 0) return false;
+
+        int i = _skippableBattleIntro;
+        StopCoroutine(_battleIntro);
+        _battleEffect.Skip();
+        EnterBattleView(i);
+        return true;
+    }
+
+    private void EnterBattleView(int i)
+    {
+        _skippableBattleIntro = -1;
 
         exclamationMark.gameObject.SetActive(false);
+        _battleCamera.SetBackdrop(i == 1);
         _battleCamera.gameObject.SetActive(true);
         SetBattleCanvasCamera();
         StartBattle(i);
-        ani.SetTrigger("Battle");
-       // _skillUI.ViewSkillUI();
-    }
-
-    void PlayerInStore()
-    {
-        _playerState = PlayerState.INSTORE;
-        _storeUI.SetStoreUI();
+        SetTrigger(_battleHash);
+        _skillUI.ViewSkillUI();
     }
 
     private void StartBattle(int i)
     {
-        Debug.Log(transform.position);
         transform.position += new Vector3(0, 0.5f, 0);
-        Quaternion quaternion = Quaternion.Euler(new Vector3(75f , 0f , 0f));
-        if (i == 0) transform.LookAt(_enemy.transform);
-        else transform.LookAt(_enemy.transform.position - new Vector3(0, 0.8f, 0f));
+        Quaternion quaternion = Quaternion.Euler(new Vector3(75f, 0f, 0f));
+        if (i == 0) transform.LookAt(_battleEnemy.transform);
+        else transform.LookAt(_battleEnemy.transform.position - new Vector3(0, 0.8f, 0f));
         transform.rotation *= quaternion;
-        Debug.Log(transform.position);
+    }
+
+    public void PlayAttack()
+    {
+        SetTrigger(_attackHash);
+    }
+
+    public void PlayHeal()
+    {
+        SetTrigger(_healHash);
+        GameObject effect = Instantiate(_healEffect);
+        effect.transform.position = transform.position;
+        Destroy(effect, 5f);
+    }
+
+    /// <summary>적에게 맞았을 때. 이펙트와 피격 애니메이션을 낸다.</summary>
+    public void PlayGetHit(bool byBoss)
+    {
+        int index = byBoss ? 1 : 0;
+        if (_hitEffect != null && index < _hitEffect.Length && _hitEffect[index] != null)
+        {
+            GameObject effect = Instantiate(_hitEffect[index], transform.position, Quaternion.identity);
+            Destroy(effect, 5f);
+        }
+        SetTrigger(_getHitHash);
+    }
+
+    private void SetTrigger(int hash)
+    {
+        if (_animatorTriggers.Contains(hash)) ani.SetTrigger(hash);
+    }
+
+    /// <summary>전투가 끝났다(이겼거나 도망쳤다). 필드로 돌아간다.</summary>
+    public void EndBattle()
+    {
+        StartCoroutine(EndBattleSettting());
+    }
+
+    IEnumerator EndBattleSettting()
+    {
+        _skillUI.HideSkillUI();
+        yield return Waits.Seconds(1.8f);
+        _battleCamera.gameObject.SetActive(false);
+        SetMainCanvasCamera();
+        if (_animatorTriggers.Contains(_battleHash)) ani.ResetTrigger(_battleHash);
+        SetTrigger(_noBattleHash);
+        SoundClips.instance.PlayFieldBgm();
+
+        yield return Waits.Seconds(0.9f);
+        transform.position = new Vector3(GridX, 0, GridZ);
+        transform.rotation = Quaternion.Euler(new Vector3(0f, 180f, 0f));
+
+        _battleEnemy = null;
+        BattleSpeed.Apply(false);
+        _playerState = PlayerState.IDLE;
+        currentDelay = moveDelay;
+        _setting.RestartCoinSpawn();
+        _stateUI.UpdateStateText();
+        SaveGame.Save();
     }
 
     public void PlayerDead()
     {
-        //아직 아무것도 없음
+        // 죽으면 모든 것을 잃는다. 씬을 다시 부르면 GameManager 가 새 판을 만든다
+        SaveGame.Delete();
+        SaveGame.Suspended = true;
+
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void ChangeStateToMove()
     {
-        if(_playerState == PlayerState.IDLE)
+        if (_playerState == PlayerState.IDLE)
         {
             _playerState = PlayerState.MOVING;
             return;
@@ -301,40 +467,19 @@ public class PlayerBehave : MonoBehaviour
         _playerState = PlayerState.IDLE;
     }
 
-    //public void EndBattle()
-    //{
-    //    StartCoroutine(EndBattleSettting());
-    //}
-
-    //IEnumerator EndBattleSettting()
-    //{
-    //    _skillUI.HideSkillUI();
-    //    yield return new WaitForSeconds(1.8f);
-    //    _battleCamera.gameObject.SetActive(false);
-    //    SetMainCanvasCamera();
-    //    Vector3 currentPos = new Vector3(Mathf.RoundToInt(transform.position.x), 0, Mathf.RoundToInt(transform.position.z));
-    //    ani.ResetTrigger("Battle");
-    //    ani.SetTrigger("NoBattle");
-    //    _boxCollider.enabled = true;
-    //    SoundClips.instance.StartCoroutine("StartSound");
-
-    //    //if (passive_Bouble) demageBlock = true;
-
-    //    yield return new WaitForSeconds(0.9f);
-    //    transform.localPosition = currentPos;
-    //    transform.rotation = Quaternion.Euler(new Vector3(0f, 180f, 0f));
-    //    characterController.enabled = true;
-    //    _stateUI.UpdateStateText();
-    //}
-
     public void PlayerWin()
     {
+        // 클리어하면 이어할 것이 없다
+        _playerState = PlayerState.NONE;
+        SaveGame.Delete();
+        SaveGame.Suspended = true;
+
         SceneManager.LoadScene("END");
     }
 
     void SetBattleCanvasCamera()
     {
-        for(int i=0;i<_canvas.Length;i++)
+        for (int i = 0; i < _canvas.Length; i++)
         {
             _canvas[i].worldCamera = _battleCam;
         }
@@ -344,7 +489,8 @@ public class PlayerBehave : MonoBehaviour
     {
         for (int i = 0; i < _canvas.Length; i++)
         {
-            _canvas[i].worldCamera = Camera.main;
+            _canvas[i].worldCamera = maincam;
         }
     }
+    #endregion
 }

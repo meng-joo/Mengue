@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -34,8 +34,26 @@ public class ActiveEffect : MonoBehaviour
         }
     }
 
+    // 밝아졌다 어두워지는 효과가 끝났을 때의 색 (위 반복문의 마지막 값과 같다)
+    private static Color EndColor()
+    {
+        Color color = Color.white;
+        for (int i = 0; i < 19; i++)
+        {
+            color.r -= 0.05f;
+            color.g -= 0.05f;
+            color.b -= 0.05f;
+        }
+        return color;
+    }
+
     private void OnDisable()
     {
+        // 효과가 끝나기 전에 꺼지면(씬 전환, 에디터에서 플레이 중지) 재질 에셋이 밝은 채로 남는다. 끝난 상태로 맞춰 둔다
+        if (_playerMat != null) _playerMat.SetColor("_EmissionColor", EndColor());
+
+        if (!gameObject.scene.isLoaded) return;   // 씬이 닫히는 중에는 이펙트를 만들지 않는다
+
         GameObject pop = _disParticle;
         Instantiate(pop, transform.position, Quaternion.identity);
     }
