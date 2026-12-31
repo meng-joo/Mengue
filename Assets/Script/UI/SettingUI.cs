@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -30,14 +30,38 @@ public class SettingUI : MonoBehaviour
         exitButton = transform.Find("BackButton").GetComponent<Button>();
         _helpPanel = transform.Find("HelpPanel").gameObject;
         _settingPanel = transform.Find("SettingPanel").gameObject;
+
+        RestoreVolume(0, GamePrefs.AudioBgm, "Background");
+        RestoreVolume(1, GamePrefs.AudioEffect, "Effect");
     }
+
+    #region 볼륨 저장
+    // 지난번에 맞춰 둔 볼륨이 있으면 칸 표시와 믹서 값에 다시 적용한다. 저장된 값이 없으면 손대지 않는다.
+    private void RestoreVolume(int index, string key, string parameter)
+    {
+        if (!GamePrefs.HasKey(key)) return;
+
+        float fill = Mathf.Clamp01(GamePrefs.GetFloat(key, 1f));
+        _soundFillImage[index].fillAmount = fill;
+        masterMixer.SetFloat(parameter, -40 + fill * 40);
+    }
+
+    private void SaveVolume(int index, string key)
+    {
+        GamePrefs.SetFloat(key, _soundFillImage[index].fillAmount);
+        GamePrefs.Save();
+    }
+    #endregion
 
     private void Update()
     {
+        if (PauseMenu.IsOpen) return;
+
         if (PlayerBehave._playerState == PlayerBehave.PlayerState.INSETTING)
         {
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
             {
+                GameInput.MarkEscapeUsed();
                 OnClickExitButton();
             }
         }
@@ -45,9 +69,11 @@ public class SettingUI : MonoBehaviour
 
     public void OnClickExitButton()
     {
+        if (PlayerBehave._playerState != PlayerBehave.PlayerState.INSETTING) return;
+
         PlayerBehave._playerState = PlayerBehave.PlayerState.IDLE;
-        transform.DOLocalMoveX(1920, 0.2f);
-        if(PlayerBehave.instance != null) PlayerBehave.instance._setting.StartCoroutine("SpawnCoin");
+        transform.DOLocalMoveX(1920, 0.2f).SetLink(gameObject);
+        if (PlayerBehave.instance != null) PlayerBehave.instance._setting.RestartCoinSpawn();
     }
 
     public void OnClickSettingButton()
@@ -73,18 +99,8 @@ public class SettingUI : MonoBehaviour
             _soundFillImage[0].fillAmount += 1 / 8f;
             sound = -40 + _soundFillImage[0].fillAmount * 40;
             masterMixer.SetFloat("Background", sound);
+            SaveVolume(0, GamePrefs.AudioBgm);
         }
-
-        //_soundFillImage[0].fillAmount += 1 / 8f;
-
-        //sound = -40 + _soundFillImage[0].fillAmount * 40;
-
-        //if (masterMixer.SetFloat("Background", -80))
-        //{
-        //    masterMixer.SetFloat("Background", -40);
-        //}
-
-        //masterMixer.SetFloat("Background", sound);
     }
 
     public void DECBGBTN()
@@ -99,6 +115,7 @@ public class SettingUI : MonoBehaviour
             _soundFillImage[0].fillAmount -= 1 / 8f;
             sound = -40 + _soundFillImage[0].fillAmount * 40;
             masterMixer.SetFloat("Background", sound);
+            SaveVolume(0, GamePrefs.AudioBgm);
         }
     }
 
@@ -113,6 +130,7 @@ public class SettingUI : MonoBehaviour
             _soundFillImage[1].fillAmount += 1 / 8f;
             sound = -40 + _soundFillImage[1].fillAmount * 40;
             masterMixer.SetFloat("Effect", sound);
+            SaveVolume(1, GamePrefs.AudioEffect);
         }
     }
 
@@ -128,6 +146,7 @@ public class SettingUI : MonoBehaviour
             _soundFillImage[1].fillAmount -= 1 / 8f;
             sound = -40 + _soundFillImage[1].fillAmount * 40;
             masterMixer.SetFloat("Effect", sound);
+            SaveVolume(1, GamePrefs.AudioEffect);
         }
     }
 }

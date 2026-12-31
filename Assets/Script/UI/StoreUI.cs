@@ -1,10 +1,15 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.UI;
 using DG.Tweening;
 using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
+/// <summary>
+/// 상점. 강화 5종, 스킬 채우기, 회복약, 아이템 뽑기, 인벤토리 열기.
+/// 가격과 강화 폭은 GameBalance 에서 가져온다.
+/// </summary>
 public class StoreUI : MonoBehaviour
 {
     public Button[] allStoreButton;
@@ -14,9 +19,8 @@ public class StoreUI : MonoBehaviour
     public Button inventory;
     private TextMeshProUGUI[] lvText = new TextMeshProUGUI[5];
     private List<Text> priceText = new List<Text>();
-    //private int[] skillLv;
+
     public int[] price = new int[5];
-    private int[] skillLevel = new int[5];
     private TextMeshProUGUI[] skillPricetext = new TextMeshProUGUI[4];
 
     public TextMeshProUGUI _playerCoin;
@@ -38,10 +42,49 @@ public class StoreUI : MonoBehaviour
 
     public PlayerBehave _playerBehave = null;
 
+    #region 씬의 버튼 번호 (BuySkills 의 인자)
+    private const int SkillGacha = 2;
+    private const int SkillPotion = 3;
+    #endregion
+
+    private Button _gachaButton;
+    private Button _potionButton;
+    private TextMeshProUGUI _potionLabel;
+    private InventoryUI _inventoryUI;
+    private bool _leaving;
+    private Coroutine _idleRoutine;
+
+    #region 대사 즉시 완성
+    private int _typeSerial;        // 문장을 찍기 시작할 때마다 1씩 늘어난다
+    private int _typeSkipSerial;    // 이 번호까지의 문장은 클릭으로 끝낸 것
+    private char[] _typingChars;    // 지금 찍고 있는(가장 나중에 시작한) 문장. 찍는 중이 아니면 null
+    #endregion
+
     void Start()
     {
+        if (_setting == null) _setting = FindAnyObjectByType<Setting>();
+        if (_randomGacha == null) _randomGacha = FindAnyObjectByType<RandomGacha>(FindObjectsInactive.Include);
+        if (_playerBehave == null) _playerBehave = FindAnyObjectByType<PlayerBehave>(FindObjectsInactive.Include);
+
         SetPrice();
         SetLevel();
+
+        if (inventory != null) inventory.onClick.AddListener(OpenInventory);
+
+        // 버튼에 마우스를 올리면 사기 전에 효과를 미리 보여 준다
+        for (int i = 0; i < upgradePanel.Length; i++)
+        {
+            int num = i;
+            AddHover(upgradePanel[i], () => UpgradeHint(num));
+        }
+        for (int i = 0; i < skillPanel.Length; i++)
+        {
+            Button button = skillPanel[i];
+            AddHover(button, () => SkillHint(button));
+        }
+        AddHover(inventory, () => "뽑은 아이템을 보고\n바꿔 낄 수 있습니다. ");
+
+        UpdatePriceText();
     }
 
     public void SetLevel()
@@ -49,267 +92,435 @@ public class StoreUI : MonoBehaviour
         for (int i = 0; i < upgradePanel.Length; i++)
         {
             lvText[i] = upgradePanel[i].transform.Find("LvText").GetComponent<TextMeshProUGUI>();
-            skillLevel[i] = 0;
         }
     }
 
     public void SetPrice()
     {
+        priceText.Clear();
         for (int i = 0; i < upgradePanel.Length; i++)
         {
-            //Debug.Log(upgradePanel[i].transform.Find("GoldText").GetComponent<Text>().text);
             priceText.Add(upgradePanel[i].transform.Find("GoldText").GetComponent<Text>());
-            price[i] = 10;
         }
 
         for (int i = 0; i < skillPanel.Length; i++)
         {
             skillPricetext[i] = skillPanel[i].transform.Find("PriceText").GetComponent<TextMeshProUGUI>();
+
+            // 뽑기와 회복약 버튼은 씬에서의 순서가 아니라 이름으로 찾는다
+            if (skillPanel[i].name == "RandomSkillButton") _gachaButton = skillPanel[i];
+            else if (skillPanel[i].name == "HealingButton") _potionButton = skillPanel[i];
         }
-        skillPrice[0] = 5;
-        skillPrice[1] = 7;
-        skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, _playerBehave._playerDataSo.moneyValue * _playerBehave._playerDataSo.moneyValue * 3.6f));
-        skillPrice[3] = 150;
 
         _skillCountText[0] = skillPanel[0].transform.Find("SkillCount").GetComponent<TextMeshProUGUI>();
         _skillCountText[1] = skillPanel[1].transform.Find("SkillCount").GetComponent<TextMeshProUGUI>();
-        _skillCountText[0].text = string.Format("{0}/{1}", 10, 14);
-        _skillCountText[1].text = string.Format("{0}/{1}", 3, 14);
+
+        if (_potionButton != null)
+        {
+            Transform label = _potionButton.transform.Find("Text (TMP)");
+            if (label != null) _potionLabel = label.GetComponent<TextMeshProUGUI>();
+        }
     }
 
-    //public void BuySkills(int num)
-    //{
-    //    AblingButtons(false);
-    //    if (GameManager.currentMoney < skillPrice[num] / passive_Sale && !GameManager.passive_TheKing) { SetText("돈이 부족합니다 "); return; }
-    //    if (GameManager.playerCurrentHealth == GameManager.playerAddHealth && num == 3) { SetText("이미 최대체력입니다."); return; }
-    //    if (_randomGacha.count > 4 && num == 2) { SetText("아이템이 가득찼습니다."); return; }
+    #region 가격
+    /// <summary>강화 한 단계의 지금 가격 (할인 적용).</summary>
+    public int UpgradePrice(int num)
+    {
+        return GameManager.Discount(GameBalance.UpgradePrice(num, GameManager.Run.upgradeLevel[num]));
+    }
 
-    //    if (!GameManager.passive_TheKing)
-    //    {
-    //        GameManager.currentMoney -= skillPrice[num] / passive_Sale;
-    //        _playerCoin.text = string.Format("{0}＄", GameManager.currentMoney);
-    //        if (num == 3)
-    //        {
-    //            SetText($"체력을 {Mathf.Min(GameManager.playerAddHealth - GameManager.playerCurrentHealth, 15)}만큼 회복하였습니다.");
-    //            GameManager.playerCurrentHealth = Mathf.Min(GameManager.playerCurrentHealth + 15, GameManager.playerAddHealth);
-    //        }
+    /// <summary>num 0: 공격 스킬, 1: 회복 스킬, 2: 뽑기, 3: 회복약 의 지금 가격 (할인 적용).</summary>
+    public int SkillPrice(int num)
+    {
+        int enemyMoney = GameManager.EnemyMoneyNow;
 
-    //        else if (num == 2)
-    //        {
-    //            GameManager._isGacha = true;
-    //            _randomGacha.SetPassiveItem();
-    //            SoundClips.instance.StopSound();
+        switch (num)
+        {
+            case GameBalance.SkillAttack: return GameManager.passive_TheKing ? 0 : GameManager.Discount(GameBalance.AttackSkillPrice(enemyMoney));
+            case GameBalance.SkillHeal: return GameManager.passive_TheKing ? 0 : GameManager.Discount(GameBalance.HealSkillPrice(enemyMoney));
+            case SkillGacha: return GameManager.Discount(GameBalance.GachaPrice(GameManager.Run.gachaCount));
+            case SkillPotion: return GameManager.passive_TheKing ? 0 : GameManager.Discount(GameBalance.PotionPrice(enemyMoney));
+            default: return 0;
+        }
+    }
 
-    //            SetText($"랜덤 뽑기!");
-    //        }
-    //    }
+    private TextMeshProUGUI PriceTextOf(Button button)
+    {
+        for (int i = 0; i < skillPanel.Length; i++)
+        {
+            if (skillPanel[i] == button) return skillPricetext[i];
+        }
+        return null;
+    }
 
-    //    else
-    //    {
-    //        if (num == 3)
-    //        {
-    //            SetText($"'왕은 돈을 내지 않습니다' ");
-    //            GameManager.playerCurrentHealth = Mathf.Min(GameManager.playerCurrentHealth + 15, GameManager.playerAddHealth);
-    //        }
+    /// <summary>상점의 모든 글자(가격, 단계, 스킬 수, 가진 돈)를 지금 값으로 맞춘다.</summary>
+    public void UpdatePriceText()
+    {
+        if (priceText.Count == 0 || GameManager.Run == null) return;   // 아직 Start 전
 
-    //        else if (num == 2)
-    //        {
-    //            GameManager._isGacha = true;
-    //            _randomGacha.SetPassiveItem();
+        RunData run = GameManager.Run;
+        passive_Sale = GameManager.passive_Sale ? GameBalance.SaleDivisor : 1;
 
-    //            SetText($"랜덤 뽑기!");
-    //        }
-    //    }
-    //}
+        for (int i = 0; i < priceText.Count; i++)
+        {
+            bool max = run.upgradeLevel[i] >= GameBalance.UpgradeMaxLevel(i);
+            price[i] = max ? 0 : UpgradePrice(i);
+            priceText[i].text = max ? "MAX" : $"$ {price[i]}";
+            lvText[i].text = $"Lv.{run.upgradeLevel[i]}";
+        }
 
+        for (int i = 0; i < skillPrice.Length; i++) skillPrice[i] = SkillPrice(i);
+
+        skillPricetext[0].text = $"$ {skillPrice[GameBalance.SkillAttack]}";
+        skillPricetext[1].text = $"$ {skillPrice[GameBalance.SkillHeal]}";
+
+        TextMeshProUGUI gachaPrice = PriceTextOf(_gachaButton);
+        if (gachaPrice != null) gachaPrice.text = _randomGacha != null && _randomGacha.RemainingCount == 0 ? "-" : $"$ {skillPrice[SkillGacha]}";
+
+        TextMeshProUGUI potionPrice = PriceTextOf(_potionButton);
+        if (potionPrice != null) potionPrice.text = $"$ {skillPrice[SkillPotion]}";
+        if (_potionLabel != null) _potionLabel.text = $"체력 {Mathf.RoundToInt(GameBalance.PotionRatio * 100f)}% 회복";
+
+        int limit = GameManager.SkillLimit;
+        _skillCountText[0].text = $"({run.skillCount[0]}/{limit})";
+        _skillCountText[1].text = $"({run.skillCount[1]}/{limit})";
+
+        _playerCoin.text = string.Format("{0}＄", run.money);
+    }
+    #endregion
+
+    #region 사기 (씬의 버튼이 이름으로 부른다)
+    /// <summary>num 2: 아이템 뽑기, 3: 회복약. (공격·회복 스킬은 SkillUI.BuySkills)</summary>
+    public void BuySkills(int num)
+    {
+        RunData run = GameManager.Run;
+
+        if (num == SkillPotion)
+        {
+            if (run.health >= GameManager.MaxHealth) { SetText("이미 최대체력입니다. "); return; }
+
+            int cost = SkillPrice(SkillPotion);
+            if (run.money < cost) { SetText("돈이 부족합니다 "); return; }
+
+            GameManager.AddMoney(-cost);
+            int before = run.health;
+            GameManager.Heal(Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.PotionRatio));
+
+            if (GameManager.passive_TheKing) SetText("'왕은 돈을 내지 않습니다' ");
+            else SetText($"체력을 {run.health - before}만큼 회복하였습니다. ");
+        }
+        else if (num == SkillGacha)
+        {
+            if (GameManager._isGacha) return;
+            if (_randomGacha.RemainingCount == 0) { SetText("더 뽑을 아이템이 없습니다. "); return; }
+
+            int cost = SkillPrice(SkillGacha);
+            if (run.money < cost) { SetText("돈이 부족합니다 "); return; }
+
+            GameManager.AddMoney(-cost);
+            run.gachaCount++;
+
+            GameManager._isGacha = true;
+            _randomGacha.SetPassiveItem();
+            SoundClips.instance.StopSound();
+
+            SetText("랜덤 뽑기! ");
+        }
+
+        UpdatePriceText();
+        if (PlayerBehave.instance != null) PlayerBehave.instance._stateUI.UpdateStateText();
+    }
+
+    public void SelectUpgradePanel(int num)
+    {
+        RunData run = GameManager.Run;
+
+        if (run.upgradeLevel[num] >= GameBalance.UpgradeMaxLevel(num)) { SetText("최대 레벨입니다. "); return; }
+
+        int cost = UpgradePrice(num);
+        if (run.money < cost)
+        {
+            SetText("돈이 모자랍니다!! ");
+            return;
+        }
+
+        GameManager.AddMoney(-cost);
+        run.upgradeLevel[num]++;
+
+        UpgradeState(num);
+    }
+
+    public void UpgradeState(int num)
+    {
+        GameManager.Recalculate();
+
+        if (num == GameBalance.UpgradeAttack) SetText($"공격력이 {GameBalance.AttackPerLevel}올라갔습니다. ");
+        else if (num == GameBalance.UpgradeHealth)
+        {
+            GameManager.Heal(GameBalance.HealthPerLevel);
+            SetText($"체력이 {GameBalance.HealthPerLevel}올라갔습니다. ");
+        }
+        else if (num == GameBalance.UpgradeMoney) SetText($"돈가치가 {GameBalance.MoneyValuePerLevel}올라갔습니다. ");
+        else if (num == GameBalance.UpgradeDefence) SetText($"방어력이 {GameBalance.DefencePerLevel}올라갔습니다. ");
+        else if (num == GameBalance.UpgradeEnemy)
+        {
+            int level = GameManager.EnemyLevel;
+            SetText($"적이 강화되었습니다. (Lv.{level}, 보상 ${(long)GameManager.EnemyMoneyNow * GameManager.MoneyValue}) ");
+        }
+
+        if (_idleRoutine != null) StopCoroutine(_idleRoutine);
+        _idleRoutine = StartCoroutine(SetIdle(2.5f));
+
+        // 능력치·화면 글자 갱신
+        if (PlayerBehave.instance != null) PlayerBehave.instance.PassiveApply();
+        else UpdatePriceText();
+    }
+
+    IEnumerator SetIdle(float value)
+    {
+        yield return Waits.Seconds(value);
+        if (!_ischatting && !_leaving) SetText("어떤게 좋으신가요? ");
+        _idleRoutine = null;
+    }
+    #endregion
+
+    #region 열기, 닫기
     public void SetStoreUI()
     {
-        Sequence seq = DOTween.Sequence();
+        Sequence seq = DOTween.Sequence().SetLink(gameObject);
 
         GameManager._isStoresetting = true;
+        _leaving = false;
         UpdatePriceText();
-
-        _playerCoin.text = string.Format("{0}＄", _playerBehave._playerDataSo.currentMoney);
-
-        skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, _playerBehave._playerDataSo.moneyValue * _playerBehave._playerDataSo.moneyValue * 3.6f));
-        skillPricetext[2].text = string.Format($"$ {skillPrice[2] / passive_Sale}");
 
         seq.Append(transform.DOLocalMoveY(-50, 0.7f).SetEase(Ease.OutElastic));
 
+        float time = 0.45f;
         for (int i = 0; i < upgradePanel.Length; i++)
         {
-            seq.Append(upgradePanel[i].transform.DOLocalMoveY(-280, 0.4f).SetEase(Ease.OutElastic));
+            seq.Insert(time, upgradePanel[i].transform.DOLocalMoveY(-280, 0.4f).SetEase(Ease.OutElastic));
+            time += 0.09f;
         }
 
-        seq.Append(skillPanel[0].transform.DOLocalMoveX(-770, 0.2f));
-        seq.Append(skillPanel[1].transform.DOLocalMoveX(-770, 0.2f));
-
-        seq.Append(skillPanel[3].transform.DOLocalMoveX(90, 0.2f));
-        seq.Append(skillPanel[2].transform.DOLocalMoveX(90, 0.2f));
-
-        seq.Append(inventory.transform.DOLocalMoveX(760, 0.2f));
+        seq.Insert(time, skillPanel[0].transform.DOLocalMoveX(-770, 0.2f));
+        seq.Insert(time + 0.08f, skillPanel[1].transform.DOLocalMoveX(-770, 0.2f));
+        seq.Insert(time + 0.16f, skillPanel[3].transform.DOLocalMoveX(90, 0.2f));
+        seq.Insert(time + 0.24f, skillPanel[2].transform.DOLocalMoveX(90, 0.2f));
+        seq.Insert(time + 0.32f, inventory.transform.DOLocalMoveX(760, 0.2f));
 
         seq.AppendCallback(() => GameManager._isStoresetting = false);
-        
-        for (int i = 0; i < allStoreButton.Length; i++)
-        {
-            allStoreButton[i].enabled = true;
-        }
 
-        SetText($"어서와...");
+        AblingButtons(true);
+
+        SetText("어서와... ");
     }
 
-    public void GetBackStoreUI()
+    /// <summary>상점을 닫는다. 이미 닫는 중이면 false.</summary>
+    public bool GetBackStoreUI()
     {
-        Sequence seq = DOTween.Sequence();
+        if (_leaving) return false;
+        _leaving = true;
 
-        SoundClips.instance.StartCoroutine("StartSound");
+        CloseInventory();
 
-        for (int i = 0; i < allStoreButton.Length; i++)
-        {
-            allStoreButton[i].enabled = false;
-        }
+        Sequence seq = DOTween.Sequence().SetLink(gameObject);
 
-        SetText($"잘가...");
+        SoundClips.instance.PlayFieldBgm();
 
+        AblingButtons(false);
+
+        SetText("잘가... ");
+
+        float time = 0f;
         for (int i = 0; i < upgradePanel.Length; i++)
         {
-            seq.Append(upgradePanel[i].transform.DOLocalMoveY(-700, 0.2f));
+            seq.Insert(time, upgradePanel[i].transform.DOLocalMoveY(-700, 0.2f));
+            time += 0.05f;
         }
 
-        seq.Append(inventory.transform.DOLocalMoveX(1100, 0.2f));
-
-        seq.Append(skillPanel[0].transform.DOLocalMoveX(-1150, 0.2f));
-        seq.Append(skillPanel[1].transform.DOLocalMoveX(-1150, 0.2f));
-
-        seq.Append(skillPanel[3].transform.DOLocalMoveX(716, 0.15f));
-        seq.Append(skillPanel[2].transform.DOLocalMoveX(716, 0.15f));
+        seq.Insert(time, inventory.transform.DOLocalMoveX(1100, 0.2f));
+        seq.Insert(time, skillPanel[0].transform.DOLocalMoveX(-1150, 0.2f));
+        seq.Insert(time + 0.05f, skillPanel[1].transform.DOLocalMoveX(-1150, 0.2f));
+        seq.Insert(time + 0.1f, skillPanel[3].transform.DOLocalMoveX(716, 0.15f));
+        seq.Insert(time + 0.15f, skillPanel[2].transform.DOLocalMoveX(716, 0.15f));
 
         seq.Append(transform.DOLocalMoveY(-1250, 0.4f).SetEase(Ease.OutQuad));
         seq.AppendCallback(() => PlayerBehave._playerState = PlayerBehave.PlayerState.IDLE);
+        return true;
     }
 
-    //public void SelectUpgradePanel(int num)
-    //{
-    //    AblingButtons(false);
-    //    if (GameManager.currentMoney < price[num] / passive_Sale && !GameManager.passive_TheKing)
-    //    {
-    //        SetText("돈이 모자랍니다!!");
-    //        return;
-    //    }
+    public void AblingButtons(bool _is)
+    {
+        for (int i = 0; i < allStoreButton.Length; i++)
+        {
+            if (allStoreButton[i] != null) allStoreButton[i].enabled = _is;
+        }
+    }
+    #endregion
 
-    //    if (skillLevel[num] > 150) { SetText("최대 레벨입니다."); return; }
+    #region 인벤토리
+    public void OpenInventory()
+    {
+        if (_leaving || GameManager._isGacha || PlayerBehave._playerState != PlayerBehave.PlayerState.INSTORE) return;
 
-    //    if(!GameManager.passive_TheKing)
-    //    {
-    //        GameManager.currentMoney -= price[num] / passive_Sale;
-    //        price[num] += Mathf.RoundToInt(price[num] / passive_Sale * 0.24f);
-    //        skillLevel[num]++;
-    //        lvText[num].text = string.Format($"Lv.{skillLevel[num]}");
-    //        priceText[num].text = string.Format($"$ {price[num]/ passive_Sale}");
-    //        skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, GameManager.moneyValue * GameManager.moneyValue * 3.6f));
-    //        skillPricetext[2].text = string.Format($"$ {skillPrice[2] / passive_Sale}");
-    //        _playerCoin.text = string.Format("{0}＄", GameManager.currentMoney);
-    //    }
-    //    else
-    //    {
-    //        SetText($"'왕은 돈을 내지 않습니다' ");
-    //        skillLevel[num]++;
-    //        lvText[num].text = string.Format($"Lv.{skillLevel[num]}");
-    //    }
-    //    AblingButtons(true);
-    //    UpgradeState(num);
-    //}
+        if (_inventoryUI == null)
+        {
+            Transform back = transform.Find("BackButton");
+            Image backImage = back != null ? back.GetComponent<Image>() : null;
+            _inventoryUI = InventoryUI.Create(_randomGacha, backImage != null ? backImage.sprite : null);
+        }
+        if (_inventoryUI == null) return;
 
-    //public void UpgradeState(int num)
-    //{
-    //    if (num == 0) { PlayerBehave.playerAttack += 2; SetText("공격력이 2올라갔습니다."); }
-    //    else if (num == 1) { PlayerBehave.playerHealth += 10; PlayerBehave.playerCurrentHealth += 10; SetText("체력이 10올라갔습니다."); }
-    //    else if (num == 2) { PlayerBehave.moneyValue += 1; SetText("돈가치가 1올라갔습니다."); }
-    //    else if (num == 3) { PlayerBehave.playerDefence += 1; SetText("방어력이 1올라갔습니다."); }
-    //    else if (num == 4)
-    //    {
-    //        commonEnemyData.enemyHealth += Mathf.RoundToInt(commonEnemyData.enemyHealth * 0.18f);
-    //        commonEnemyData.enemyDefence += Mathf.RoundToInt(Mathf.Max(1,commonEnemyData.enemyDefence * 0.12f));
-    //        commonEnemyData.enemyAttack += Mathf.RoundToInt(Mathf.Max(1, commonEnemyData.enemyAttack * 0.12f));
-    //        commonEnemyData.enemyMoney += 3;
-    //        commonEnemyData.enemyMoveDeley -= 0.05f;
+        _inventoryUI.Open();
+    }
 
-    //        bossEnemyData.enemyHealth += Mathf.RoundToInt(bossEnemyData.enemyHealth * 0.38f);
-    //        bossEnemyData.enemyDefence += Mathf.RoundToInt(bossEnemyData.enemyDefence * 0.3f);
-    //        bossEnemyData.enemyAttack += Mathf.RoundToInt(bossEnemyData.enemyAttack * 0.4f);
-    //        bossEnemyData.enemyMoney += 5;
-    //        bossEnemyData.enemyMoveDeley -= 0.05f;
+    /// <summary>인벤토리가 열려 있으면 닫는다. 닫았으면 true.</summary>
+    public bool CloseInventory()
+    {
+        if (_inventoryUI == null || !_inventoryUI.IsOpen) return false;
 
-    //        SetText("적이 강화되었습니다.");
-    //        if (skillLevel[num] % 11 == 10)
-    //        {
-    //            _backGround.CreateEnemy();
-    //        }
-    //        if(skillLevel[num] % 25 == 24)
-    //        {
-    //            _backGround.CreateBoss();
-    //        }
-    //    }
+        _inventoryUI.Close();
+        return true;
+    }
+    #endregion
 
-    //    StartCoroutine(SetIdle(2.5f));
-    //    PlayerBehave.instance.PassiveApply();
-    //    UpdatePriceText();
-    //}
+    #region 미리 보기 (마우스를 올렸을 때)
+    private void AddHover(Button button, System.Func<string> text)
+    {
+        if (button == null) return;
 
-    //IEnumerator SetIdle(float value)
-    //{
-    //    yield return new WaitForSeconds(value);
-    //    if (!_ischatting)
-    //    {
-    //        if (!GameManager.passive_TheKing) SetText("어떤게 좋으신가요? ");
-    //        else SetText("'왕은 돈을 내지 않습니다' ");
-    //    }
-    //}
+        EventTrigger trigger = button.GetComponent<EventTrigger>();
+        if (trigger == null) trigger = button.gameObject.AddComponent<EventTrigger>();
 
-    //public void AblingButtons(bool _is)
-    //{
-    //    for (int i = 0; i < upgradePanel.Length; i++)
-    //    {
-    //        upgradePanel[i].enabled = _is;
-    //    }
+        EventTrigger.Entry enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        enter.callback.AddListener(_ => ShowHint(text()));
+        trigger.triggers.Add(enter);
+    }
 
-    //    for (int i = 0; i < skillPanel.Length; i++)
-    //    {
-    //        skillPanel[i].enabled = _is;
-    //    }
-    //}
+    // 미리 보기는 한 글자씩 찍지 않고 바로 보여 준다 (여러 버튼을 훑어볼 때 답답하지 않게)
+    private void ShowHint(string text)
+    {
+        if (string.IsNullOrEmpty(text) || GameManager.Run == null) return;
+        if (_leaving || GameManager._isGacha || GameManager._isStoresetting) return;
+        if (PlayerBehave._playerState != PlayerBehave.PlayerState.INSTORE) return;
+        if (_inventoryUI != null && _inventoryUI.IsOpen) return;
 
+        StopCoroutine("ShowStoreBehave");
+        _typeSkipSerial = _typeSerial;
+        _typingChars = null;
+        _ischatting = false;
+        if (_idleRoutine != null)
+        {
+            StopCoroutine(_idleRoutine);
+            _idleRoutine = null;
+        }
+
+        _storeBuyPanelText.text = text;
+    }
+
+    private string UpgradeHint(int num)
+    {
+        RunData run = GameManager.Run;
+        if (run.upgradeLevel[num] >= GameBalance.UpgradeMaxLevel(num)) return "최대 레벨입니다. ";
+
+        if (num == GameBalance.UpgradeMoney)
+        {
+            int now = GameManager.MoneyValue;
+            return $"돈가치 {now} → {now + GameBalance.MoneyValuePerLevel}\n적과 코인이 주는 돈에\n곱해집니다. ";
+        }
+
+        if (num == GameBalance.UpgradeEnemy)
+        {
+            int level = GameManager.EnemyLevel;
+            long now = (long)commonEnemyData.Money(level) * GameManager.MoneyValue;
+            long next = (long)commonEnemyData.Money(level + 1) * GameManager.MoneyValue;
+            return $"적 Lv.{level} → Lv.{level + 1}\n더 강해지지만 보상이\n${now} → ${next} ";
+        }
+
+        // 아이템 효과까지 넣은 실제 값을 보여 주려고, 한 단계 올린 것으로 잠깐 계산해 본다
+        int attack = GameManager.Attack, health = GameManager.MaxHealth, defence = GameManager.Defence;
+        run.upgradeLevel[num]++;
+        GameManager.Recalculate();
+        int nextAttack = GameManager.Attack, nextHealth = GameManager.MaxHealth, nextDefence = GameManager.Defence;
+        run.upgradeLevel[num]--;
+        GameManager.Recalculate();
+
+        if (num == GameBalance.UpgradeAttack) return $"공격력 {attack} → {nextAttack} ";
+        if (num == GameBalance.UpgradeHealth) return $"최대 체력 {health} → {nextHealth}\n(오른 만큼 회복도 됩니다) ";
+        return $"방어력 {defence} → {nextDefence}\n받는 피해가 줄어듭니다. ";
+    }
+
+    private string SkillHint(Button button)
+    {
+        RunData run = GameManager.Run;
+        int limit = GameManager.SkillLimit;
+
+        if (button == _gachaButton)
+        {
+            int remaining = _randomGacha != null ? _randomGacha.RemainingCount : 0;
+            if (remaining == 0) return "아이템을 모두 모았습니다. ";
+            return $"아이템 뽑기 (남은 {remaining}종)\n{GameBalance.EquipSlotCount}개까지 장착하고\n인벤토리에서 바꿔 낍니다. ";
+        }
+        if (button == _potionButton)
+        {
+            return $"지금 바로 체력을\n{Mathf.RoundToInt(GameBalance.PotionRatio * 100f)}% 회복합니다.\n(체력 {run.health}/{GameManager.MaxHealth}) ";
+        }
+        if (skillPanel.Length > 0 && button == skillPanel[0])
+        {
+            return $"공격 스킬 ({run.skillCount[GameBalance.SkillAttack]}/{limit})\n공격할 때마다 1개 사용\nShift+클릭: 가득 채우기 ";
+        }
+        if (skillPanel.Length > 1 && button == skillPanel[1])
+        {
+            return $"회복 스킬 ({run.skillCount[GameBalance.SkillHeal]}/{limit})\n전투 중 체력 {Mathf.RoundToInt(GameBalance.HealSkillRatio * 100f)}% 회복\nShift+클릭: 가득 채우기 ";
+        }
+        return null;
+    }
+    #endregion
+
+    #region 상점 주인의 말
     public void SetText(string text)
     {
         StopCoroutine("ShowStoreBehave");
         StartCoroutine("ShowStoreBehave", text);
     }
 
+    /// <summary>
+    /// 상점 주인의 말을 한 글자씩 찍는다. 이름으로 시작하고 멈추는 코루틴이므로("ShowStoreBehave") 메서드 이름을 바꾸지 말 것.
+    /// </summary>
     IEnumerator ShowStoreBehave(string text)
     {
         _ischatting = true;
-        for (int i = 0; i <= text.Length; i++)
+        char[] chars = text.ToCharArray();
+        int serial = ++_typeSerial;
+        _typingChars = chars;
+
+        WaitForSeconds wait = Waits.Seconds(0.04f);
+        for (int i = 1; i <= chars.Length; i++)
         {
-            _storeBuyPanelText.text = string.Format(text.Substring(0, i));
-            yield return new WaitForSecondsRealtime(0.04f);
+            if (serial <= _typeSkipSerial) yield break;   // 클릭으로 이미 다 보여 줬다 (마무리도 거기서 했다)
+            _storeBuyPanelText.SetCharArray(chars, 0, i);
+            yield return wait;
         }
+        if (serial == _typeSerial) _typingChars = null;
         _ischatting = false;
-
-        //AblingButtons(true);
     }
 
-    public void UpdatePriceText()
+    // 버튼의 onClick(Update 단계) 뒤에 확인해야 "방금 누른 버튼이 띄운 말"이 바로 넘겨지지 않는다
+    private void LateUpdate()
     {
-        skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, PlayerBehave.instance._playerDataSo.moneyValue * PlayerBehave.instance._playerDataSo.moneyValue * 3.6f));
-        for (int i = 0; i < priceText.Count; i++)
-        {
-            priceText[i].text = string.Format($"$ {price[i] / passive_Sale}");
-        }
-
-        for (int i = 0; i < skillPanel.Length; i++)
-        {
-            skillPricetext[i].text = string.Format($"$ {skillPrice[i] / passive_Sale}");
-        }
+        if (_typingChars != null && !PauseMenu.IsOpen && Input.GetMouseButtonDown(0)) CompleteTyping();
     }
+
+    /// <summary>찍고 있는 말을 끝까지 한 번에 보여 준다. 찍고 있는 말이 없으면 false.</summary>
+    public bool CompleteTyping()
+    {
+        if (_typingChars == null) return false;
+
+        _typeSkipSerial = _typeSerial;
+        _storeBuyPanelText.SetCharArray(_typingChars, 0, _typingChars.Length);
+        _typingChars = null;
+        _ischatting = false;
+        return true;
+    }
+    #endregion
 }
