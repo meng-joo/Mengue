@@ -8,7 +8,6 @@ using DG.Tweening;
 public class SettingUI : MonoBehaviour
 {
     private Button exitButton;
-    float sound;
     [Range(-40, 0)]
     [SerializeField] float currentBGMSound;
     [Range(-40, 0)]
@@ -43,7 +42,7 @@ public class SettingUI : MonoBehaviour
 
         float fill = Mathf.Clamp01(GamePrefs.GetFloat(key, 1f));
         _soundFillImage[index].fillAmount = fill;
-        masterMixer.SetFloat(parameter, -40 + fill * 40);
+        masterMixer.SetFloat(parameter, VolumeOf(fill));
     }
 
     private void SaveVolume(int index, string key)
@@ -88,65 +87,40 @@ public class SettingUI : MonoBehaviour
         _helpPanel.SetActive(true);
     }
 
+    #region 볼륨 조절
+    // 칸 표시(0~8칸)를 믹서 값으로 바꾼다. 한 칸도 없으면 완전히 끈다
+    private static float VolumeOf(float fill)
+    {
+        return fill <= 0.001f ? -80f : -40f + fill * 40f;
+    }
+
+    private void StepVolume(int index, int direction, string parameter, string key)
+    {
+        // 8칸 단위로 맞춰서 여러 번 눌러도 값이 조금씩 어긋나지 않게 한다
+        float fill = Mathf.Clamp01(Mathf.Round((_soundFillImage[index].fillAmount + direction / 8f) * 8f) / 8f);
+        _soundFillImage[index].fillAmount = fill;
+        masterMixer.SetFloat(parameter, VolumeOf(fill));
+        SaveVolume(index, key);
+    }
+
     public void AddBGBTN()
     {
-        if (sound > 0)
-        {
-            return;
-        }
-        else
-        {
-            _soundFillImage[0].fillAmount += 1 / 8f;
-            sound = -40 + _soundFillImage[0].fillAmount * 40;
-            masterMixer.SetFloat("Background", sound);
-            SaveVolume(0, GamePrefs.AudioBgm);
-        }
+        StepVolume(0, 1, "Background", GamePrefs.AudioBgm);
     }
 
     public void DECBGBTN()
     {
-        if (sound < -40)
-        {
-            masterMixer.SetFloat("Background", -80);
-            return;
-        }
-        else
-        {
-            _soundFillImage[0].fillAmount -= 1 / 8f;
-            sound = -40 + _soundFillImage[0].fillAmount * 40;
-            masterMixer.SetFloat("Background", sound);
-            SaveVolume(0, GamePrefs.AudioBgm);
-        }
+        StepVolume(0, -1, "Background", GamePrefs.AudioBgm);
     }
 
     public void AddEffectBTN()
     {
-        if (sound > 0)
-        {
-            return;
-        }
-        else
-        {
-            _soundFillImage[1].fillAmount += 1 / 8f;
-            sound = -40 + _soundFillImage[1].fillAmount * 40;
-            masterMixer.SetFloat("Effect", sound);
-            SaveVolume(1, GamePrefs.AudioEffect);
-        }
+        StepVolume(1, 1, "Effect", GamePrefs.AudioEffect);
     }
 
     public void DECEffectBTN()
     {
-        if (sound < -40)
-        {
-            masterMixer.SetFloat("Effect", -80);
-            return;
-        }
-        else
-        {
-            _soundFillImage[1].fillAmount -= 1 / 8f;
-            sound = -40 + _soundFillImage[1].fillAmount * 40;
-            masterMixer.SetFloat("Effect", sound);
-            SaveVolume(1, GamePrefs.AudioEffect);
-        }
+        StepVolume(1, -1, "Effect", GamePrefs.AudioEffect);
     }
+    #endregion
 }
