@@ -15,8 +15,9 @@ public static class GamePrefs
     public const string VSync = "display.vsync";
     public const string AudioBgm = "audio.bgm";
     public const string AudioEffect = "audio.effect";
+    public const string SaveSlot = "save";
 
-    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync, AudioBgm, AudioEffect };
+    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync, AudioBgm, AudioEffect, SaveSlot };
     #endregion
 
     public static bool HasKey(string key)
@@ -59,7 +60,7 @@ public static class GamePrefs
         PlayerPrefs.DeleteKey(Prefix + key);
     }
 
-    /// <summary>이 게임이 저장한 값(설정)을 전부 지운다.</summary>
+    /// <summary>이 게임이 저장한 값(설정, 진행 상황)을 전부 지운다.</summary>
     public static void DeleteAll()
     {
         for (int i = 0; i < _allKeys.Length; i++)

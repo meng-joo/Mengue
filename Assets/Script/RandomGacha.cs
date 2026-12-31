@@ -34,6 +34,15 @@ public class RandomGacha : MonoBehaviour
 
     private Color[] textColor = new Color[3];
 
+    #region 저장·이어하기
+    // 뽑은 아이템의 번호(items 기준)를 뽑은 순서대로 적어 둔다
+    private readonly List<int> _acquiredItems = new List<int>();
+    public IReadOnlyList<int> AcquiredItems { get { return _acquiredItems; } }
+
+    /// <summary>뽑기 값을 낸 뒤 아이템이 정해지기 전까지 true. (이 사이에는 저장하지 않는다)</summary>
+    public bool IsDrawPending { get; private set; }
+    #endregion
+
     private void Start()
     {
         for (int i = 0; i < items.Count; i++)
@@ -45,6 +54,7 @@ public class RandomGacha : MonoBehaviour
 
     public void SetPassiveItem()
     {
+        IsDrawPending = true;
         StartCoroutine(StartGachaEffect());
     }
 
@@ -73,6 +83,7 @@ public class RandomGacha : MonoBehaviour
         _grade = temp._ItemRating.ToString().Trim();
         
         count++;
+        IsDrawPending = false;
 
         _showGachaItem.image.sprite = idleImage;
         _showGachaItem.transform.DOLocalMoveY(0, 0.4f).SetLink(gameObject);
@@ -95,10 +106,30 @@ public class RandomGacha : MonoBehaviour
                 _playerPassiveData.activeItem[i].isactive = true;
                 total -= items[i].weight;
                 items[i].weight = -1;
+                _acquiredItems.Add(i);
                 return temp;
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// 이어하기: 저장돼 있던 아이템 하나를 연출 없이 뽑은 상태로 되돌린다. (StartGacha·StartGachaEffect가 하는 일과 같다)
+    /// Start가 끝난 뒤에 불러야 한다.
+    /// </summary>
+    public void RestoreItem(int index)
+    {
+        if (index < 0 || index >= items.Count || items[index].weight < 0 || count >= passiveButtons.Length) return;
+
+        RandomItemValue temp = new RandomItemValue(items[index]);
+        _playerPassiveData.activeItem[index].isactive = true;
+        total -= items[index].weight;
+        items[index].weight = -1;
+        _acquiredItems.Add(index);
+
+        passiveButtons[count].itemData = temp;
+        passiveItem[count].sprite = temp.passiveImage;
+        count++;
     }
 
     public void GachaEffect()

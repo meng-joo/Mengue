@@ -309,6 +309,29 @@ public class StoreUI : MonoBehaviour
         return true;
     }
 
+    #region 저장·이어하기
+    public void WriteTo(SaveData data)
+    {
+        data.upgradePrice = (int[])price.Clone();
+        data.upgradeLevel = (int[])skillLevel.Clone();
+        data.sale = passive_Sale;
+    }
+
+    /// <summary>저장된 강화 가격·레벨을 되돌린다. Start가 끝난 뒤에 불러야 한다.</summary>
+    public void ReadFrom(SaveData data)
+    {
+        for (int i = 0; i < upgradePanel.Length; i++)
+        {
+            price[i] = data.upgradePrice[i];
+            skillLevel[i] = data.upgradeLevel[i];
+            if (skillLevel[i] > 0) lvText[i].text = $"Lv.{skillLevel[i]}";
+        }
+        passive_Sale = data.sale;
+
+        UpdatePriceText();
+    }
+    #endregion
+
     public void UpdatePriceText()
     {
         skillPrice[2] = Mathf.RoundToInt(Mathf.Max(1200, Moving.moneyValue * Moving.moneyValue * 3.6f));

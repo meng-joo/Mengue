@@ -95,6 +95,7 @@ public class PlayerBehave : Moving
         _storeUI.GetBackStoreUI();
         PassiveApply();
         _backGround.StartCoroutine("SpawnCoin");
+        SaveGame.Save();
     }
 
     public void PassiveApply()
@@ -256,6 +257,7 @@ public class PlayerBehave : Moving
 
             _backGround.ReleaseCoin(collison.gameObject);
             _stateUI.UpdateStateText();
+            SaveGame.Save();
         }
         if (collison.CompareTag("Enemy"))
         {
@@ -353,6 +355,10 @@ public class PlayerBehave : Moving
 
     public void PlayerDead()
     {
+        // 죽으면 이어하기용 저장도 지운다. 다시 시작하기 전까지는 새로 저장하지 않는다.
+        SaveGame.Delete();
+        SaveGame.Suspended = true;
+
         //아직 아무것도 없음
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
@@ -391,10 +397,15 @@ public class PlayerBehave : Moving
         transform.rotation = Quaternion.Euler(new Vector3(0f, 180f, 0f));
         characterController.enabled = true;
         _stateUI.UpdateStateText();
+        SaveGame.Save();
     }
 
     public void PlayerWin()
     {
+        // 클리어하면 이어할 것이 없으므로 저장을 지운다
+        SaveGame.Delete();
+        SaveGame.Suspended = true;
+
         SceneManager.LoadScene("END");
     }
 

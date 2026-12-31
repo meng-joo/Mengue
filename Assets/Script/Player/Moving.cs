@@ -114,6 +114,90 @@ public abstract class Moving : MonoBehaviour
     }
     #endregion
 
+    #region 저장·이어하기
+    /// <summary>이어하기에 필요한 정적 값을 저장 내용에 적는다.</summary>
+    public static void WriteTo(SaveData data)
+    {
+        data.money = currentMoney;
+        data.moneyValue = moneyValue;
+
+        data.attack = playerAttack;
+        data.currentAttack = playerCurrentAttack;
+        data.health = playerHealth;
+        data.addHealth = playerAddHealth;
+        data.currentHealth = playerCurrentHealth;
+        data.defence = playerDefence;
+        data.currentDefence = playerCurrentDefence;
+
+        data.enemyAttack = enemyAttack;
+        data.enemyHealth = enemyHealth;
+        data.enemyCurrentHealth = enemycurrnetHealth;
+        data.enemyDefence = enemyDefence;
+        data.enemyMoney = enemyMoney;
+
+        data.bossAttack = bossAttack;
+        data.bossHealth = bossHealth;
+        data.bossCurrentHealth = bosscurrnetHealth;
+        data.bossDefence = bossDefence;
+        data.bossMoney = bossMoney;
+
+        data.passive100m = passive_100m;
+        data.damageBlock = demageBlock;
+
+        data.critical = passive_Critical;
+        data.bubble = passive_Bouble;
+        data.midas = passive_Midas;
+        data.poison = passive_Poison;
+        data.reflect = passive_Reflect;
+        data.david = passive_David;
+        data.blood = passive_Boold;
+        data.demiGod = passive_DemiGod;
+        data.theKing = passive_TheKing;
+    }
+
+    /// <summary>저장 내용으로 정적 값을 되돌린다. 나머지(차례, 상태 등)는 게임을 막 켰을 때의 값으로 맞춘다.</summary>
+    public static void ReadFrom(SaveData data)
+    {
+        ResetStatics();
+
+        currentMoney = data.money;
+        moneyValue = data.moneyValue;
+
+        playerAttack = data.attack;
+        playerCurrentAttack = data.currentAttack;
+        playerHealth = data.health;
+        playerAddHealth = data.addHealth;
+        playerCurrentHealth = data.currentHealth;
+        playerDefence = data.defence;
+        playerCurrentDefence = data.currentDefence;
+
+        enemyAttack = data.enemyAttack;
+        enemyHealth = data.enemyHealth;
+        enemycurrnetHealth = data.enemyCurrentHealth;
+        enemyDefence = data.enemyDefence;
+        enemyMoney = data.enemyMoney;
+
+        bossAttack = data.bossAttack;
+        bossHealth = data.bossHealth;
+        bosscurrnetHealth = data.bossCurrentHealth;
+        bossDefence = data.bossDefence;
+        bossMoney = data.bossMoney;
+
+        passive_100m = data.passive100m;
+        demageBlock = data.damageBlock;
+
+        passive_Critical = data.critical;
+        passive_Bouble = data.bubble;
+        passive_Midas = data.midas;
+        passive_Poison = data.poison;
+        passive_Reflect = data.reflect;
+        passive_David = data.david;
+        passive_Boold = data.blood;
+        passive_DemiGod = data.demiGod;
+        passive_TheKing = data.theKing;
+    }
+    #endregion
+
     protected virtual void Update()
     {
         if (PauseMenu.IsOpen) return;

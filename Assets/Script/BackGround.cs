@@ -28,6 +28,9 @@ public class BackGround : MonoBehaviour
     [Range(1, 25)]
     public int enemycount;
 
+    /// <summary>맵을 다 깔고 처음 적·보스 배치까지 끝났으면 true. (이어하기가 이 뒤에 추가 적을 만든다)</summary>
+    public bool IsWorldReady { get; private set; }
+
     // 주운 코인을 모아 두는 곳. 새 코인이 필요하면 여기서 먼저 꺼내 쓴다.
     private readonly Stack<GameObject> _coinPool = new Stack<GameObject>();
     private static readonly Quaternion _coinRotation = Quaternion.Euler(0, 180, 0);
@@ -94,6 +97,7 @@ public class BackGround : MonoBehaviour
         }
 
         CreateBoss(Px, Pz);
+        IsWorldReady = true;
     }
 
 

@@ -16,6 +16,7 @@ public class GameClient : MonoBehaviour
     string _mengueText = "MENGUE ";
 
     private bool _introRunning;
+    private Button _continueButton;   // 저장된 진행 상황이 있을 때만 만들어진다 (씬에는 없다)
 
     private void Update()
     {
@@ -53,6 +54,7 @@ public class GameClient : MonoBehaviour
         }
 
         _startbutton.gameObject.SetActive(true);
+        ShowContinueButton();
         yield return Waits.Seconds(0.1f);
         _exitbutton.gameObject.SetActive(true);
         _introRunning = false;
@@ -71,11 +73,54 @@ public class GameClient : MonoBehaviour
         consoleImage.gameObject.SetActive(true);
         _mengue.text = _mengueText.Substring(0, _mengueText.Length - 1);
         _startbutton.gameObject.SetActive(true);
+        ShowContinueButton();
         _exitbutton.gameObject.SetActive(true);
     }
 
     public void ClickStart()
     {
+        SaveGame.Suspended = false;
         SceneManager.LoadScene("MainGame");
     }
+
+    #region 이어하기
+    public void ClickContinue()
+    {
+        if (GameSystem.Instance != null) GameSystem.Instance.ContinueGame();
+        else ClickStart();
+    }
+
+    // 저장된 진행 상황이 있으면 Start와 Exit 사이에 Continue 버튼을 보여 준다
+    private void ShowContinueButton()
+    {
+        if (!SaveGame.HasSave)
+        {
+            if (_continueButton != null) _continueButton.gameObject.SetActive(false);
+            return;
+        }
+
+        if (_continueButton == null) _continueButton = CreateContinueButton();
+        _continueButton.gameObject.SetActive(true);
+    }
+
+    // 씬 파일을 고치지 않으려고 Start 버튼을 복제해서 만든다
+    private Button CreateContinueButton()
+    {
+        Button button = Instantiate(_startbutton, _startbutton.transform.parent);
+        button.name = "ContinueButton";
+        button.transform.SetSiblingIndex(_startbutton.transform.GetSiblingIndex() + 1);
+
+        RectTransform start = (RectTransform)_startbutton.transform;
+        RectTransform exit = (RectTransform)_exitbutton.transform;
+        ((RectTransform)button.transform).anchoredPosition = (start.anchoredPosition + exit.anchoredPosition) * 0.5f;
+
+        Text label = button.GetComponentInChildren<Text>(true);
+        if (label != null) label.text = "Continue";
+
+        // 복제하면 Start 버튼의 클릭 동작도 딸려 오므로 새 것으로 바꾼다
+        button.onClick = new Button.ButtonClickedEvent();
+        button.onClick.AddListener(ClickContinue);
+        return button;
+    }
+    #endregion
 }
