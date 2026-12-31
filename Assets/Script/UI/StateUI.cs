@@ -1,4 +1,4 @@
-using System.Collections;
+ï»¿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -44,7 +44,7 @@ public class StateUI : MonoBehaviour
 
     //public void UpdateStateText()
     //{
-    //    _stateText.text = string.Format($"ÀÌ¸§: ¸ÍÁÖ¿µ\nÃ¼·Â: {GameManager.playerCurrentHealth}/{GameManager.playerAddHealth}\n°ø°İ·Â: {GameManager.playerCurrentAttack}\n¹æ¾î·Â: {GameManager.playerCurrentDefence}\nµ·: ${GameManager.currentMoney}\nµ· °¡Ä¡: {GameManager.moneyValue}");
+    //    _stateText.text = string.Format($"ì´ë¦„: ë§¹ì£¼ì˜\nì²´ë ¥: {GameManager.playerCurrentHealth}/{GameManager.playerAddHealth}\nê³µê²©ë ¥: {GameManager.playerCurrentAttack}\në°©ì–´ë ¥: {GameManager.playerCurrentDefence}\nëˆ: ${GameManager.currentMoney}\nëˆ ê°€ì¹˜: {GameManager.moneyValue}");
 
     //}
 

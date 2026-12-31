@@ -1,4 +1,4 @@
-//using System.Collections;
+ï»¿//using System.Collections;
 //using System.Collections.Generic;
 //using UnityEngine;
 //using DG.Tweening;
@@ -87,8 +87,8 @@
 
 //        else
 //        {
-//            if(!_isCri) _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº »Ç½ºÀÇ ÇÇ¸¦ {realDamage}(+{midasExtraDamage}) ¸¸Å­ ±ğ¾Ò½À´Ï´Ù. ");
-//            else _skillUI.SendMessage("OtherWriteText", $"Å©¸®Æ¼ÄÃ! ´ç½ÅÀº »Ç½ºÀÇ ÇÇ¸¦ {Mathf.RoundToInt(realDamage * 1.7f)}(+{Mathf.RoundToInt(Mathf.Max(2, (realDamage + midasExtraDamage) * 1.7f)) - Mathf.RoundToInt(realDamage * 1.7f)}) ¸¸Å­ ±ğ¾Ò½À´Ï´Ù. ");
+//            if(!_isCri) _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ ë½€ìŠ¤ì˜ í”¼ë¥¼ {realDamage}(+{midasExtraDamage}) ë§Œí¼ ê¹ì•˜ìŠµë‹ˆë‹¤. ");
+//            else _skillUI.SendMessage("OtherWriteText", $"í¬ë¦¬í‹°ì»¬! ë‹¹ì‹ ì€ ë½€ìŠ¤ì˜ í”¼ë¥¼ {Mathf.RoundToInt(realDamage * 1.7f)}(+{Mathf.RoundToInt(Mathf.Max(2, (realDamage + midasExtraDamage) * 1.7f)) - Mathf.RoundToInt(realDamage * 1.7f)}) ë§Œí¼ ê¹ì•˜ìŠµë‹ˆë‹¤. ");
 //            EnemyTurn(realDamage / 2);
 //        }
 //    }
@@ -97,12 +97,12 @@
 //    {
 //        StartCoroutine(EnemyHitParticle());
 
-//        if (passive_Boold) { yield return new WaitForSeconds(2f); _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº +{a}¸¸Å­ ÇÇ¸¦ »¡¾Ò½À´Ï´Ù. "); }
-//        if (critical) { yield return new WaitForSeconds(2f); _skillUI.SendMessage("OtherWriteText", $"Ä¡¸íÀûÀÎ °ø°İ!!!"); }
+//        if (passive_Boold) { yield return new WaitForSeconds(2f); _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ +{a}ë§Œí¼ í”¼ë¥¼ ë¹¨ì•˜ìŠµë‹ˆë‹¤. "); }
+//        if (critical) { yield return new WaitForSeconds(2f); _skillUI.SendMessage("OtherWriteText", $"ì¹˜ëª…ì ì¸ ê³µê²©!!!"); }
 
 //        yield return new WaitForSeconds(2f);
 
-//        _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº »Ç½ºÀ» Á×ÀÌ°í {moneyValue * bossData.enemyMoney}¿øÀ» ¾ò¾ú½À´Ï´Ù! ");
+//        _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ ë½€ìŠ¤ì„ ì£½ì´ê³  {moneyValue * bossData.enemyMoney}ì›ì„ ì–»ì—ˆìŠµë‹ˆë‹¤! ");
 //        currentMoney += moneyValue * bossData.enemyMoney;
 
 //        if (currentMoney >= 1000000)
@@ -129,7 +129,7 @@
 //    {
 //        yield return new WaitForSeconds(0.8f);
 
-//        Debug.Log("ÀÌÀç¿±ÀÌÀç¿±ÀÌÀç¿±");
+//        Debug.Log("ì´ì¬ì—½ì´ì¬ì—½ì´ì¬ì—½");
 //        SoundClips.instance.EffectSound(2);
 //        Instantiate(_particleSystem[0], transform.position + Vector3.forward, Quaternion.identity);
 //    }
@@ -152,12 +152,12 @@
 //        if (passive_Boold)
 //        {
 //            yield return new WaitForSeconds(2f);
-//            _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº +{a}¸¸Å­ ÇÇ¸¦ »¡¾Ò½À´Ï´Ù. ");
+//            _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ +{a}ë§Œí¼ í”¼ë¥¼ ë¹¨ì•˜ìŠµë‹ˆë‹¤. ");
 //        }
 
 //        yield return new WaitForSeconds(1.8f);
 
-//        _skillUI.SendMessage("OtherWriteText", $"»Ç½º´Â À§±â¸¦ ´À²¸ ÇÇ¸¦ {Mathf.RoundToInt(bossData.enemyAttack * 2 - bossData.enemyAttack / 3)}È¸º¹ÇÏ¿´½À´Ï´Ù!");
+//        _skillUI.SendMessage("OtherWriteText", $"ë½€ìŠ¤ëŠ” ìœ„ê¸°ë¥¼ ëŠê»´ í”¼ë¥¼ {Mathf.RoundToInt(bossData.enemyAttack * 2 - bossData.enemyAttack / 3)}íšŒë³µí•˜ì˜€ìŠµë‹ˆë‹¤!");
 //        bosscurrnetHealth += bossData.enemyAttack * 2 - bossData.enemyAttack / 3;
 
 //        //pPos._battleCamera.EnemyAttack();
@@ -174,7 +174,7 @@
 //        _skillUI.StartCoroutine("ShowButtons");
 //        yield return new WaitForSeconds(0.3f);
 //        _isPlayerTurn = true;
-//        _skillUI.SendMessage("OtherWriteText", $"¹«¾ùÀ» ÇÏ½Ã°Ú½À´Ï±î? ");
+//        _skillUI.SendMessage("OtherWriteText", $"ë¬´ì—‡ì„ í•˜ì‹œê² ìŠµë‹ˆê¹Œ? ");
 //    }
 
 //    void EnemyAttack(int a)
@@ -191,14 +191,14 @@
 //        if (passive_Boold)
 //        {
 //            yield return new WaitForSeconds(2f);
-//            _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº +{a}¸¸Å­ ÇÇ¸¦ »¡¾Ò½À´Ï´Ù. ");
+//            _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ +{a}ë§Œí¼ í”¼ë¥¼ ë¹¨ì•˜ìŠµë‹ˆë‹¤. ");
 //        }
 
 //        if (demageBlock)
 //        {
 //            _isPlayerTurn = false;
 //            yield return new WaitForSeconds(2f);
-//            _skillUI.SendMessage("OtherWriteText", $"´ç½ÅÀº ºñ´°¹æ¿ï·Î °ø°İÀ» ¸·¾Ò½À´Ï´Ù! ºñ´°¹æ¿ïÀº ÅÍÁ³½À´Ï´Ù.");
+//            _skillUI.SendMessage("OtherWriteText", $"ë‹¹ì‹ ì€ ë¹„ëˆ—ë°©ìš¸ë¡œ ê³µê²©ì„ ë§‰ì•˜ìŠµë‹ˆë‹¤! ë¹„ëˆ—ë°©ìš¸ì€ í„°ì¡ŒìŠµë‹ˆë‹¤.");
 //            yield return new WaitForSeconds(4.3f);
 //            _skillUI.StartCoroutine("ShowButtons");
 //            _stateUI.UpdateStateText();
@@ -213,7 +213,7 @@
 //                _isPlayerTurn = false;
 //                yield return new WaitForSeconds(3f);
 //                pPos._battleCamera.EnemyAttack();
-//                _skillUI.SendMessage("OtherWriteText", $"»Ç½º(ÀÇ)¿¡ Àü±âÂî¸´!! ");
+//                _skillUI.SendMessage("OtherWriteText", $"ë½€ìŠ¤(ì˜)ì— ì „ê¸°ì°Œë¦¿!! ");
 //                yield return new WaitForSeconds(2.2f);
 
 //                SoundClips.instance.EffectSound(4);
@@ -231,10 +231,10 @@
 //                PlayerBehave.instance.ani.SetTrigger("GetHit");
 //                yield return new WaitForSeconds(1.2f);
 
-//                if (!passive_Poison) _skillUI.SendMessage("OtherWriteText", $"»Ç½º(ÀÌ)°¡ ´ç½ÅÀÇ ÇÇ¸¦ {damage}¸¸Å­ ±ğ¾Ò½À´Ï´Ù.");
-//                else _skillUI.SendMessage("OtherWriteText", $"[Áßµ¶µÈ] »Ç½º(ÀÌ)°¡ ´ç½ÅÀÇ ÇÇ¸¦ {damage}¸¸Å­ ±ğ¾Ò½À´Ï´Ù.");
+//                if (!passive_Poison) _skillUI.SendMessage("OtherWriteText", $"ë½€ìŠ¤(ì´)ê°€ ë‹¹ì‹ ì˜ í”¼ë¥¼ {damage}ë§Œí¼ ê¹ì•˜ìŠµë‹ˆë‹¤.");
+//                else _skillUI.SendMessage("OtherWriteText", $"[ì¤‘ë…ëœ] ë½€ìŠ¤(ì´)ê°€ ë‹¹ì‹ ì˜ í”¼ë¥¼ {damage}ë§Œí¼ ê¹ì•˜ìŠµë‹ˆë‹¤.");
 
-//                if (passive_Reflect) _skillUI.SendMessage("OtherWriteText", $"»Ç½ºÀº ´ç½ÅÀº ¶§¸®´Ù°¡ °¡½Ã¿¡ Âñ·Á {Mathf.Max(damage / 4, 2)}ÀÇ µ¥¹ÌÁö¸¦ ¹Ş¾Ò½À´Ï´Ù.");
+//                if (passive_Reflect) _skillUI.SendMessage("OtherWriteText", $"ë½€ìŠ¤ì€ ë‹¹ì‹ ì€ ë•Œë¦¬ë‹¤ê°€ ê°€ì‹œì— ì°”ë ¤ {Mathf.Max(damage / 4, 2)}ì˜ ë°ë¯¸ì§€ë¥¼ ë°›ì•˜ìŠµë‹ˆë‹¤.");
 //                bosscurrnetHealth -= Mathf.Max(damage / 4, 2);
 //                if (bosscurrnetHealth <= 0) { StartCoroutine(EnemyDead()); yield return null; }
 
@@ -246,16 +246,16 @@
 //                {
 //                    if (!passive_DemiGod)
 //                    {
-//                        _skillUI.SendMessage("OtherWriteText", $"Å©¾Æ¾Æ¾Æ¾Ç...!! ´ç½ÅÀº »Ç½ºÀÇ Àü±â¿¡ ¸Â°í Å¸Á×¾î¹ö·È½À´Ï´Ù!!");
+//                        _skillUI.SendMessage("OtherWriteText", $"í¬ì•„ì•„ì•„ì•…...!! ë‹¹ì‹ ì€ ë½€ìŠ¤ì˜ ì „ê¸°ì— ë§ê³  íƒ€ì£½ì–´ë²„ë ¸ìŠµë‹ˆë‹¤!!");
 //                        yield return new WaitForSeconds(3.4f);
-//                        _skillUI.SendMessage("OtherWriteText", $"¾ÈÅ¸±õÁö¸¸ ´ç½ÅÀº ¸ğµç °ÍÀ» ÀÒ°í Ã³À½À¸·Î µ¹¾Æ°©´Ï´Ù.");
+//                        _skillUI.SendMessage("OtherWriteText", $"ì•ˆíƒ€ê¹ì§€ë§Œ ë‹¹ì‹ ì€ ëª¨ë“  ê²ƒì„ ìƒê³  ì²˜ìŒìœ¼ë¡œ ëŒì•„ê°‘ë‹ˆë‹¤.");
 //                        yield return new WaitForSeconds(2.2f);
 //                        PlayerBehave.instance.PlayerDead();
 //                        yield return null;
 //                    }
 //                    else
 //                    {
-//                        _skillUI.SendMessage("OtherWriteText", $"'½ÅÀº Á×Áö ¾Ê´Â´Ù'");
+//                        _skillUI.SendMessage("OtherWriteText", $"'ì‹ ì€ ì£½ì§€ ì•ŠëŠ”ë‹¤'");
 //                        playerCurrentHealth = 1;
 //                    }
 //                }
@@ -271,7 +271,7 @@
 //            {
 //                _isPlayerTurn = false;
 //                yield return new WaitForSeconds(3f);
-//                _skillUI.SendMessage("OtherWriteText", $"»Ç½º´Â ´ç½Å¿¡°Ô ¼ÕÀÌ ´êÁö ¾Ê½À´Ï´Ù! ");
+//                _skillUI.SendMessage("OtherWriteText", $"ë½€ìŠ¤ëŠ” ë‹¹ì‹ ì—ê²Œ ì†ì´ ë‹¿ì§€ ì•ŠìŠµë‹ˆë‹¤! ");
 //                yield return new WaitForSeconds(2f);
 
 //                _skillUI.StartCoroutine("ShowButtons");
@@ -281,6 +281,6 @@
 //        }
 
 //        yield return new WaitForSeconds(0.5f);
-//        _skillUI.SendMessage("OtherWriteText", $"¹«¾ùÀ» ÇÏ½Ã°Ú½À´Ï±î? ");
+//        _skillUI.SendMessage("OtherWriteText", $"ë¬´ì—‡ì„ í•˜ì‹œê² ìŠµë‹ˆê¹Œ? ");
 //    }
 //}

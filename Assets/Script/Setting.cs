@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -44,7 +44,7 @@ public class Setting : MonoBehaviour
         {
             CreateCaveBlock();
             CreateStartBlock();
-            //StartCoroutine("SpawnCoin");   // <--------------------�̰� �� �־����
+            //StartCoroutine("SpawnCoin");   // <--------------------이거 꼭 넣어야함
             //StartCoroutine(CreateEnemyForCount());
         }
         maxCoinCount = 100;
@@ -240,7 +240,9 @@ public class Setting : MonoBehaviour
 
                 int ranN = Random.Range(0, 101);
 
-                allCoin[]
+                // TODO(코인 풀링): 마지막 커밋에서 작성 중이던 미완성 코드라 컴파일되도록 주석 처리함.
+                // SaveCoin()으로 만들어 둔 allCoin 풀에서 코인을 꺼내 SetActive(true) 하는 로직을 완성해야 함.
+                // allCoin[]
             }
 
             else yield return new WaitForSeconds(coinSpawnDeley * coinSpawnDeley - 7);

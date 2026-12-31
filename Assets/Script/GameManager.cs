@@ -1,4 +1,4 @@
-using System.Collections;
+ï»¿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,7 +8,7 @@ public class GameManager : MonoBehaviour
 
     public static bool _isGacha = false, _isStoresetting = false;
 
-    #region ÆĞ½Ãºê ¾ÆÀÌÅÛ ºÒÃ¼Å©
+    #region íŒ¨ì‹œë¸Œ ì•„ì´í…œ ë¶ˆì²´í¬
     public static bool passive_Critical = false;
     public static bool passive_Bouble = false;
     public static bool passive_Midas = false;
