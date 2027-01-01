@@ -1,4 +1,4 @@
-# MENGUE (리메이크 브랜치 `remake/home-cave`)
+# MENGUE (리메이크 · URP 브랜치 `remake/urp`)
 
 Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGame → END
 (씬 전환은 `SceneManager.LoadScene("씬이름")` 문자열 방식이므로 씬 이름을 바꾸지 말 것)
@@ -6,6 +6,9 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 2022년 9월의 main(집 ↔ 동굴 구조, 상점 주인, 인벤토리 버튼)을 뼈대로, 2022년 8월 완성본의 전투·상점·뽑기 연출을 옮기고
 로직·밸런스·편의 기능을 새로 짠 브랜치다. **완성본과 똑같이 동작해야 한다는 제약은 이 브랜치에 없다.**
 (그 제약이 있는 것은 `optimize/complete-2022` 브랜치다)
+
+이 브랜치는 `remake/home-cave`(Built-in Render Pipeline)를 URP 로 옮긴 것이다. 게임 코드는 같고 렌더링 설정만 다르다.
+**화면은 Built-in 때와 같게 나와야 한다** — 아래 "렌더링 (URP)"의 전용 셰이더·후처리가 그 역할을 한다.
 
 ## 게임 흐름
 - 집(11x11): 상점 블록(위 가운데), 설정 블록(왼쪽 위), 계단(아래 가운데). 적과 코인이 없다
@@ -15,9 +18,12 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 
 ## 기술 스택
 - Unity 6000.7.1f1 (6.7 LTS). 다른 버전으로 열지 말 것
-- Built-in Render Pipeline. URP/HDRP 아님 → URP 전용 셰이더·API 사용 금지
+- Universal Render Pipeline 17.7 (Forward, RenderGraph). Built-in 전용 셰이더(`Standard`, `Legacy Shaders/...`, Surface Shader,
+  `OnRenderImage`, `GrabPass`)는 분홍색으로 나오거나 동작하지 않는다 → 아래 "렌더링 (URP)" 참고
+- 색 공간은 Gamma (2022년부터 그대로). Linear 로 바꾸면 모든 색과 빛의 밝기가 달라진다
 - 입력: 레거시 Input Manager (`Input.GetAxisRaw`, `Input.GetKeyDown`). 새 Input System 아님
-- 후처리: Post Processing Stack v2 (`PostProcessVolume` / `PostProcessLayer`)
+- 후처리: URP Volume (`Assets/Settings/Mengue_PostProcess.asset`) + 전용 효과 `MengueBloom`, `MengueVignette`,
+  `MengueDepthOfField`, `MengueMotionBlur` (Post Processing Stack v2 와 같은 식. 패키지 `com.unity.postprocessing` 은 옛 프로필을 읽기 위해 남겨 두었다)
 - UI 텍스트: TextMeshPro (`com.unity.ugui`에 포함, 네임스페이스 `TMPro`) + 일부 레거시 `Text`
 - 트윈: DOTween (`Assets/Plugins/Demigiant`, DLL)
 
@@ -44,13 +50,48 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
   - `Player/`, `Enemy/`, `UI/`, `Sound/` — 게임 본체. `GameManager`, `Setting`, `RandomGacha`는 `Script/` 바로 아래
   - `System/` — 편의 기능 (일시정지, 화면 옵션, 전투 속도, 저장·이어하기)
   - `Util/` — `Waits`, `Pace`, `Josa`(을/를 붙이기)
+  - `Rendering/` — URP 용 후처리 (`MengueBloom`, `MengueVignette`, `MenguePostFeature`)
   - `Editor/` — `MengueSetup` (에디터 메뉴 "Mengue")
 - `Assets/So/` — 플레이어·적의 처음 값과 성장 값 (ScriptableObject)
 - `Assets/Scenes/` — Start, MainGame, END
+- `Assets/Settings/` — URP 에셋(`Mengue_URP`), 렌더러(`Mengue_URP_Renderer`), 후처리 프로필(`Mengue_PostProcess`)
+- `Assets/Shader/` — Built-in 때와 같은 화면을 내기 위한 전용 셰이더
 - `Assets/Prefab/`, `Assets/Mat/`, `Assets/Font/`, `Assets/Sound/`, `Assets/Image/` — 직접 만든 에셋
 - `Tools/balance_sim.py` — 밸런스 시뮬레이터 (Unity와 무관한 파이썬 스크립트)
 - 수정 금지(에셋 스토어 원본): `48 Particle Effect Pack`, `DavePixel`, `DinV`, `Hovl Studio`, `SimpleFX`,
   `Travis Game Assets`, `TextMesh Pro`, `Plugins/Demigiant`
+
+## 렌더링 (URP)
+Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Lit` 등)을 그대로 쓰면 Gamma 색 공간에서 밝기가 크게 달라진다
+(블록이 0.44배로 어두워지고 검의 반짝임이 50배 밝아졌다). 그래서 게임에 쓰이는 재질은 아래 전용 셰이더를 쓴다.
+
+- `Mengue/Standard (Built-in Look)` (`MengueStandard.shader`): Built-in `Standard` 와 같은 밝기. 속성 이름도 같다
+  (`_Color`, `_MainTex`, `_EmissionColor` ...) → `material.color`, `SetColor("_EmissionColor")` 가 그대로 동작한다.
+  `Assets/Mat` 의 재질과 `Hovl Studio/MoonSword` 재질이 쓴다. **새 재질을 만들 때도 이 셰이더를 쓴다** (URP/Lit 을 쓰면 혼자 밝기가 다르다)
+- `Mengue/Particles/Additive`, `Alpha Blended`, `Additive (Soft)`: Built-in `Legacy Shaders/Particles/...` 와 같은 계산 (`_TintColor`, 소프트 파티클)
+- 소프트 파티클이 깊이를 읽으려면 렌더러의 Depth Texture Mode 가 **After Opaques** 여야 한다 (기본값 After Transparents 로는 안 된다)
+- 후처리 프로필 `Mengue_PostProcess` 에는 여섯 가지가 들어 있다
+  - `MengueBloom`, `MengueVignette`, `MengueDepthOfField`, `MengueMotionBlur`: Post Processing Stack v2 와 **같은 식**으로 계산하는 전용 효과.
+    값의 뜻도 PPv2 와 같다. URP 의 기본 효과로는 같은 화면이 나오지 않아서 따로 만들었다.
+    같은 일을 하는 URP 기본 효과(Bloom, Vignette, Depth Of Field, Motion Blur)를 프로필에 함께 넣으면 두 번 걸린다
+  - `Lens Distortion`, `Chromatic Aberration`: URP 기본 효과
+  - `MengueBloom` 은 PPv2 처럼 화면 해상도에 따라 번지는 단계 수가 달라진다 (720p 1단계, 1080p 2단계, 4K 3단계)
+  - `MengueDepthOfField`: 필드 카메라는 직교인데 PPv2 가 원근 카메라용 식으로 거리를 구해서 맵 전체가 항상 살짝 흐렸다.
+    그 흐림이 2022년 화면의 일부라서 식을 그대로 옮겼다 (`MengueDepthOfField.hlsl`). "직교 카메라에 맞게" 고치면 화면이 선명해져서 원본과 달라진다
+  - `MengueMotionBlur`: 카메라나 오브젝트가 한 프레임에 크게 움직일 때만 그 방향으로 번진다 (집↔동굴↔상점으로 넘어갈 때, 전투 카메라가 튀거나
+    시야각이 한 번에 바뀔 때). 번지는 길이가 2화소보다 짧으면 아무것도 하지 않으므로 평소 걸어 다닐 때는 그대로다 (`MengueMotionBlur.hlsl`).
+    카메라가 (다시) 켜진 뒤 첫 프레임은 건너뛴다. PPv2 가 그랬고, 이 덕분에 전투 카메라가 켜지는 순간 화면이 길게 번지지 않는다
+- `MenguePostFeature` (렌더러의 Renderer Feature) 가 위 네 전용 효과를 그린다. 순서는 PPv2 와 같다:
+  URP 후처리 전에 피사계 심도 → 모션 블러 → 번진 빛 만들기, URP 후처리(렌즈 왜곡·색수차) 뒤에 번진 빛을 더하고 비네트를 곱한다.
+  셰이더는 `Hidden/Mengue/Post` (`MenguePost.shader`). 패스 순서를 바꾸면 `MenguePostFeature` 의 `Pass...` 번호도 바꿔야 한다
+- 모션 블러는 URP 의 모션 벡터 그림을 읽는다. 움직이는 오브젝트가 번지려면 그 재질의 셰이더에 `MotionVectors` 패스가 있어야 한다
+  (`Mengue/Standard` 에 있다). 파티클·UI 같은 반투명은 Built-in 때와 같이 그 뒤에 있는 불투명 화면의 움직임을 따라 번진다
+- URP 에셋에서 바꾸면 화면이 달라지는 값: **Color Grading Mode = HDR** (LDR 이면 Bloom 을 더한 직후에 밝기를 잘라서 가장자리의 밝은 부분이 어두워진다),
+  **HDR Precision = 64 Bits** (32 Bits 는 Gamma 색 공간에서 밝은 쪽 단계가 거칠다), HDR 켜짐, MSAA 2x
+- 씬의 카메라에는 `UniversalAdditionalCameraData`(후처리 켜짐, MainGame 의 Main Camera 는 SMAA), `Post`/`PostVolume` 오브젝트에는 `Volume` 이 붙어 있다.
+  예전 `PostProcessLayer` / `PostProcessVolume` 컴포넌트는 꺼진 채 남아 있다 (URP 에서는 아무 일도 하지 않는다. 옛 프로필 `Assets/Scenes/MainGame_Profiles` 도 참고용)
+- 쓰지 않는 에셋 스토어 재질은 Unity 의 자동 변환 결과 그대로다 (밝기가 Built-in 과 다를 수 있다). 게임에 쓰게 되면 위 전용 셰이더로 바꾼다
+- SRP Batcher 를 쓴다. 블록 재질은 GPU 인스턴싱 설정도 그대로 두었다
 
 ## Unity 작업 규칙
 - `.meta` 파일을 직접 편집·삭제하지 않는다. 에셋을 옮기거나 지울 때는 `.meta`도 함께 처리한다 (GUID가 깨지면 씬 참조가 끊김)
@@ -149,6 +190,9 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 - 플레이어가 나타날 때의 번쩍임(`ActiveEffect`)은 재질 에셋의 색을 직접 바꾼다. 꺼질 때 끝난 값으로 되돌리지만,
   에디터가 강제로 종료되면 `Assets/Mat/Player2.mat`이 밝은 채로 남을 수 있다 (git으로 되돌리면 된다)
 - `Store/Store.cs`, `Enemy/BlockInformation.cs`의 일부 필드는 2022년 코드의 흔적으로, 지금은 쓰이지 않는다
+- Built-in(`remake/home-cave`)과 남아 있는 화면 차이 (같은 장면을 1280x720 으로 찍어 비교했을 때 화소 값 평균 약 1/255)
+  - 색수차(Chromatic Aberration): URP 기본 효과는 3번, PPv2 는 더 여러 번 찍어서 화면 구석의 색 번짐이 조금 다르다
+  - SMAA: PPv2 는 모든 후처리 뒤에, URP 는 렌즈 왜곡 앞에 건다. 멈춘 화면은 같고, 모션 블러가 걸린 프레임에서 URP 쪽이 조금 더 부드럽다
 
 ## 작업 방식
 - 요청한 범위만 수정한다. 관련 없는 리팩터링·이름 변경 금지
