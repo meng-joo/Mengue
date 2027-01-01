@@ -183,7 +183,8 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   칸에서 시작하는 전투는 `BeginEncounter(enemy, Encounter.Challenge / Ambush / Caught)` 로 선공을 직접 정한다.
   적 한 마리의 능력치는 생성될 때의 적 강화 단계와 지금의 위험도로 정해진다
 - 캐릭터: 번호는 `RunData.character` (지금 판은 `Characters.Current`). 이름·색·설명은 `Characters`, 배율·특성·해금 조건·커맨드의 수치는
-  `GameBalance` 의 "캐릭터"·"전용 커맨드" 구역, 얼굴은 `PixelArt.Face(번호)`. 몸은 모두 같은 판이고 얼굴 그림과 선의 색만
+  `GameBalance` 의 "캐릭터"·"전용 커맨드" 구역, 얼굴은 `PixelArt.Face(번호)`
+  (돌맹은 사용자가 그린 `Assets/Image/Mengue_Player_DolMeng.png` 을 점 그대로 옮긴 것이다. 그림을 고치면 `_faceRows` 도 다시 옮긴다. 선의 색은 `Characters` 가 정한다). 몸은 모두 같은 판이고 얼굴 그림과 선의 색만
   `MaterialPropertyBlock` 으로 바꾼다 (`PlayerBehave.ApplyCharacter`. 재질 에셋은 건드리지 않는다).
   VS 화면(`BattleEffect`)과 인벤토리(`InventoryUI`)의 얼굴도 고른 캐릭터를 따라간다 (맹그만 씬에 있는 원래 그림을 쓴다).
   새 판이면 로딩창 뒤에서 `Setting.FirstHome` 이 집을 한 번에 깔고 `CharacterSelect` 를 열어 닫힐 때까지 기다린다 (`GameManager.PickPending`. 그동안은 저장하지 않는다)
@@ -273,6 +274,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   게임이 돌고 있는지는 `IsRunning`, 게임이 키보드·마우스를 받는지는 `IsPlaying`, 게임이 화면을 가득 채워 바탕화면이 안 보이는지는 `IsCovered` 로 본다
   - 씬의 흐름은 그대로다: `SceneManager.LoadScene` 으로 씬이 바뀌면 `OnSceneLoaded` 가 새 씬의 카메라를 게임 창에 잇는다 (`EnterGame`), Start 로 돌아오면 바탕화면으로 (`EnterStart`)
   - 로딩창(`LoadingScreen`): 캐릭터가 뛰고 "로딩 중" 과 막대가 나온다. 게임 창 안에, 화면 가득일 때는 게임 위에 뜬다 (`PlaceLoading`).
+    띄울 때마다 새로 만든다 (`NewLoading`. 하나를 돌려쓰면 게임 창을 닫았다 연 뒤로 그려지지 않는다).
     새 게임·이어하기·죽음(`Restart`)은 `LoadGame` 이 씬을 읽고, 캐릭터를 고른 뒤(`CharacterSelect.Confirm`)에는 `ShowLoading` 으로 덮기만 한다.
     떠 있는 동안(`RetroDesktop.IsLoading`) 게임은 멈춰 있고(`timeScale` 0) 키와 클릭을 받지 않는다. 그래서 **로딩창 뒤에서 준비하는 일은 시간을 기다리면 안 된다** (`Waits.Seconds` 가 끝나지 않는다. `yield return null` 만 쓴다).
     걷히기 전에 모든 것이 제자리에 있어야 한다 (필드 카메라도 이때는 미끄러지지 않는다)
