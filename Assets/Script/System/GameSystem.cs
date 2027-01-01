@@ -53,6 +53,9 @@ public class GameSystem : MonoBehaviour
         // 옛날 PC 의 바탕화면은 씬에 없다. 처음 열린 씬에서 만들어져 끝까지 살아 있고, 게임은 그 안의 창에서 돈다
         RetroDesktop.OnSceneLoaded(scene);
 
+        // 그림의 점 하나가 모든 화면에서 같은 크기가 되게 한다
+        UiKit.UnifyDots();
+
         // 씬의 모든 버튼에 손맛(올리면 커지고 누르면 튕긴다)을 붙인다
         UiJuice.AttachAll();
     }

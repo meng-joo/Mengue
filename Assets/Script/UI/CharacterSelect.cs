@@ -103,7 +103,7 @@ public class CharacterSelect : MonoBehaviour
             Place(hit.rectTransform, (i - (Characters.Count - 1) * 0.5f) * 36f, 892f, 36f, 36f);
             AddClick(hit, () => Select(index));
             _dots[i] = UiKit.NewImage("Dot", hit.transform, Dim);
-            _dots[i].rectTransform.sizeDelta = new Vector2(22f, 22f);
+            _dots[i].rectTransform.sizeDelta = new Vector2(21f, 21f);
         }
 
         NewButton("Back", root, "Back", 32f, -179f, 934f, 298f, 80f, Border, Back);
@@ -111,7 +111,7 @@ public class CharacterSelect : MonoBehaviour
         _playText = _playBorder.GetComponentInChildren<TextMeshProUGUI>();
         // Play 는 테두리가 두 겹이다
         RectTransform inner;
-        _playInner = UiKit.NewBox("Inner", _playText.transform.parent, Gold, Color.black, 4f, out inner);
+        _playInner = UiKit.NewBox("Inner", _playText.transform.parent, Gold, Color.black, UiKit.Dot, out inner);
         UiKit.Stretch(_playInner.rectTransform, 3f);
         _playText.transform.SetAsLastSibling();
     }
@@ -119,7 +119,7 @@ public class CharacterSelect : MonoBehaviour
     // 화면 둘레의 흰 선과 네 귀퉁이의 꺾인 조각
     private static void BuildFrame(RectTransform root)
     {
-        const float Left = 12f, Top = TitleBar + 12f, Width = 1920f - 24f, Height = 1080f - TitleBar - 24f, Thick = 9f, Corner = 22f;
+        const float Left = 12f, Top = TitleBar + 12f, Width = 1920f - 24f, Height = 1080f - TitleBar - 24f, Thick = 9f, Corner = 21f;
         NewBar(root, Left + Corner + 10f, Top + 6f, Width - (Corner + 10f) * 2f, Thick);
         NewBar(root, Left + Corner + 10f, Top + Height - 6f - Thick, Width - (Corner + 10f) * 2f, Thick);
         NewBar(root, Left + 6f, Top + Corner + 10f, Thick, Height - (Corner + 10f) * 2f);
@@ -142,7 +142,7 @@ public class CharacterSelect : MonoBehaviour
     private void BuildCard(RectTransform root)
     {
         RectTransform inside;
-        _cardBorder = UiKit.NewBox("Card", root, Gold, Color.black, 4f, out inside);
+        _cardBorder = UiKit.NewBox("Card", root, Gold, Color.black, UiKit.Dot, out inside);
         _card = _cardBorder.rectTransform;
         Place(_card, 0f, CardTop, CardWidth, CardHeight);
         // 흔들고 부풀릴 때 가운데를 기준으로
@@ -174,11 +174,11 @@ public class CharacterSelect : MonoBehaviour
 
         // 특성 (잠긴 캐릭터는 해금 조건)
         RectTransform traitInside;
-        _traitBorder = UiKit.NewBox("Trait", inside, Gold, Color.black, 2f, out traitInside);
+        _traitBorder = UiKit.NewBox("Trait", inside, Gold, Color.black, UiKit.Dot, out traitInside);
         _traitFill = traitInside.GetComponent<Image>();
         Place(_traitBorder.rectTransform, 0f, 418f, CardWidth - 36f, 62f);
         _traitStar = UiKit.NewImage("Star", traitInside, Color.white, PixelArt.Star);
-        UiKit.PlaceTopLeft(_traitStar.rectTransform, 14f, 18f, 22f, 22f);
+        UiKit.PlaceTopLeft(_traitStar.rectTransform, 14f, 18f, 21f, 21f);
         _trait = UiKit.NewText("Text", traitInside, "", 23f, Color.white, TextAlignmentOptions.Center);
         Fit(_trait, 15f);
         UiKit.Stretch(_trait.rectTransform);

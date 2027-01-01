@@ -103,6 +103,17 @@ public static class GameBalance
         return moneyValue * Mathf.Max(1, Mathf.RoundToInt(enemyMoney * 0.08f));
     }
 
+    /// <summary>$1 짜리 코인의 크기 (가장 큰 코인에 대한 비율).</summary>
+    public const float CoinMinScale = 0.35f;
+    /// <summary>코인이 가장 커지는 값. 이보다 비싸도 더 커지지 않는다.</summary>
+    public const int CoinFullValue = 1000;
+
+    /// <summary>코인의 크기 (1 = 프리팹의 크기). 값이 10배가 될 때마다 같은 만큼 커진다: $1 0.35, $10 0.57, $100 0.78, $1,000 부터 1.</summary>
+    public static float CoinScale(int value)
+    {
+        return Mathf.Lerp(CoinMinScale, 1f, Mathf.Log10(Mathf.Max(1, value)) / Mathf.Log10(CoinFullValue));
+    }
+
     /// <summary>도망칠 때 가진 돈을 이 값으로 나눈 만큼 잃는다.</summary>
     public const int RunDivisor = 3;
     public const int RunDivisorQuick = 12;

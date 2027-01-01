@@ -15,6 +15,7 @@ public class UiJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
     private const float PressScale = 0.93f;
 
     private Selectable _selectable;
+    private float _hoverScale = HoverScale;
     private Vector3 _baseScale;
     private bool _hasBase;
     private bool _hovering;
@@ -24,8 +25,14 @@ public class UiJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
     /// <summary>그 버튼에 붙인다. 이미 붙어 있으면 그대로 둔다.</summary>
     public static void Attach(Selectable selectable)
     {
+        Attach(selectable, HoverScale);
+    }
+
+    /// <summary>커지는 정도를 정해서 붙인다 (옆 단추와 가까이 붙은 넓은 단추는 조금만 커져야 겹치지 않는다).</summary>
+    public static void Attach(Selectable selectable, float hoverScale)
+    {
         if (selectable == null || selectable.GetComponent<UiJuice>() != null) return;
-        selectable.gameObject.AddComponent<UiJuice>();
+        selectable.gameObject.AddComponent<UiJuice>()._hoverScale = hoverScale;
     }
 
     /// <summary>지금 씬의 모든 버튼에 붙인다 (꺼져 있는 것 포함).</summary>
@@ -71,7 +78,7 @@ public class UiJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
         }
 
         _hovering = true;
-        ScaleTo(HoverScale, 0.14f, Ease.OutBack);
+        ScaleTo(_hoverScale, 0.14f, Ease.OutBack);
         if (SoundClips.instance != null) SoundClips.instance.HoverSound();
     }
 
@@ -97,7 +104,7 @@ public class UiJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
         if (!_hasBase || !_pressing) return;
 
         _pressing = false;
-        ScaleTo(_hovering ? HoverScale : 1f, 0.22f, Ease.OutBack);
+        ScaleTo(_hovering ? _hoverScale : 1f, 0.22f, Ease.OutBack);
     }
 
     private void ScaleTo(float factor, float duration, Ease ease)

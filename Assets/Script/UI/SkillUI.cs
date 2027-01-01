@@ -6,17 +6,16 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 전투 화면과 전투 진행. 내 차례(공격·회복·도망) → 적의 차례 → ... 를 코루틴 하나로 차례대로 돌린다.
-/// 피해 계산식은 GameBalance, 능력치와 아이템 효과는 GameManager 에 있다.
+/// 피해 계산식은 GameBalance, 능력치와 아이템 효과는 GameManager 에 있다. 아래의 메뉴(스킬·적 정보·아이템·도망치기)는 BattleMenu 다.
 /// 몸짓은 BattleActor, 이펙트는 BattleFx, 카메라 각도는 BattleCamera, 적의 차례에 타이밍 맞춰 누르기는 ParryUI 가 맡는다.
 /// </summary>
 public class SkillUI : MonoBehaviour
 {
     private Image skillUI;
-    private Image skillPanel;
+    private BattleMenu _menu;
     public Animator playerBehave;
     private TextMeshProUGUI _stateText;
     private TextMeshProUGUI _runAwayCost;
-    private TextMeshProUGUI[] _skillCountText = new TextMeshProUGUI[2];
     public Enemy _fightingEnemy = null;
     public StoreUI _storeUI;
     public StateUI _stateUI;
@@ -36,7 +35,7 @@ public class SkillUI : MonoBehaviour
     private int _frenzyTurns;       // 폭주: 남은 내 차례 수
     #endregion
 
-    /// <summary>버튼을 누를 수 있는 때인지. (<see cref="CommandBar"/> 가 읽는다)</summary>
+    /// <summary>버튼을 누를 수 있는 때인지. (<see cref="BattleMenu"/> 가 읽는다)</summary>
     public bool IsPlayerTurn
     {
         get { return _isPlayerTurn && _fightingEnemy != null; }
@@ -60,8 +59,6 @@ public class SkillUI : MonoBehaviour
     private static readonly Color _goldColor = new Color(1f, 0.8f, 0.2f, 1f);
     private static readonly Color _parryColor = new Color(0.45f, 0.9f, 1f, 1f);
 
-    private CanvasGroup[] _turnGroups;      // 내 차례에만 마우스를 받는 것들: 버튼 셋과 스킬 창
-
     #region 대사 즉시 완성
     private int _typeSerial;        // 문장을 찍기 시작할 때마다 1씩 늘어난다
     private int _typeSkipSerial;    // 이 번호까지의 문장은 클릭으로 끝낸 것
@@ -72,14 +69,8 @@ public class SkillUI : MonoBehaviour
     {
         skillUI = GetComponent<Image>();
         _stateText = transform.Find("StateText/Text").GetComponent<TextMeshProUGUI>();
-        _runAwayCost = transform.Find("ExitButton/PenaltyText").GetComponent<TextMeshProUGUI>();
-        // 도망칠 때 잃는 돈은 버튼 왼쪽에 오른쪽 맞춤으로 한 줄에 쓴다 (돈이 많아져도 줄이 바뀌거나 버튼을 덮지 않게)
-        _runAwayCost.textWrappingMode = TextWrappingModes.NoWrap;
-        _runAwayCost.alignment = TextAlignmentOptions.Right;
-        _runAwayCost.rectTransform.anchoredPosition += new Vector2(-10f, 0f);
-        skillPanel = transform.Find("SkillPanel").GetComponent<Image>();
-        _skillCountText[0] = transform.Find("SkillPanel/AttackSkill/CountSkillText").GetComponent<TextMeshProUGUI>();
-        _skillCountText[1] = transform.Find("SkillPanel/HealSkill/CountSkillText").GetComponent<TextMeshProUGUI>();
+        UiKit.UseGameFont(_stateText);
+        _stateText.fontSize = 27f;
 
         if (buttons == null || buttons.Length == 0)
         {
@@ -91,15 +82,23 @@ public class SkillUI : MonoBehaviour
             };
         }
 
-        _turnGroups = new CanvasGroup[buttons.Length + 1];
-        for (int i = 0; i < buttons.Length; i++) _turnGroups[i] = buttons[i].AddComponent<CanvasGroup>();
-        _turnGroups[buttons.Length] = skillPanel.gameObject.AddComponent<CanvasGroup>();
+        // 도망칠 때 잃는 돈은 단추 안의 오른쪽에 쓴다
+        _runAwayCost = transform.Find("ExitButton/PenaltyText").GetComponent<TextMeshProUGUI>();
+        UiKit.UseGameFont(_runAwayCost);
+        _runAwayCost.enableAutoSizing = false;
+        _runAwayCost.fontSize = 18f;
+        _runAwayCost.textWrappingMode = TextWrappingModes.NoWrap;
+        _runAwayCost.alignment = TextAlignmentOptions.Right;
+        UiKit.Stretch(_runAwayCost.rectTransform);
+        _runAwayCost.margin = new Vector4(0f, 0f, 20f, 0f);
+
+        // 2022년에 미끄러져 나오던 스킬 창은 쓰지 않는다. 그 안의 것은 메뉴의 "스킬" 에 있다
+        transform.Find("SkillPanel").gameObject.SetActive(false);
+        _menu = BattleMenu.Create(transform, this, buttons[0].GetComponent<Button>(), buttons[1].GetComponent<Button>(), buttons[2].GetComponent<Button>());
         SetTurn(false);
 
         if (_storeUI == null) _storeUI = FindAnyObjectByType<StoreUI>(FindObjectsInactive.Include);
         if (_stateUI == null) _stateUI = FindAnyObjectByType<StateUI>(FindObjectsInactive.Include);
-
-        CommandBar.Create(transform, this);
     }
 
     #region 전투 시작과 끝
@@ -120,8 +119,6 @@ public class SkillUI : MonoBehaviour
 
         Boss boss = enemy as Boss;
         if (boss != null) boss.healCount = 0;
-
-        StartCoroutine(HideButtons());      // 내가 먼저인 전투에서도, 소개가 끝나고 내 차례가 열릴 때 나온다
     }
 
     /// <summary>전투 화면을 올린다. (화면 전환으로 가려진 사이) introTime: 전투 카메라가 둘을 소개하는 시간. 그 뒤에 첫 차례가 시작된다.</summary>
@@ -132,7 +129,6 @@ public class SkillUI : MonoBehaviour
         if (EnemyHpBox.Instance != null) EnemyHpBox.Instance.Show(_fightingEnemy, 0.7f);
 
         UpdateRunAwayCost();
-        SetCountText();
         skillUI.transform.DOLocalMoveY(-354f, 1.3f).SetLink(gameObject);
 
         StartCoroutine(BeginBattle(introTime));
@@ -172,12 +168,12 @@ public class SkillUI : MonoBehaviour
         }
     }
 
-    // 내 차례를 열고 닫는다. 버튼과 스킬 창은 내 차례에만 마우스를 받는다
-    // (미끄러져 나가는 동안 한 번 더 눌리면 "아직 상대 턴입니다"가 방금 나온 결과를 지웠다)
+    // 내 차례를 열고 닫는다. 메뉴는 내 차례에만 밝아지고 마우스를 받는다
+    // (내가 먼저인 전투에서도, 소개가 끝나고 내 차례가 열릴 때 밝아진다)
     private void SetTurn(bool mine)
     {
         _isPlayerTurn = mine;
-        for (int i = 0; i < _turnGroups.Length; i++) _turnGroups[i].blocksRaycasts = mine;
+        _menu.SetTurn(mine);
     }
 
     // 내 차례를 연다. 기다리는 동안 카메라가 여러 각도를 천천히 오간다
@@ -185,7 +181,6 @@ public class SkillUI : MonoBehaviour
     {
         UpdateRunAwayCost();
         _stateUI.UpdateStateText();
-        StartCoroutine(ShowButtons());
         SetTurn(true);
         PlayerBehave.instance._battleCamera.SetIdle(true);
     }
@@ -220,37 +215,17 @@ public class SkillUI : MonoBehaviour
     #region 버튼 (씬에서 이름으로 부른다)
     public void InputSkillButton()
     {
-        if (!_isPlayerTurn)
-        {
-            OtherWriteText("아직 상대 턴입니다. ");
-        }
-        else
-        {
-            SetCountText();
-            OtherWriteText("무엇을 하시겠습니까? ");
-            MoveSkillPanel(670, 0.4f);
-        }
+        _menu.Show(BattleMenu.Page.Skills);
     }
 
     public void BackButton()
     {
-        MoveSkillPanel(1250, 0.27f);
-    }
-
-    // 열리는 중에 닫으면 여는 움직임은 그만둔다 (여는 쪽이 더 길어서, 그대로 두면 닫은 뒤에 다시 열린다)
-    private void MoveSkillPanel(float x, float duration)
-    {
-        skillPanel.transform.DOKill();
-        skillPanel.transform.DOLocalMoveX(x, duration).SetLink(gameObject);
+        _menu.Show(BattleMenu.Page.Skills);
     }
 
     public void EnemyStateButton()
     {
-        if (_fightingEnemy == null) return;
-
-        Enemy e = _fightingEnemy;
-        string danger = e.Danger > 0 ? $"  위험도 {e.Danger}" : "";
-        OtherWriteText($"이름: {e.Name} (Lv.{e.Level}){danger}\n체력: {Mathf.Max(0, e.Health)}/{e.MaxHealth}\n공격력: {e.Attack}\n방어력: {e.Defence}\n보상: ${(long)e.Money * GameManager.MoneyValue} ");
+        _menu.Show(BattleMenu.Page.Enemy);
     }
 
     public void AttackButton()
@@ -280,13 +255,11 @@ public class SkillUI : MonoBehaviour
         }
 
         SetTurn(false);
-        BackButton();
 
         int cost = GameBalance.RunAwayCost(GameManager.Run.money, GameManager.RunDivisor);
         GameManager.AddMoney(-cost);
         OtherWriteText(cost > 0 ? $"도망가~~! (-${cost}) " : "도망가~~! ");
         _stateUI.UpdateStateText();
-        StartCoroutine(HideButtons());
 
         // 적의 반대쪽으로 튀어 나간다
         PlayerBehave runner = PlayerBehave.instance;
@@ -320,16 +293,13 @@ public class SkillUI : MonoBehaviour
     private void BeginAction(int skill)
     {
         GameManager.Run.skillCount[skill]--;
-        SetCountText();
         BeginTurn();
     }
 
-    // 내 차례의 행동을 시작한다: 버튼을 치운다
+    // 내 차례의 행동을 시작한다: 메뉴를 닫는다
     private void BeginTurn()
     {
         SetTurn(false);
-        BackButton();
-        StartCoroutine(HideButtons());
         PlayerBehave.instance._battleCamera.SetIdle(false);
     }
     #endregion
@@ -353,7 +323,7 @@ public class SkillUI : MonoBehaviour
         get { return new AttackPlan { multiplier = 1f, hits = 1 }; }
     }
 
-    /// <summary>전용 커맨드 버튼 (<see cref="CommandBar"/>). slot 0: 첫째, 1: 둘째. 콤보를 쓰고, 스킬 수는 줄지 않는다.</summary>
+    /// <summary>전용 커맨드 버튼 (<see cref="BattleMenu"/>). slot 0: 첫째, 1: 둘째. 콤보를 쓰고, 스킬 수는 줄지 않는다.</summary>
     public void UseCommand(int slot)
     {
         if (_fightingEnemy == null) return;
@@ -1198,46 +1168,4 @@ public class SkillUI : MonoBehaviour
         _stateUI.UpdateStateText();
     }
     #endregion
-
-    private void SetCountText()
-    {
-        _skillCountText[0].text = $"{GameManager.Run.skillCount[0]} X";
-        _skillCountText[1].text = $"{GameManager.Run.skillCount[1]} X";
-    }
-
-    // 버튼을 내놓거나 치울 때마다 1씩 늘어난다. 나중에 시킨 쪽만 끝까지 간다
-    // (차례가 열리는 순간에 1·2 키로 커맨드를 쓰면 둘이 겹쳐서, 내놓는 쪽이 늦게 끝나 버튼이 남는다)
-    private int _buttonSerial;
-
-    public IEnumerator HideButtons()
-    {
-        int serial = ++_buttonSerial;
-        yield return Waits.Seconds(0.2f);
-        WaitForSeconds wait = Waits.Seconds(0.04f);
-        for (int i = 0; i < buttons.Length; i++)
-        {
-            if (serial != _buttonSerial) yield break;
-            buttons[i].transform.DOLocalMoveX(1800, 0.18f).SetLink(gameObject);
-            yield return wait;
-        }
-    }
-
-    public void PlayShowButtons()
-    {
-        StartCoroutine(ShowButtons());
-    }
-
-    public IEnumerator ShowButtons()
-    {
-        int serial = ++_buttonSerial;
-        yield return Waits.Seconds(0.2f);
-
-        WaitForSeconds wait = Waits.Seconds(0.08f);
-        for (int i = 0; i < buttons.Length; i++)
-        {
-            if (serial != _buttonSerial) yield break;
-            buttons[i].transform.DOLocalMoveX(680, 0.12f).SetLink(gameObject);
-            yield return wait;
-        }
-    }
 }

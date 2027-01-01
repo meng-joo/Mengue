@@ -18,7 +18,7 @@ public class StoreUI : MonoBehaviour
     public Button[] skillPanel;
     public Button inventory;
     private TextMeshProUGUI[] lvText = new TextMeshProUGUI[5];
-    private List<Text> priceText = new List<Text>();
+    private List<TextMeshProUGUI> priceText = new List<TextMeshProUGUI>();
 
     public int[] price = new int[5];
     private TextMeshProUGUI[] skillPricetext = new TextMeshProUGUI[4];
@@ -66,6 +66,7 @@ public class StoreUI : MonoBehaviour
         if (_randomGacha == null) _randomGacha = FindAnyObjectByType<RandomGacha>(FindObjectsInactive.Include);
         if (_playerBehave == null) _playerBehave = FindAnyObjectByType<PlayerBehave>(FindObjectsInactive.Include);
 
+        StyleScreen();
         SetPrice();
         SetLevel();
 
@@ -87,6 +88,95 @@ public class StoreUI : MonoBehaviour
         UpdatePriceText();
     }
 
+    #region 화면의 크기 맞추기
+    private const float ShownY = -35.5f;        // 창이 게임 화면의 위아래에 꼭 맞는 자리
+    private const float PictureX = 284f;        // 상점 주인 (그림 128x73점)
+    private const float PictureY = 119f;
+    private const float NameSize = 20f;
+    private const float PriceSize = 22f;
+
+    // 씬에 놓인 것들의 글씨를 줄이고, 그림의 점 크기를 다른 화면과 맞춘다
+    private void StyleScreen()
+    {
+        for (int i = 0; i < upgradePanel.Length; i++)
+        {
+            Transform panel = upgradePanel[i].transform;
+            Image icon = panel.Find("EffectImage").GetComponent<Image>();
+            UiKit.SizeByDots(icon, UiKit.BigDot);
+            icon.rectTransform.anchoredPosition = new Vector2(0f, 80f);
+
+            // 이름과 값은 크기를 줄여 놓은 옛 글자(Text)라서, 다른 글자와 같은 것으로 바꿔 놓는다
+            Text oldName = panel.Find("EffectNameText").GetComponent<Text>();
+            NewLabel(panel, "Name", oldName.text.Replace("UP+", "<color=#FFFFFF>UP+</color>"), NameSize, icon.color, -4f);
+            oldName.gameObject.SetActive(false);
+            Text oldPrice = panel.Find("GoldText").GetComponent<Text>();
+            NewLabel(panel, "Price", "", PriceSize, oldPrice.color, -104f);
+            oldPrice.gameObject.SetActive(false);
+            Shrink(panel.Find("LvText"), 18f).rectTransform.anchoredPosition = new Vector2(0f, -38f);
+        }
+
+        for (int i = 0; i < skillPanel.Length; i++)
+        {
+            Transform button = skillPanel[i].transform;
+            Transform count = button.Find("SkillCount");
+            Shrink(button.Find("Text (TMP)"), count != null ? NameSize : 23f);
+            Shrink(button.Find("PriceText"), PriceSize);
+            if (count != null) Shrink(count, 18f);
+        }
+
+        Shrink(_storeBuyPanelText.transform, 24f);
+        Transform coin = _playerCoin.transform.parent;
+        UiKit.SizeByDots(coin.GetComponent<Image>(), UiKit.Dot);
+        ((RectTransform)coin).anchoredPosition = new Vector2(-862f, 420f);
+        Shrink(_playerCoin.transform, 30f).alignment = TextAlignmentOptions.Left;
+        _playerCoin.textWrappingMode = TextWrappingModes.NoWrap;
+        _playerCoin.rectTransform.anchoredPosition = new Vector2(168f, 0f);
+
+        Transform man = transform.Find("StoreManImage");
+        if (man != null)
+        {
+            UiKit.SizeByDots(man.GetComponent<Image>(), UiKit.BigDot);
+            ((RectTransform)man).anchoredPosition = new Vector2(PictureX, PictureY);
+        }
+
+        Transform back = transform.Find("BackButton");
+        if (back != null)
+        {
+            Image image = back.GetComponent<Image>();
+            image.type = Image.Type.Simple;
+            UiKit.SizeByDots(image, UiKit.BigDot);
+        }
+
+        if (inventory != null)
+        {
+            UiKit.SizeByDots(inventory.image, UiKit.BigDot);
+            Text oldLabel = inventory.GetComponentInChildren<Text>(true);
+            if (oldLabel != null)
+            {
+                NewLabel(inventory.transform, "Label", oldLabel.text, NameSize, oldLabel.color, 68f);
+                oldLabel.gameObject.SetActive(false);
+            }
+        }
+    }
+
+    private static TextMeshProUGUI Shrink(Transform target, float size)
+    {
+        TextMeshProUGUI text = target.GetComponent<TextMeshProUGUI>();
+        UiKit.UseGameFont(text);
+        text.enableAutoSizing = false;
+        text.fontSize = size;
+        return text;
+    }
+
+    private static void NewLabel(Transform parent, string objectName, string label, float size, Color color, float y)
+    {
+        TextMeshProUGUI text = UiKit.NewText(objectName, parent, label, size, color, TextAlignmentOptions.Center);
+        text.richText = true;
+        text.rectTransform.anchoredPosition = new Vector2(0f, y);
+        text.rectTransform.sizeDelta = new Vector2(230f, 36f);
+    }
+    #endregion
+
     public void SetLevel()
     {
         for (int i = 0; i < upgradePanel.Length; i++)
@@ -100,7 +190,7 @@ public class StoreUI : MonoBehaviour
         priceText.Clear();
         for (int i = 0; i < upgradePanel.Length; i++)
         {
-            priceText.Add(upgradePanel[i].transform.Find("GoldText").GetComponent<Text>());
+            priceText.Add(upgradePanel[i].transform.Find("Price").GetComponent<TextMeshProUGUI>());
         }
 
         for (int i = 0; i < skillPanel.Length; i++)
@@ -296,7 +386,7 @@ public class StoreUI : MonoBehaviour
         _leaving = false;
         UpdatePriceText();
 
-        seq.Append(transform.DOLocalMoveY(-50, 0.7f).SetEase(Ease.OutElastic));
+        seq.Append(transform.DOLocalMoveY(ShownY, 0.7f).SetEase(Ease.OutElastic));
 
         float time = 0.45f;
         for (int i = 0; i < upgradePanel.Length; i++)
@@ -365,16 +455,22 @@ public class StoreUI : MonoBehaviour
     public void OpenInventory()
     {
         if (_leaving || GameManager._isGacha || PlayerBehave._playerState != PlayerBehave.PlayerState.INSTORE) return;
+        if (Inventory != null) Inventory.Open();
+    }
 
-        if (_inventoryUI == null)
+    /// <summary>인벤토리 화면 (처음 쓸 때 만든다). 상점과 Tab 창이 함께 쓴다.</summary>
+    public InventoryUI Inventory
+    {
+        get
         {
-            Transform back = transform.Find("BackButton");
-            Image backImage = back != null ? back.GetComponent<Image>() : null;
-            _inventoryUI = InventoryUI.Create(_randomGacha, backImage != null ? backImage.sprite : null);
+            if (_inventoryUI == null)
+            {
+                Transform back = transform.Find("BackButton");
+                Image backImage = back != null ? back.GetComponent<Image>() : null;
+                _inventoryUI = InventoryUI.Create(_randomGacha, backImage != null ? backImage.sprite : null);
+            }
+            return _inventoryUI;
         }
-        if (_inventoryUI == null) return;
-
-        _inventoryUI.Open();
     }
 
     /// <summary>인벤토리가 열려 있으면 닫는다. 닫았으면 true.</summary>

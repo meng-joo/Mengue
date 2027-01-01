@@ -10,6 +10,31 @@ public static class UiKit
 {
     private const int UiLayer = 5;
 
+    #region 점의 크기
+    // UI 그림은 모두 Pixels Per Unit 이 64 다 (Mengue 메뉴의 "UI 그림의 픽셀 크기 맞추기"가 맞춘다).
+    // 캔버스의 기준을 그 세 배로 두어서, 테두리 그림의 점 하나가 어느 화면에서나 정확히 Dot 만큼이 된다.
+    // 아이콘은 점의 수에 Dot(작은 것)이나 BigDot(큰 것)을 곱한 크기로 놓는다 → 화면의 모든 점이 같은 크기거나 정확히 두 배다
+    public const float SpritePixelsPerUnit = 64f;
+    /// <summary>점 하나의 크기. 코드로 만드는 상자의 테두리 굵기이기도 하다.</summary>
+    public const float Dot = 3f;
+    /// <summary>크게 보여 주는 그림(초상화, 상점의 강화 그림)의 점 하나의 크기.</summary>
+    public const float BigDot = 6f;
+
+    /// <summary>지금 씬의 모든 캔버스에서 그림의 점 하나가 <see cref="Dot"/> 만큼이 되게 한다. (씬이 열릴 때)</summary>
+    public static void UnifyDots()
+    {
+        CanvasScaler[] scalers = Object.FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include);
+        for (int i = 0; i < scalers.Length; i++) scalers[i].referencePixelsPerUnit = SpritePixelsPerUnit * Dot;
+    }
+
+    /// <summary>그림을 점의 수에 맞는 크기로 만든다.</summary>
+    public static void SizeByDots(Image image, float dot)
+    {
+        if (image == null || image.sprite == null) return;
+        image.rectTransform.sizeDelta = image.sprite.rect.size * dot;
+    }
+    #endregion
+
     private static TMP_FontAsset _font;
 
     /// <summary>게임이 쓰는 한글 폰트.</summary>

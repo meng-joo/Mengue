@@ -52,8 +52,7 @@ public class PlayerBehave : MonoBehaviour
         MOVING,
         BATTLE,
         INSTORE,
-        INSETTING,
-        /// <summary>이벤트·게시판 창이 떠 있거나 행운 칸의 결과를 기다리는 중. 움직일 수 없고 적도 멈춘다.</summary>
+        /// <summary>이벤트·게시판 창이나 (Tab 창에서 연) 인벤토리가 떠 있거나 행운 칸의 결과를 기다리는 중. 움직일 수 없고 적도 멈춘다.</summary>
         INEVENT
     }
 

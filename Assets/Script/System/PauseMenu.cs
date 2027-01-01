@@ -82,7 +82,7 @@ public class PauseMenu : MonoBehaviour
         if (HasFocus) KeepSelectionInside();
     }
 
-    /// <summary>지금 Esc로 열 수 있는지. 상점·설정 창과 이벤트·게시판 창에서는 Esc가 "닫기"라서 열지 않는다.</summary>
+    /// <summary>지금 Esc로 열 수 있는지. 상점·인벤토리와 이벤트·게시판 창에서는 Esc가 "닫기"라서 열지 않는다.</summary>
     public static bool CanOpen()
     {
         RetroDesktop desktop = RetroDesktop.Instance;
@@ -90,7 +90,7 @@ public class PauseMenu : MonoBehaviour
         if (!desktop.IsPlaying || PlayerBehave.instance == null) return true;   // 바탕화면, 엔딩 화면, 맵을 까는 중
 
         PlayerBehave.PlayerState state = PlayerBehave._playerState;
-        return state != PlayerBehave.PlayerState.INSTORE && state != PlayerBehave.PlayerState.INSETTING && state != PlayerBehave.PlayerState.INEVENT;
+        return state != PlayerBehave.PlayerState.INSTORE && state != PlayerBehave.PlayerState.INEVENT;
     }
 
     public void Open()
@@ -240,7 +240,7 @@ public class PauseMenu : MonoBehaviour
         }, out _battleSpeedValue);
 
         TextMeshProUGUI hint = UiKit.NewText("Hint", parent,
-            "Esc : 닫기 / 연출 건너뛰기     클릭 : 대사 바로 보기\nTab : 상태창     Shift+클릭 : 스킬 가득 채우기", 19f, new Color(0.3f, 0.3f, 0.3f, 1f), TextAlignmentOptions.Center);
+            "Esc : 닫기 / 연출 건너뛰기     클릭 : 대사 바로 보기\nTab : 정보창     Shift+클릭 : 스킬 가득 채우기", 19f, new Color(0.3f, 0.3f, 0.3f, 1f), TextAlignmentOptions.Center);
         UiKit.PlaceTopLeft(hint.rectTransform, 10f, 542f, GroupWidth, 54f);
 
         _resumeButton = NewButton("ResumeButton", parent, "", 142f, 606f, 216f, 56f, RequestClose, out _resumeLabel);

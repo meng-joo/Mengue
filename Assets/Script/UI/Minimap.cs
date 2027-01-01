@@ -4,8 +4,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 화면 오른쪽 위의 미니맵. 동굴에서는 나를 가운데에 두고 화면보다 조금 먼 곳까지만(19x19칸), 집에서는 집 전체를 그린다.
-/// 한 칸이 7x7 점이라 적·상자·행운·이벤트·보스·계단·코인이 저마다 다른 그림으로 보이고, 아래의 범례가 무엇인지 알려 준다.
+/// 화면 오른쪽 위의 미니맵. 동굴에서는 나를 가운데에 두고 화면보다 조금 먼 곳까지만(17x17칸), 집에서는 집 전체를 그린다.
+/// 한 칸이 7x7 점이고 점 하나가 다른 화면의 그림과 같은 크기(<see cref="UiKit.Dot"/>)라 적·상자·행운·이벤트·보스·계단·코인이 저마다 다른 그림으로 보이고, 아래의 범례가 무엇인지 알려 준다.
 /// 지도 밖에 있는 계단과 보스 칸은 그쪽 가장자리에 표시한다.
 /// 걸어 다닐 때만 보이고 전투·상점·설정 창에서는 숨는다. 씬에는 없고 StateUI 가 실행 중에 만든다.
 /// </summary>
@@ -13,18 +13,19 @@ public class Minimap : MonoBehaviour
 {
     /// <summary>한 칸의 점 수.</summary>
     private const int Cell = 7;
-    /// <summary>동굴에서 보이는 칸 수. 한 칸이 1080p 에서 18화소다.</summary>
-    private const float CaveView = 19f;
-    /// <summary>집에서 보이는 칸 수 (집은 11칸).</summary>
-    private const float HomeView = 11.5f;
-    private const float Size = 342f;
-    private const float Border = 3f;
+    /// <summary>보이는 칸 수 (집은 11칸이라 그 안에 다 들어온다).</summary>
+    private const int View = 17;
+    private const int Tiles = View + 2;     // 그림에 들어 있는 칸 수. 보이는 것보다 둘레로 한 칸씩 많다 (걷는 동안 밀려 나올 자리)
+    private const float Tile = Cell * UiKit.Dot;
+    private const float Size = View * Tile;
+    private const float Border = UiKit.Dot;
     private const float Right = 22f;
     private const float Top = 97f;
     private const float LegendHeight = 64f;
     /// <summary>다시 그리는 간격(초).</summary>
     private const float Interval = 0.1f;
 
+    public const float Width = Size + Border * 2f;
     /// <summary>미니맵이 차지하는 높이 (그 아래에 다른 것을 놓을 때).</summary>
     public const float Bottom = Top + Size + LegendHeight + Border * 2f;
 
@@ -71,7 +72,6 @@ public class Minimap : MonoBehaviour
     private GameObject _caveLegend, _homeLegend;
 
     private bool _cave;
-    private int _tiles;             // 그림에 들어 있는 칸 수 (보이는 것보다 둘레로 한 칸씩 많다. 걷는 동안 밀려 나올 자리)
     private int _originX, _originZ; // 그림의 왼쪽 아래 칸
     private float _timer;
 
@@ -82,7 +82,7 @@ public class Minimap : MonoBehaviour
         RectTransform rect = frame.rectTransform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
         rect.anchoredPosition = new Vector2(-Right, -Top);
-        rect.sizeDelta = new Vector2(Size + Border * 2f, Size + LegendHeight + Border * 2f);
+        rect.sizeDelta = new Vector2(Width, Size + LegendHeight + Border * 2f);
         frame.transform.SetAsFirstSibling();
 
         Minimap map = frame.gameObject.AddComponent<Minimap>();
@@ -126,10 +126,10 @@ public class Minimap : MonoBehaviour
     private static EdgeMark NewMark(string objectName, Transform parent, string[] art, Color color)
     {
         RectTransform inside;
-        Image box = UiKit.NewBox(objectName, parent, color, DarkColor, 2f, out inside);
-        box.rectTransform.sizeDelta = new Vector2(30f, 30f);
+        Image box = UiKit.NewBox(objectName, parent, color, DarkColor, UiKit.Dot, out inside);
+        box.rectTransform.sizeDelta = new Vector2(33f, 33f);
         Image icon = UiKit.NewImage("Icon", inside, Color.white, Art(art, color));
-        icon.rectTransform.sizeDelta = new Vector2(21f, 21f);
+        icon.rectTransform.sizeDelta = new Vector2(Tile, Tile);
         box.gameObject.SetActive(false);
         return new EdgeMark { root = box.rectTransform };
     }
@@ -142,11 +142,11 @@ public class Minimap : MonoBehaviour
         float top = names.Length > Columns ? 5f : 19f;
         for (int i = 0; i < names.Length; i++)
         {
-            float x = 8f + i % Columns * 83f, y = top + i / Columns * 28f;
+            float x = 9f + i % Columns * 87f, y = top + i / Columns * 28f;
             Image icon = UiKit.NewImage("Icon" + i, root, Color.white, Art(arts[i], colors[i]));
-            UiKit.PlaceTopLeft(icon.rectTransform, x, y + 2f, 21f, 21f);
-            TextMeshProUGUI text = UiKit.NewText("Name" + i, root, names[i], 18f, new Color(0.85f, 0.85f, 0.9f, 1f));
-            UiKit.PlaceTopLeft(text.rectTransform, x + 26f, y, 52f, 26f);
+            UiKit.PlaceTopLeft(icon.rectTransform, x, y + 2f, Tile, Tile);
+            TextMeshProUGUI text = UiKit.NewText("Name" + i, root, names[i], 17f, new Color(0.85f, 0.85f, 0.9f, 1f));
+            UiKit.PlaceTopLeft(text.rectTransform, x + 26f, y, 58f, 26f);
         }
         return root.gameObject;
     }
@@ -178,7 +178,7 @@ public class Minimap : MonoBehaviour
         Vector3 position = player.transform.position;
         Vector2 middle = _cave ? new Vector2(position.x, position.z)
             : new Vector2((Setting.MinX + Setting.MaxX) * 0.5f, (Setting.MinZ + Setting.MaxZ) * 0.5f);
-        int originX = Mathf.RoundToInt(middle.x) - _tiles / 2, originZ = Mathf.RoundToInt(middle.y) - _tiles / 2;
+        int originX = Mathf.RoundToInt(middle.x) - Tiles / 2, originZ = Mathf.RoundToInt(middle.y) - Tiles / 2;
 
         _timer -= Time.unscaledDeltaTime;
         if (_timer <= 0f || originX != _originX || originZ != _originZ)
@@ -190,42 +190,41 @@ public class Minimap : MonoBehaviour
         }
 
         // 걷는 동안 지도가 부드럽게 밀린다 (반 점씩 끊어서 점의 굵기가 들쭉날쭉하지 않게)
-        float view = _cave ? CaveView : HomeView;
-        float span = _tiles * Cell;
-        float u = Mathf.Round((middle.x - _originX + 0.5f) * Cell * 2f - view * Cell) * 0.5f;
-        float v = Mathf.Round((middle.y - _originZ + 0.5f) * Cell * 2f - view * Cell) * 0.5f;
-        _image.uvRect = new Rect(u / span, v / span, view * Cell / span, view * Cell / span);
+        const float Span = Tiles * Cell;
+        float u = Mathf.Round((middle.x - _originX + 0.5f) * Cell * 2f - View * Cell) * 0.5f;
+        float v = Mathf.Round((middle.y - _originZ + 0.5f) * Cell * 2f - View * Cell) * 0.5f;
+        _image.uvRect = new Rect(u / Span, v / Span, View * Cell / Span, View * Cell / Span);
 
-        float tile = Size / view;
-        _marker.anchoredPosition = new Vector2(position.x - middle.x, position.z - middle.y) * tile;
-        _marker.sizeDelta = Vector2.one * (Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f ? tile + 7f : tile);
+        _marker.anchoredPosition = new Vector2(position.x - middle.x, position.z - middle.y) * Tile;
+        _marker.sizeDelta = Vector2.one * (Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f ? Tile + Cell : Tile);      // 깜빡이듯 커졌다 작아진다
         _markerImage.color = Characters.Color(Characters.Current);
 
-        PlaceMarks(middle, tile);
+        PlaceMarks(middle);
     }
 
-    // 맵이 바뀌었다: 그 크기의 그림을 새로 만든다
+    // 맵이 바뀌었다: 그림을 (없으면) 만들고 바로 다시 그리게 한다
     private void Rebuild(bool cave)
     {
         _cave = cave;
-        _tiles = cave ? Mathf.RoundToInt(CaveView) + 2 : Setting.MaxX - Setting.MinX + 3;
-
-        if (_texture != null) Destroy(_texture);
-        int side = _tiles * Cell;
-        _texture = new Texture2D(side, side, TextureFormat.RGBA32, false);
-        _texture.filterMode = FilterMode.Point;
-        _texture.wrapMode = TextureWrapMode.Clamp;
-        _texture.hideFlags = HideFlags.DontSave;
-        _pixels = new Color32[side * side];
-        _image.texture = _texture;
         _timer = 0f;
+
+        if (_texture == null)
+        {
+            const int Side = Tiles * Cell;
+            _texture = new Texture2D(Side, Side, TextureFormat.RGBA32, false);
+            _texture.filterMode = FilterMode.Point;
+            _texture.wrapMode = TextureWrapMode.Clamp;
+            _texture.hideFlags = HideFlags.DontSave;
+            _pixels = new Color32[Side * Side];
+            _image.texture = _texture;
+        }
 
         _caveLegend.SetActive(cave);
         _homeLegend.SetActive(!cave);
     }
 
     // 지도 밖에 있는 계단과 보스 칸을 그쪽 가장자리에 붙여 둔다
-    private void PlaceMarks(Vector2 middle, float tile)
+    private void PlaceMarks(Vector2 middle)
     {
         bool stair = false, boss = false;
         if (_cave)
@@ -233,17 +232,17 @@ public class Minimap : MonoBehaviour
             List<BlockInformation> blocks = GameManager.instance.blockInfo;
             for (int i = 0; i < blocks.Count; i++)
             {
-                if (blocks[i].is_Stair) stair |= PlaceMark(_stairMark, blocks[i], middle, tile);
-                else if (blocks[i].is_Boss) boss |= PlaceMark(_bossMark, blocks[i], middle, tile);
+                if (blocks[i].is_Stair) stair |= PlaceMark(_stairMark, blocks[i], middle);
+                else if (blocks[i].is_Boss) boss |= PlaceMark(_bossMark, blocks[i], middle);
             }
         }
         if (_stairMark.root.gameObject.activeSelf != stair) _stairMark.root.gameObject.SetActive(stair);
         if (_bossMark.root.gameObject.activeSelf != boss) _bossMark.root.gameObject.SetActive(boss);
     }
 
-    private static bool PlaceMark(EdgeMark mark, BlockInformation block, Vector2 middle, float tile)
+    private static bool PlaceMark(EdgeMark mark, BlockInformation block, Vector2 middle)
     {
-        Vector2 at = new Vector2(block._x - middle.x, block._z - middle.y) * tile;
+        Vector2 at = new Vector2(block._x - middle.x, block._z - middle.y) * Tile;
         float edge = Size * 0.5f;
         if (Mathf.Abs(at.x) < edge && Mathf.Abs(at.y) < edge) return false;
         edge -= 17f;
@@ -258,9 +257,9 @@ public class Minimap : MonoBehaviour
         int minZ = _cave ? Setting.CaveMinZ : Setting.MinZ, maxZ = _cave ? Setting.CaveMaxZ : Setting.MaxZ;
 
         // 바닥과 벽, 코인
-        for (int tz = 0; tz < _tiles; tz++)
+        for (int tz = 0; tz < Tiles; tz++)
         {
-            for (int tx = 0; tx < _tiles; tx++)
+            for (int tx = 0; tx < Tiles; tx++)
             {
                 int x = tx + _originX, z = tz + _originZ;
                 if (x < minX || x > maxX || z < minZ || z > maxZ)
@@ -306,8 +305,8 @@ public class Minimap : MonoBehaviour
 
     private void Put(int px, int py, Color32 color)
     {
-        int side = _tiles * Cell;
-        if (px >= 0 && py >= 0 && px < side && py < side) _pixels[py * side + px] = color;
+        const int Side = Tiles * Cell;
+        if (px >= 0 && py >= 0 && px < Side && py < Side) _pixels[py * Side + px] = color;
     }
 
     // 칸 하나를 칠한다. 오른쪽과 아래의 한 줄은 칸을 나누는 선

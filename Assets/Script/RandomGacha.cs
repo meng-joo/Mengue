@@ -56,6 +56,22 @@ public class RandomGacha : MonoBehaviour
 
         // 설명 칸은 장착 칸에 마우스를 올렸을 때만 보인다
         if (skillExplanText != null) skillExplanText.gameObject.SetActive(false);
+
+        // 뽑는 화면의 상자(아이템 그림 32점 x 9)와 글씨
+        _showGachaItem.image.rectTransform.sizeDelta = new Vector2(288f, 288f);
+        whiteImage.rectTransform.sizeDelta = new Vector2(288f, 288f);
+        _exitButton.image.type = Image.Type.Simple;
+        UiKit.SizeByDots(_exitButton.image, UiKit.BigDot);
+        StyleText(_itemName, 42f);
+        StyleText(_itemGrade, 42f);
+        _itemName.rectTransform.sizeDelta = new Vector2(1100f, 170f);
+    }
+
+    private static void StyleText(TextMeshProUGUI text, float size)
+    {
+        UiKit.UseGameFont(text);
+        text.enableAutoSizing = false;
+        text.fontSize = size;
     }
 
     private void Start()
@@ -284,7 +300,7 @@ public class RandomGacha : MonoBehaviour
         {
             string where = _lastEquipped ? "바로 장착했다" : "장착 칸이 가득 차서 보관함에 넣었다 (인벤토리에서 바꿔 낄 수 있다)";
             _itemName.gameObject.SetActive(true);
-            _itemName.text = $"{_name} \n<size=38%>{Describe(_lastDrawn)}\n<color=#BBBBBB>{where}</color></size>";
+            _itemName.text = $"{_name} \n<size=52%>{Describe(_lastDrawn)}\n<color=#BBBBBB>{where}</color></size>";
         });
 
         seq.AppendCallback(() =>

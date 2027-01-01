@@ -13,7 +13,7 @@ public class EnemyHpBox : MonoBehaviour
     public static EnemyHpBox Instance { get; private set; }
 
     private const float Width = 660f;
-    private const float Height = 86f;
+    private const float Height = 76f;
     private const float Top = 97f;          // 화면 위에서 (창 제목 줄 아래)
     private const float HiddenY = 140f;     // 화면 밖
     private const float AsideX = StateUI.PanelRight + 44f + Width * 0.5f;       // 상태창이 열려 있을 때의 자리
@@ -30,7 +30,7 @@ public class EnemyHpBox : MonoBehaviour
     public static EnemyHpBox Create(Transform canvas)
     {
         RectTransform inside;
-        Image frame = UiKit.NewBox("EnemyHpBox", canvas, Color.white, new Color(0.03f, 0.03f, 0.05f, 0.94f), 3f, out inside);
+        Image frame = UiKit.NewBox("EnemyHpBox", canvas, Color.white, new Color(0.03f, 0.03f, 0.05f, 0.94f), UiKit.Dot, out inside);
 
         RectTransform rect = frame.rectTransform;
         rect.anchorMin = new Vector2(0.5f, 1f);
@@ -43,14 +43,14 @@ public class EnemyHpBox : MonoBehaviour
         box._rect = rect;
         box._frame = frame;
 
-        box._name = UiKit.NewText("Name", inside, "", 30f, Color.white);
-        UiKit.PlaceTopLeft(box._name.rectTransform, 12f, 4f, 420f, 38f);
+        box._name = UiKit.NewText("Name", inside, "", 23f, Color.white);
+        UiKit.PlaceTopLeft(box._name.rectTransform, 12f, 3f, 420f, 32f);
 
-        box._value = UiKit.NewText("Value", inside, "", 20f, Color.white, TextAlignmentOptions.Right);
-        UiKit.PlaceTopLeft(box._value.rectTransform, Width - 6f - 12f - 220f, 10f, 220f, 30f);
+        box._value = UiKit.NewText("Value", inside, "", 18f, Color.white, TextAlignmentOptions.Right);
+        UiKit.PlaceTopLeft(box._value.rectTransform, Width - 6f - 12f - 220f, 5f, 220f, 30f);
 
         box._bar = HpBar.Create("Bar", inside, Color.red, Color.white, 10);
-        UiKit.PlaceTopLeft((RectTransform)box._bar.transform, 8f, 46f, Width - 6f - 16f, 28f);
+        UiKit.PlaceTopLeft((RectTransform)box._bar.transform, 8f, 37f, Width - 6f - 16f, 26f);
 
         frame.gameObject.SetActive(false);
         Instance = box;
@@ -82,7 +82,7 @@ public class EnemyHpBox : MonoBehaviour
         Transform parent = old.parent;
         Destroy(old.gameObject);
         _bar = HpBar.Create("Bar", parent, color, Color.white, 10);
-        UiKit.PlaceTopLeft((RectTransform)_bar.transform, 8f, 46f, Width - 6f - 16f, 28f);
+        UiKit.PlaceTopLeft((RectTransform)_bar.transform, 8f, 37f, Width - 6f - 16f, 26f);
         _bar.Set(enemy.Health, enemy.MaxHealth, true);
 
         gameObject.SetActive(true);

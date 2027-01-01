@@ -47,7 +47,11 @@ public class BattleEffect : MonoBehaviour
         _profileHome = new Vector3[_profileImage.Length];
         _vsHome = new Vector3[_vs.Length];
         for (int i = 0; i < _battleEffectPanel.Length; i++) _panelHome[i] = _battleEffectPanel[i].transform.localPosition;
-        for (int i = 0; i < _profileImage.Length; i++) _profileHome[i] = _profileImage[i].transform.localPosition;
+        for (int i = 0; i < _profileImage.Length; i++)
+        {
+            _profileHome[i] = _profileImage[i].transform.localPosition;
+            _profileImage[i].rectTransform.sizeDelta = new Vector2(384f, 384f);      // 얼굴 16점 x 24
+        }
         for (int i = 0; i < _vs.Length; i++) _vsHome[i] = _vs[i].transform.localPosition;
     }
 

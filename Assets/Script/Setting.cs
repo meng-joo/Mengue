@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 
 /// <summary>
@@ -431,9 +432,60 @@ public class Setting : MonoBehaviour
             allCoin[coinId].transform.position = new Vector3(x, 0, z);
             allCoin[coinId].SetActive(true);
             coinCount++;
+            PopCoin(allCoin[coinId].transform, player);
             return;
         }
     }
+
+    #region 코인의 모습
+    private const float CoinPopTime = 0.5f;
+    private const float CoinHop = 0.75f;
+    private const float FloorTop = 0.05f;
+    private const float CoinHearNear = 7f;      // 이 안에서 나온 코인은 제 소리로, 멀수록 작게 들린다
+    private const float CoinHearFar = 13f;      // 화면 밖의 코인은 들리지 않는다
+
+    // 코인이 놓여 있을 때의 높이. 작은 코인도 바닥에 묻히지 않게, 바닥 위로 나오는 두께를 크기에 맞춘다
+    private static float CoinRestY(float scale)
+    {
+        return FloorTop - FloorTop * scale;
+    }
+
+    // 짤랑! 작은 것이 튀어 올라 한 바퀴 돌면서 제 크기로 커진다
+    private void PopCoin(Transform target, PlayerBehave player)
+    {
+        float scale = GameBalance.CoinScale(GameManager.CoinValue);
+        float rest = CoinRestY(scale);
+        Vector3 at = target.position;
+        at.y = rest;
+
+        target.DOKill();
+        target.position = at;
+        target.rotation = Quaternion.Euler(0f, 180f, 0f);
+        target.localScale = coin.transform.localScale * (scale * 0.1f);
+        DOTween.Sequence().SetTarget(target).SetLink(target.gameObject)
+            .Append(target.DOMoveY(rest + CoinHop, CoinPopTime * 0.45f).SetEase(Ease.OutQuad))
+            .Append(target.DOMoveY(rest, CoinPopTime * 0.55f).SetEase(Ease.InQuad))
+            .Insert(0f, target.DOScale(coin.transform.localScale * scale, CoinPopTime).SetEase(Ease.OutQuad))
+            .Insert(0f, target.DORotate(new Vector3(360f, 180f, 0f), CoinPopTime, RotateMode.FastBeyond360).SetEase(Ease.Linear));
+
+        if (player == null || SoundClips.instance == null) return;
+        float distance = Vector2.Distance(new Vector2(at.x, at.z), new Vector2(player.GridX, player.GridZ));
+        float volume = Mathf.InverseLerp(CoinHearFar, CoinHearNear, distance);
+        if (volume > 0f) SoundClips.instance.PlayEffect(0, volume * 0.45f, 1.3f);
+    }
+
+    // 놓여 있는 코인의 크기를 지금의 값에 맞춘다 (돈가치나 적이 강해지면 코인 하나의 값이 오른다)
+    private void RestCoin(Transform target)
+    {
+        float scale = GameBalance.CoinScale(GameManager.CoinValue);
+        Vector3 at = target.position;
+        at.y = CoinRestY(scale);
+
+        target.DOKill();
+        target.SetPositionAndRotation(at, Quaternion.Euler(0f, 180f, 0f));
+        target.localScale = coin.transform.localScale * scale;
+    }
+    #endregion
 
     /// <summary>그 칸에 코인이 놓여 있는지.</summary>
     public bool HasCoin(int x, int z)
@@ -450,6 +502,7 @@ public class Setting : MonoBehaviour
         int coinId = _coinAt[index];
 
         _coinAt[index] = -1;
+        allCoin[coinId].transform.DOKill();
         allCoin[coinId].SetActive(false);
         _freeCoins.Push(coinId);
         coinCount--;
@@ -461,7 +514,10 @@ public class Setting : MonoBehaviour
     {
         for (int i = 0; i < _coinAt.Length; i++)
         {
-            if (_coinAt[i] >= 0) allCoin[_coinAt[i]].SetActive(show);
+            if (_coinAt[i] < 0) continue;
+            GameObject placed = allCoin[_coinAt[i]];
+            if (show) RestCoin(placed.transform);
+            placed.SetActive(show);
         }
     }
     #endregion

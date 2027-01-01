@@ -10,6 +10,7 @@ using UnityEngine.UI;
 ///  - MainGame 씬 연결 맞추기: 스크립트가 쓰는 참조 중 씬에서 비어 있는 것을 채운다. 여러 번 실행해도 결과가 같다.
 ///  - 밸런스 수치를 기본값으로: 데이터 에셋(Assets/So)의 수치를 기본값으로 되돌린다.
 ///  - UI 글씨 한 단계 작게 / 크게: MainGame 씬의 UI 글씨 크기를 한꺼번에 바꾼다.
+///  - UI 그림의 픽셀 크기 맞추기: Assets/Image 의 그림(Sprite)을 모두 Pixels Per Unit 64 로 맞춘다.
 /// </summary>
 public static class MengueSetup
 {
@@ -100,6 +101,22 @@ public static class MengueSetup
     public static void ShrinkUiTextBatch()
     {
         EditorApplication.Exit(ScaleUiText(TextStep) ? 0 : 1);
+    }
+
+    [MenuItem("Mengue/UI 그림의 픽셀 크기 맞추기 (PPU 64)")]
+    public static void UnifySpritePixels()
+    {
+        int changed = 0;
+        string[] guids = AssetDatabase.FindAssets("t:Sprite", new[] { "Assets/Image" });
+        for (int i = 0; i < guids.Length; i++)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guids[i])) as TextureImporter;
+            if (importer == null || Mathf.Approximately(importer.spritePixelsPerUnit, UiKit.SpritePixelsPerUnit)) continue;
+            importer.spritePixelsPerUnit = UiKit.SpritePixelsPerUnit;
+            importer.SaveAndReimport();
+            changed++;
+        }
+        Debug.Log($"[Mengue] UI 그림의 Pixels Per Unit 을 {UiKit.SpritePixelsPerUnit} 로 맞췄습니다. ({changed}개 바꿈)");
     }
 
     /// <summary>배치 모드용: -executeMethod MengueSetup.RunAll</summary>

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -6,42 +7,72 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// 인벤토리 화면. 뽑은 아이템(보관함)과 장착 칸 5개를 보여 주고 바꿔 낄 수 있다.
+/// 인벤토리 화면. 뽑은 아이템(보관함)과 장착 칸 5개를 보여 주고 바꿔 낄 수 있다. 상점과 Tab 창의 가방에서 연다.
 /// 씬의 HomeCanvas/HomeImage(이름·초상화·Stat 이 있는 판) 위에, 처음 열 때 칸들을 코드로 만든다.
-///  - 보관함의 아이템을 누르면: 빈 장착 칸이 있으면 바로 장착, 없으면 선택 → 바꿀 장착 칸을 누른다
-///  - 장착 칸을 누르면: 선택한 아이템이 있으면 그것과 교체, 없으면 해제
+///  - 끌기: 보관함 → 장착 칸(끼우기, 차 있으면 교체) / 장착 칸 → 보관함(빼기) / 장착 칸 → 장착 칸(자리 바꾸기)
+///  - 누르기: 보관함의 아이템은 빈 장착 칸에 바로 끼운다. 빈 칸이 없으면 골라 두고, 바꿀 장착 칸을 누른다.
+///    장착 칸을 누르면 골라 둔 아이템과 교체하거나, 골라 둔 것이 없으면 뺀다
 /// </summary>
 public class InventoryUI : MonoBehaviour
 {
+    #region 배치 (판의 가운데가 0)
+    private const float Width = 1240f;
+    private const float Height = 790f;
     private const int StorageColumns = 7;
     private const int StorageRows = 3;
-    private const float EquipSize = 130f;
-    private const float StorageSize = 108f;
+    private const float IconSize = 96f;         // 아이템 그림 32점 x 3
+    private const float SlotSize = IconSize + 12f;
+    private const float SlotStep = SlotSize + 9f;
+    private const float RightX = 168f;          // 장착 칸과 보관함의 가운데
+    private const float LeftX = -430f;          // 이름, 초상화, 능력치의 가운데
+    #endregion
+
+    private static readonly Color Border = new Color(0.45f, 0.45f, 0.5f, 1f);
+    private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
+    private static readonly Color Pale = new Color(0.75f, 0.75f, 0.78f, 1f);
+    private static readonly Color SlotFill = new Color(0.06f, 0.06f, 0.08f, 1f);
+    private static readonly Color SlotHot = new Color(0.24f, 0.2f, 0.08f, 1f);
+
+    /// <summary>인벤토리가 떠 있는지.</summary>
+    public static bool IsShown { get; private set; }
 
     private RandomGacha _gacha;
-    private Color _textColor = Color.white;
+    private GameObject _dim;                    // 뒤를 어둡게 덮고 클릭을 막는다
 
-    private Image[] _equipIcons;
-    private Outline[] _equipOutlines;
-    private Image[] _storageIcons;
-    private Outline[] _storageOutlines;
+    private ItemSlot[] _equip;
+    private ItemSlot[] _storage;
     private int[] _storageItems;                // 보관함 칸마다 들어 있는 아이템 번호 (-1: 빈 칸)
+    private RectTransform _storageArea;
+    private Image _storageFrame;
 
     private TextMeshProUGUI _equipTitle;
     private TextMeshProUGUI _statText;
     private TextMeshProUGUI _nameText;
     private Image _portrait;
-    private Sprite _myPicture;      // 씬에 있는 초상화 (맹그)
+    private Sprite _myPicture;                  // 씬에 있는 초상화 (맹그)
     private TextMeshProUGUI _detailName;
     private TextMeshProUGUI _detailText;
     private TextMeshProUGUI _hintText;
 
     private int _selected = -1;                 // 보관함에서 골라 둔 아이템 번호
-    private int _hovered = -1;                  // 마우스가 올라가 있는 아이템 번호
+    private ItemSlot _hovered;                  // 마우스가 올라가 있는 칸
+
+    // 끌기
+    private ItemSlot _dragFrom;
+    private int _dragItem = -1;
+    private Image _ghost;                       // 마우스를 따라다니는 그림
+
+    private Action _onClosed;                   // Tab 창에서 열었을 때만 있다 (상점에서는 상점이 닫는다)
 
     public bool IsOpen
     {
         get { return gameObject.activeSelf; }
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        IsShown = false;
     }
 
     /// <summary>씬의 HomeCanvas/HomeImage 에 인벤토리를 만든다. 그 오브젝트가 없으면 null.</summary>
@@ -76,70 +107,91 @@ public class InventoryUI : MonoBehaviour
     {
         _gacha = gacha;
 
+        RectTransform panel = (RectTransform)transform;
+        panel.sizeDelta = new Vector2(Width, Height);
+        panel.anchoredPosition = new Vector2(0f, -36f);
+
+        Image dim = UiKit.NewImage("InventoryDim", transform.parent, new Color(0f, 0f, 0f, 0.7f));
+        UiKit.Stretch(dim.rectTransform);
+        dim.raycastTarget = true;
+        dim.transform.SetSiblingIndex(transform.GetSiblingIndex());
+        _dim = dim.gameObject;
+
+        // 왼쪽: 씬에 있던 이름, 초상화, 능력치
         _nameText = FindText("Name");
         if (_nameText != null)
         {
             UiKit.UseGameFont(_nameText);
-            _textColor = _nameText.color;
-            _nameText.textWrappingMode = TextWrappingModes.NoWrap;      // 긴 이름(파괴하는 자)이 두 줄로 꺾여 초상화에 가리지 않게
+            _nameText.enableAutoSizing = false;
+            _nameText.fontSize = 26f;
+            _nameText.alignment = TextAlignmentOptions.Center;
+            _nameText.textWrappingMode = TextWrappingModes.NoWrap;
+            PlaceCenter(_nameText.rectTransform, LeftX, 322f, 300f, 40f);
         }
 
         Transform portrait = transform.Find("PlayerImage");
         if (portrait != null) _portrait = portrait.GetComponent<Image>();
-        if (_portrait != null) _myPicture = _portrait.sprite;
+        if (_portrait != null)
+        {
+            _myPicture = _portrait.sprite;
+            PlaceCenter(_portrait.rectTransform, LeftX, 240f, 96f, 96f);
+        }
 
-        // 왼쪽: 씬에 있던 Stat 글자를 여러 줄짜리 능력치 표시로 쓴다
         _statText = FindText("Stat");
         if (_statText != null)
         {
-            RectTransform rect = _statText.rectTransform;
-            float top = rect.anchoredPosition.y + rect.sizeDelta.y * 0.5f;
-            rect.sizeDelta = new Vector2(rect.sizeDelta.x, 430f);
-            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, top - 215f);
-            UiKit.UseGameFont(_statText);       // 줄 높이가 고르다. 여섯 줄이 판 안에 다 들어온다
+            UiKit.UseGameFont(_statText);
+            _statText.enableAutoSizing = false;
+            _statText.fontSize = 21f;
+            _statText.lineSpacing = 34f;
+            _statText.richText = true;
             _statText.alignment = TextAlignmentOptions.TopLeft;
             _statText.textWrappingMode = TextWrappingModes.NoWrap;
+            PlaceCenter(_statText.rectTransform, LeftX, 30f, 230f, 260f);
         }
 
         // 오른쪽 위: 장착 칸
-        _equipTitle = NewText("EquipTitle", new Vector2(250f, 400f), new Vector2(900f, 70f), 48f, TextAlignmentOptions.Center);
-
+        _equipTitle = NewText("EquipTitle", RightX, 342f, 600f, 34f, 22f, Color.white);
         int slots = GameBalance.EquipSlotCount;
-        _equipIcons = new Image[slots];
-        _equipOutlines = new Outline[slots];
-        for (int i = 0; i < slots; i++)
-        {
-            int slot = i;
-            Vector2 position = new Vector2(250f + (i - (slots - 1) * 0.5f) * 150f, 285f);
-            NewSlot("EquipSlot_" + i, position, EquipSize, () => OnClickEquipSlot(slot), () => OnHover(GameManager.Run.equipped[slot]), out _equipIcons[i], out _equipOutlines[i]);
-        }
+        _equip = new ItemSlot[slots];
+        for (int i = 0; i < slots; i++) _equip[i] = NewSlot(true, i, RightX + (i - (slots - 1) * 0.5f) * SlotStep, 262f);
 
-        // 오른쪽 가운데: 보관함
-        NewText("StorageTitle", new Vector2(250f, 160f), new Vector2(900f, 60f), 40f, TextAlignmentOptions.Center).text = "보관함";
+        // 오른쪽 가운데: 보관함. 이 판 안의 어디에 놓아도 장착이 풀린다
+        NewText("StorageTitle", RightX, 180f, 600f, 34f, 22f, Color.white).text = "보관함";
+        float areaWidth = StorageColumns * SlotStep + 15f;
+        float areaHeight = StorageRows * SlotStep + 15f;
+        float areaY = 156f - areaHeight * 0.5f;
+        RectTransform inside;
+        _storageFrame = UiKit.NewBox("StorageArea", transform, Border, new Color(0.02f, 0.02f, 0.03f, 1f), UiKit.Dot, out inside);
+        _storageArea = _storageFrame.rectTransform;
+        PlaceCenter(_storageArea, RightX, areaY, areaWidth, areaHeight);
 
         int storage = StorageColumns * StorageRows;
-        _storageIcons = new Image[storage];
-        _storageOutlines = new Outline[storage];
+        _storage = new ItemSlot[storage];
         _storageItems = new int[storage];
         for (int i = 0; i < storage; i++)
         {
-            int index = i;
-            int column = i % StorageColumns;
-            int row = i / StorageColumns;
-            Vector2 position = new Vector2(250f + (column - (StorageColumns - 1) * 0.5f) * 122f, 60f - row * 122f);
-            NewSlot("StorageSlot_" + i, position, StorageSize, () => OnClickStorageSlot(index), () => OnHover(_storageItems[index]), out _storageIcons[i], out _storageOutlines[i]);
+            float x = RightX + (i % StorageColumns - (StorageColumns - 1) * 0.5f) * SlotStep;
+            float y = areaY - (i / StorageColumns - (StorageRows - 1) * 0.5f) * SlotStep;
+            _storage[i] = NewSlot(false, i, x, y);
             _storageItems[i] = -1;
         }
 
-        // 오른쪽 아래: 설명
-        _detailName = NewText("DetailName", new Vector2(250f, -308f), new Vector2(1100f, 64f), 46f, TextAlignmentOptions.Center);
-        _detailText = NewText("DetailText", new Vector2(250f, -376f), new Vector2(1150f, 84f), 34f, TextAlignmentOptions.Center);
-        _hintText = NewText("Hint", new Vector2(250f, -446f), new Vector2(1150f, 44f), 27f, TextAlignmentOptions.Center);
-        _hintText.color = new Color(_textColor.r, _textColor.g, _textColor.b, 0.6f);
+        // 아래: 설명
+        float below = areaY - areaHeight * 0.5f;
+        _detailName = NewText("DetailName", RightX, below - 30f, 820f, 34f, 22f, Color.white);
+        _detailText = NewText("DetailText", RightX, below - 74f, 820f, 50f, 19f, Pale);
+        _detailText.textWrappingMode = TextWrappingModes.Normal;
+        _hintText = NewText("Hint", RightX, below - 122f, 820f, 28f, 16f, new Color(0.6f, 0.6f, 0.65f, 1f));
+
+        _ghost = UiKit.NewImage("DragIcon", transform, new Color(1f, 1f, 1f, 0.9f));
+        _ghost.rectTransform.sizeDelta = new Vector2(IconSize, IconSize);
+        _ghost.gameObject.SetActive(false);
 
         // 닫기
-        Image close = NewImage("CloseButton", transform, new Vector2(880f, 420f), new Vector2(80f, 76f), closeSprite, Color.white);
+        Image close = UiKit.NewImage("CloseButton", transform, Color.white, closeSprite);
         close.raycastTarget = true;
+        PlaceCenter(close.rectTransform, Width * 0.5f - 52f, Height * 0.5f - 52f, 48f, 48f);
         Button closeButton = close.gameObject.AddComponent<Button>();
         closeButton.targetGraphic = close;
         UiJuice.Attach(closeButton);
@@ -148,11 +200,7 @@ public class InventoryUI : MonoBehaviour
             SoundClips.instance.EffectSound(1);
             Close();
         });
-        if (closeSprite == null)
-        {
-            close.color = new Color(0f, 0f, 0f, 0.4f);
-            NewText("X", new Vector2(0f, 0f), new Vector2(80f, 76f), 44f, TextAlignmentOptions.Center, close.transform).text = "X";
-        }
+        _ghost.transform.SetAsLastSibling();
     }
 
     private TextMeshProUGUI FindText(string childName)
@@ -161,75 +209,51 @@ public class InventoryUI : MonoBehaviour
         return child != null ? child.GetComponent<TextMeshProUGUI>() : null;
     }
 
-    private TextMeshProUGUI NewText(string objectName, Vector2 position, Vector2 size, float fontSize, TextAlignmentOptions alignment, Transform parent = null)
+    private static void PlaceCenter(RectTransform rect, float x, float y, float width, float height)
     {
-        GameObject go = new GameObject(objectName, typeof(RectTransform));
-        go.layer = gameObject.layer;
-        RectTransform rect = (RectTransform)go.transform;
-        rect.SetParent(parent != null ? parent : transform, false);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(x, y);
+        rect.sizeDelta = new Vector2(width, height);
+    }
 
-        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
-        UiKit.UseGameFont(text);
-        text.fontSize = fontSize;
-        text.alignment = alignment;
-        text.color = _textColor;
-        text.raycastTarget = false;
-        text.text = "";
+    private TextMeshProUGUI NewText(string objectName, float x, float y, float width, float height, float size, Color color)
+    {
+        TextMeshProUGUI text = UiKit.NewText(objectName, transform, "", size, color, TextAlignmentOptions.Center);
+        text.richText = true;
+        PlaceCenter(text.rectTransform, x, y, width, height);
         return text;
     }
 
-    private Image NewImage(string objectName, Transform parent, Vector2 position, Vector2 size, Sprite sprite, Color color)
+    private ItemSlot NewSlot(bool equip, int index, float x, float y)
     {
-        GameObject go = new GameObject(objectName, typeof(RectTransform));
-        go.layer = gameObject.layer;
-        RectTransform rect = (RectTransform)go.transform;
-        rect.SetParent(parent, false);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
+        RectTransform inside;
+        Image frame = UiKit.NewBox((equip ? "EquipSlot_" : "StorageSlot_") + index, transform, Border, SlotFill, UiKit.Dot, out inside);
+        frame.raycastTarget = true;
+        PlaceCenter(frame.rectTransform, x, y, SlotSize, SlotSize);
 
-        Image image = go.AddComponent<Image>();
-        image.sprite = sprite;
-        image.color = color;
-        image.raycastTarget = false;
-        return image;
-    }
+        Image icon = UiKit.NewImage("Icon", inside, Color.white);
+        icon.rectTransform.sizeDelta = new Vector2(IconSize, IconSize);
 
-    private void NewSlot(string objectName, Vector2 position, float size, UnityEngine.Events.UnityAction onClick, UnityEngine.Events.UnityAction onEnter, out Image icon, out Outline outline)
-    {
-        Image background = NewImage(objectName, transform, position, new Vector2(size, size), null, new Color(0f, 0f, 0f, 0.38f));
-        background.raycastTarget = true;
-
-        outline = background.gameObject.AddComponent<Outline>();
-        outline.effectColor = new Color(1f, 0.85f, 0.2f, 1f);
-        outline.effectDistance = new Vector2(5f, -5f);
-        outline.enabled = false;
-
-        icon = NewImage("Icon", background.transform, Vector2.zero, new Vector2(size - 14f, size - 14f), null, Color.white);
-
-        Button button = background.gameObject.AddComponent<Button>();
-        button.targetGraphic = background;
-        button.onClick.AddListener(onClick);
+        // 손맛(올리면 커지고 누르면 움츠린다)만 쓰는 단추. 누르기는 ItemSlot 이 받는다
+        Button button = frame.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
         UiJuice.Attach(button);
 
-        EventTrigger trigger = background.gameObject.AddComponent<EventTrigger>();
-
-        EventTrigger.Entry enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-        enter.callback.AddListener(_ => onEnter());
-        trigger.triggers.Add(enter);
-
-        EventTrigger.Entry exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-        exit.callback.AddListener(_ => OnHover(-1));
-        trigger.triggers.Add(exit);
+        ItemSlot slot = frame.gameObject.AddComponent<ItemSlot>();
+        slot.Setup(this, equip, index, frame, inside.GetComponent<Image>(), icon);
+        return slot;
     }
     #endregion
 
     #region 열기, 닫기
-    public void Open()
+    /// <summary>onClosed: 닫힌 뒤에 부를 것 (Tab 창에서 열 때). 이때는 Esc 와 Tab 을 이 화면이 받아 스스로 닫는다.</summary>
+    public void Open(Action onClosed = null)
     {
+        _onClosed = onClosed;
         _selected = -1;
-        _hovered = -1;
+        _hovered = null;
+        IsShown = true;
+        _dim.SetActive(true);
         gameObject.SetActive(true);
         Refresh();
 
@@ -240,70 +264,176 @@ public class InventoryUI : MonoBehaviour
 
     public void Close()
     {
+        StopDrag();
+        IsShown = false;
         transform.DOKill();
         transform.localScale = Vector3.one;
+        _dim.SetActive(false);
         gameObject.SetActive(false);
 
+        Action onClosed = _onClosed;
+        _onClosed = null;
+        if (onClosed != null) onClosed();
         if (PlayerBehave.instance != null) SaveGame.Save();
+    }
+
+    private void OnDestroy()
+    {
+        IsShown = false;
+    }
+
+    private void Update()
+    {
+        if (PauseMenu.IsOpen || _onClosed == null) return;
+
+        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
+        {
+            GameInput.MarkEscapeUsed();
+            Close();
+        }
     }
     #endregion
 
     #region 누르기
-    private void OnClickStorageSlot(int index)
+    /// <summary>그 칸에 든 아이템 번호. 비어 있으면 -1.</summary>
+    public int ItemOf(ItemSlot slot)
     {
-        int item = _storageItems[index];
-        if (item < 0) return;
+        if (slot == null) return -1;
+        return slot.Equip ? GameManager.Run.equipped[slot.Index] : _storageItems[slot.Index];
+    }
 
-        SoundClips.instance.EffectSound(1);
+    public void OnHover(ItemSlot slot, bool enter)
+    {
+        if (enter) _hovered = slot;
+        else if (_hovered == slot) _hovered = null;
+        RefreshDetail();
+    }
+
+    public void OnClick(ItemSlot slot)
+    {
         RunData run = GameManager.Run;
+        int item = ItemOf(slot);
 
+        if (slot.Equip)
+        {
+            if (_selected < 0 && item < 0) return;
+            run.equipped[slot.Index] = _selected;       // 골라 둔 것이 없으면 -1: 뺀다
+            Apply();
+            return;
+        }
+
+        if (item < 0) return;
         int free = run.FirstFreeSlot();
         if (free >= 0)
         {
             run.equipped[free] = item;
-            _selected = -1;
             Apply();
             return;
         }
 
         // 빈 칸이 없으면 골라 두고, 바꿀 장착 칸을 누르게 한다
+        SoundClips.instance.EffectSound(1);
         _selected = _selected == item ? -1 : item;
         Refresh();
-    }
-
-    private void OnClickEquipSlot(int slot)
-    {
-        RunData run = GameManager.Run;
-
-        if (_selected >= 0)
-        {
-            SoundClips.instance.EffectSound(1);
-            run.equipped[slot] = _selected;
-            _selected = -1;
-            Apply();
-        }
-        else if (run.equipped[slot] >= 0)
-        {
-            SoundClips.instance.EffectSound(1);
-            run.equipped[slot] = -1;
-            Apply();
-        }
-    }
-
-    private void OnHover(int item)
-    {
-        _hovered = item;
-        RefreshDetail();
     }
 
     // 장착이 바뀌었다: 능력치를 다시 계산하고 화면들을 맞춘다
     private void Apply()
     {
+        SoundClips.instance.EffectSound(1);
+        _selected = -1;
         if (PlayerBehave.instance != null) PlayerBehave.instance.PassiveApply();
         else GameManager.Recalculate();
 
         _gacha.RefreshEquipped();
         Refresh();
+    }
+    #endregion
+
+    #region 끌기
+    public void BeginDrag(ItemSlot slot, PointerEventData eventData)
+    {
+        int item = ItemOf(slot);
+        if (item < 0) return;
+
+        _dragFrom = slot;
+        _dragItem = item;
+        _selected = -1;
+        _ghost.sprite = _gacha.items[item].passiveImage;
+        _ghost.gameObject.SetActive(true);
+        if (SoundClips.instance != null) SoundClips.instance.PlayExtra(1, 1, 0.5f, 1.4f);
+        Drag(eventData);
+        Refresh();
+    }
+
+    public void Drag(PointerEventData eventData)
+    {
+        if (_dragFrom == null) return;
+
+        Vector2 at;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, eventData.position, eventData.pressEventCamera, out at))
+        {
+            _ghost.rectTransform.anchoredPosition = at;
+        }
+
+        // 지금 놓으면 들어갈 곳을 밝힌다
+        ItemSlot target = EquipSlotAt(eventData);
+        for (int i = 0; i < _equip.Length; i++) _equip[i].Fill.color = _equip[i] == target ? SlotHot : SlotFill;
+        _storageFrame.color = _dragFrom.Equip && target == null && OverStorage(eventData) ? Gold : Border;
+    }
+
+    public void EndDrag(PointerEventData eventData)
+    {
+        if (_dragFrom == null) return;
+
+        ItemSlot from = _dragFrom;
+        int item = _dragItem;
+        ItemSlot target = EquipSlotAt(eventData);
+        bool toStorage = target == null && OverStorage(eventData);
+        StopDrag();
+
+        int[] equipped = GameManager.Run.equipped;
+        if (target != null && target != from)
+        {
+            if (from.Equip) equipped[from.Index] = equipped[target.Index];      // 장착 칸끼리는 자리를 바꾼다
+            equipped[target.Index] = item;
+            Apply();
+        }
+        else if (from.Equip && toStorage)
+        {
+            equipped[from.Index] = -1;
+            Apply();
+        }
+        else Refresh();     // 엉뚱한 곳에 놓았다: 제자리로
+    }
+
+    private void StopDrag()
+    {
+        if (_dragFrom == null) return;
+        _dragFrom = null;
+        _dragItem = -1;
+        _ghost.gameObject.SetActive(false);
+        for (int i = 0; i < _equip.Length; i++) _equip[i].Fill.color = SlotFill;
+        _storageFrame.color = Border;
+    }
+
+    private ItemSlot EquipSlotAt(PointerEventData eventData)
+    {
+        for (int i = 0; i < _equip.Length; i++)
+        {
+            if (Contains(_equip[i].Frame.rectTransform, eventData)) return _equip[i];
+        }
+        return null;
+    }
+
+    private bool OverStorage(PointerEventData eventData)
+    {
+        return Contains(_storageArea, eventData);
+    }
+
+    private static bool Contains(RectTransform rect, PointerEventData eventData)
+    {
+        return RectTransformUtility.RectangleContainsScreenPoint(rect, eventData.position, eventData.pressEventCamera);
     }
     #endregion
 
@@ -313,64 +443,69 @@ public class InventoryUI : MonoBehaviour
         RunData run = GameManager.Run;
 
         // 이름과 초상화는 이번 판의 캐릭터 (맹그의 초상화는 씬에 있는 그림 그대로)
-        if (_nameText != null) _nameText.text = "Name: " + Characters.Name(Characters.Current);
+        if (_nameText != null) _nameText.text = Characters.Name(Characters.Current);
         if (_portrait != null) _portrait.sprite = Characters.Current == GameBalance.CharMeng ? _myPicture : PixelArt.Face(Characters.Current);
 
-        for (int i = 0; i < _equipIcons.Length; i++)
+        // 끌거나 골라 둔 것이 있으면, 넣을 수 있는 장착 칸을 모두 강조한다
+        bool choosing = _selected >= 0 || _dragItem >= 0;
+        for (int i = 0; i < _equip.Length; i++)
         {
             int item = run.equipped[i];
-            bool filled = item >= 0 && item < _gacha.items.Count;
-
-            _equipIcons[i].sprite = filled ? _gacha.items[item].passiveImage : _gacha.EmptySlotSprite;
-            _equipIcons[i].color = filled ? Color.white : new Color(1f, 1f, 1f, 0.25f);
-            _equipOutlines[i].enabled = _selected >= 0;   // 교체할 칸을 고르는 중이면 다섯 칸을 모두 강조
+            Draw(_equip[i], item >= 0 && item < _gacha.items.Count ? item : -1, 0.25f);
+            _equip[i].Frame.color = choosing ? Gold : Border;
         }
 
         // 보관함: 뽑은 순서대로, 장착 중인 것은 빼고
         int slot = 0;
         List<int> owned = run.ownedItems;
-        for (int i = 0; i < owned.Count && slot < _storageItems.Length; i++)
+        for (int i = 0; i < owned.Count && slot < _storage.Length; i++)
         {
             if (run.IsEquipped(owned[i])) continue;
-
             _storageItems[slot] = owned[i];
-            _storageIcons[slot].enabled = true;
-            _storageIcons[slot].sprite = _gacha.items[owned[i]].passiveImage;
-            _storageIcons[slot].color = Color.white;
-            _storageOutlines[slot].enabled = owned[i] == _selected;
+            Draw(_storage[slot], owned[i], 0f);
+            _storage[slot].Frame.color = owned[i] == _selected ? Gold : Border;
             slot++;
         }
-        for (; slot < _storageItems.Length; slot++)
+        for (; slot < _storage.Length; slot++)
         {
-            // 빈 칸은 희미한 테두리만 보여서 보관함의 크기를 알 수 있게 한다
             _storageItems[slot] = -1;
-            _storageIcons[slot].enabled = _gacha.EmptySlotSprite != null;
-            _storageIcons[slot].sprite = _gacha.EmptySlotSprite;
-            _storageIcons[slot].color = new Color(1f, 1f, 1f, 0.1f);
-            _storageOutlines[slot].enabled = false;
+            Draw(_storage[slot], -1, 0f);
+            _storage[slot].Frame.color = new Color(Border.r, Border.g, Border.b, 0.35f);
         }
 
         _equipTitle.text = $"장착 중 ({run.EquippedCount()}/{GameBalance.EquipSlotCount})";
 
         if (_statText != null)
         {
-            _statText.text = $"Stat:\n체력  {run.health}/{GameManager.MaxHealth}\n공격력  {GameManager.AttackNow}\n방어력  {GameManager.Defence}\n돈가치  {GameManager.MoneyValue}\n아이템  {run.ownedItems.Count}/{_gacha.items.Count}";
+            const string Head = "<color=#B8B8C7>";
+            _statText.text = $"{Head}체력</color><pos=44%>{run.health}/{GameManager.MaxHealth}\n{Head}공격력</color><pos=44%>{GameManager.AttackNow}\n{Head}방어력</color><pos=44%>{GameManager.Defence}\n"
+                + $"{Head}아이템</color><pos=44%>{run.ownedItems.Count}/{_gacha.items.Count}";
         }
 
         RefreshDetail();
     }
 
+    // empty: 빈 칸에 물음표를 얼마나 진하게 보일지 (0 이면 비워 둔다)
+    private void Draw(ItemSlot slot, int item, float empty)
+    {
+        bool filled = item >= 0;
+        slot.Icon.enabled = filled || empty > 0f;
+        slot.Icon.sprite = filled ? _gacha.items[item].passiveImage : _gacha.EmptySlotSprite;
+        float alpha = filled ? (slot == _dragFrom ? 0.25f : 1f) : empty;        // 끌고 있는 것은 있던 자리에 흐리게 남는다
+        slot.Icon.color = new Color(1f, 1f, 1f, alpha);
+    }
+
     private void RefreshDetail()
     {
         RunData run = GameManager.Run;
-        int item = _hovered >= 0 ? _hovered : _selected;
+        int item = _dragItem >= 0 ? _dragItem : ItemOf(_hovered);
+        if (item < 0) item = _selected;
 
         if (item >= 0 && item < _gacha.items.Count)
         {
             RandomItemValue value = _gacha.items[item];
             bool equipped = run.IsEquipped(item);
-
-            _detailName.text = $"{value.skillName}  <color={RandomGacha.GradeLabelColor(value._ItemRating)}>[{value._ItemRating}]</color>" + (equipped ? "  <size=70%>장착 중</size>" : "");
+            _detailName.text = $"{value.skillName}  <color={RandomGacha.GradeLabelColor(value._ItemRating)}>[{value._ItemRating}]</color>" + (equipped ? "  <size=76%>장착 중</size>" : "");
             _detailText.text = _gacha.Describe(item);
         }
         else
@@ -379,8 +514,9 @@ public class InventoryUI : MonoBehaviour
             _detailText.text = run.ownedItems.Count == 0 ? "아직 아이템이 없다. 상점의 '랜덤 스킬'에서 뽑을 수 있다." : "아이템에 마우스를 올리면 효과를 볼 수 있다";
         }
 
-        if (_selected >= 0) _hintText.text = "바꿀 장착 칸을 누르세요  (같은 아이템을 다시 누르면 취소)";
-        else _hintText.text = "보관함의 아이템: 장착      장착 칸: 해제      Esc: 닫기";
+        if (_dragItem >= 0) _hintText.text = _dragFrom.Equip ? "보관함에 놓으면 뺀다      다른 장착 칸에 놓으면 자리를 바꾼다" : "장착 칸에 놓으면 끼운다";
+        else if (_selected >= 0) _hintText.text = "바꿀 장착 칸을 누르세요  (같은 아이템을 다시 누르면 취소)";
+        else _hintText.text = "끌어다 놓거나 눌러서 끼우고 뺀다      Esc: 닫기";
     }
     #endregion
 }
