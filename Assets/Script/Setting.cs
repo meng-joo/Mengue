@@ -402,8 +402,9 @@ public class Setting : MonoBehaviour
         ClearEnemies();
 
         int level = GameManager.EnemyLevel;
-        int commons = enemycount + level / GameBalance.EnemyLevelsPerExtraEnemy;
-        int bosses = bosscount + level / GameBalance.EnemyLevelsPerExtraBoss;
+        // (씬에 적힌 enemycount, bosscount 는 쓰지 않는다. 수는 GameBalance 에 있다)
+        int commons = GameBalance.CaveEnemyCount + level / GameBalance.EnemyLevelsPerExtraEnemy;
+        int bosses = GameBalance.CaveBossCount + level / GameBalance.EnemyLevelsPerExtraBoss;
 
         for (int i = 0; i < bosses; i++) SpawnEnemy(true);
         for (int i = 0; i < commons; i++) SpawnEnemy(false);

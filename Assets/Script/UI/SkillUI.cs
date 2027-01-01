@@ -94,6 +94,8 @@ public class SkillUI : MonoBehaviour
     {
         BattleSpeed.Apply(true);
 
+        if (EnemyHpBox.Instance != null) EnemyHpBox.Instance.Show(_fightingEnemy, 0.7f);
+
         UpdateRunAwayCost();
         SetCountText();
         skillUI.transform.DOLocalMoveY(-354f, 1.3f).SetLink(gameObject);

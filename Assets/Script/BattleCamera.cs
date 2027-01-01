@@ -72,9 +72,13 @@ public class BattleCamera : MonoBehaviour
     private BattleActor _follow;    // 이 몸짓(점프 등)을 따라간다
     private float _followWeight;
 
-    // 전투 화면은 왼쪽(상태창)과 아래(대사·스킬 창)가 UI 로 덮인다. 남은 부분(무대)의 가운데가 화면의 어디인지 (0~1, 아래에서 위로)
-    private const float StageCenterX = 0.56f;
-    private const float StageCenterY = 0.63f;
+    // 전투 화면은 위(적의 체력)와 아래(대사·스킬 창)가 UI 로 덮인다. 남은 부분(무대)의 가운데가 화면의 어디인지 (0~1, 아래에서 위로)
+    private const float StageCenterX = 0.5f;
+    private const float StageCenterY = 0.56f;
+
+    // 둘을 함께 보는 각도는 정해 둔 자리에서 이만큼 더 물러난다 (바라보는 곳과 방향은 그대로). 캐릭터가 작게, 맵이 넓게 보인다.
+    // 한쪽을 가까이 보는 각도(EnemyFocus, PlayerFocus)에는 쓰지 않는다: 물러나면 상대가 카메라 앞을 가린다
+    private const float WideDistance = 2.5f;
 
     private bool _idle;
     private float _idleTimer;
@@ -265,16 +269,17 @@ public class BattleCamera : MonoBehaviour
                 break;
 
             case Shot.EnemyFocus:
-                pose.position = _enemy - axis * Mathf.Lerp(2.15f, 1.25f * distance, big) + side * Mathf.Lerp(1.1f, 2.3f, big) + up * Mathf.Lerp(0.35f, 1.1f, big);
+                // 나와 적 사이에서 옆으로 비켜서 본다 (더 물러나면 내가 화면 앞을 가린다)
+                pose.position = _enemy - axis * Mathf.Lerp(1.7f, 0.85f * distance, big) + side * Mathf.Lerp(2.5f, 4.6f, big) + up * Mathf.Lerp(0.8f, 1.9f, big);
                 pose.look = _enemy + up * (0.05f * _enemySize);
-                pose.fov = 64f;
+                pose.fov = 56f;
                 break;
 
             case Shot.PlayerFocus:
                 // 적 쪽에서 내 얼굴을 본다
-                pose.position = _player + axis * 1.9f - side * 1f + up * 0.4f;
+                pose.position = _player + axis * 1.7f - side * 2.3f + up * 0.8f;
                 pose.look = _player + up * 0.15f;
-                pose.fov = 64f;
+                pose.fov = 56f;
                 break;
 
             default:    // Clash
@@ -283,6 +288,9 @@ public class BattleCamera : MonoBehaviour
                 pose.fov = 62f;
                 break;
         }
+
+        bool focus = shot == Shot.EnemyFocus || shot == Shot.PlayerFocus;
+        if (!focus) pose.position = pose.look + (pose.position - pose.look) * WideDistance;
         return pose;
     }
 

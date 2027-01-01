@@ -187,21 +187,97 @@ public class PlayerBehave : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.E) && Interact()) return;
 
+        TrackMoveKeys();
+
         if (currentDelay > 0)
         {
             currentDelay -= Time.deltaTime;
             return;
         }
 
-        int vertical = Mathf.RoundToInt(Input.GetAxisRaw("Vertical"));
-        int horizontal = Mathf.RoundToInt(Input.GetAxisRaw("Horizontal"));
+        int first, second;
+        PickMoveKeys(out first, out second);
 
-        if ((horizontal != 0 && vertical != 0) || (horizontal == 0 && vertical == 0))
+        if (first < 0)
         {
+            // 키보드가 아닌 입력(패드): 더 많이 기운 쪽
+            float axisX = Input.GetAxisRaw("Horizontal");
+            float axisZ = Input.GetAxisRaw("Vertical");
+            if (Mathf.Abs(axisX) < 0.5f && Mathf.Abs(axisZ) < 0.5f) return;
+
+            if (Mathf.Abs(axisX) >= Mathf.Abs(axisZ)) TryStep(axisX > 0f ? 1 : -1, 0);
+            else TryStep(0, axisZ > 0f ? 1 : -1);
             return;
         }
 
-        TryStep(horizontal, vertical);
+        // 가려는 쪽이 벽이면, 함께 누르고 있는 다른 쪽으로 간다 (벽을 타고 미끄러지듯)
+        if (second >= 0 && IsWall(MoveX[first], MoveZ[first]) && !IsWall(MoveX[second], MoveZ[second])) first = second;
+
+        TryStep(MoveX[first], MoveZ[first]);
+    }
+
+    // 위, 아래, 왼쪽, 오른쪽
+    private static readonly KeyCode[] MoveKeyA = { KeyCode.W, KeyCode.S, KeyCode.A, KeyCode.D };
+    private static readonly KeyCode[] MoveKeyB = { KeyCode.UpArrow, KeyCode.DownArrow, KeyCode.LeftArrow, KeyCode.RightArrow };
+    private static readonly int[] MoveX = { 0, 0, -1, 1 };
+    private static readonly int[] MoveZ = { 1, -1, 0, 0 };
+    private const float TapMemory = 0.16f;      // 짧게 누른 키를 기억하는 시간(초)
+
+    private readonly int[] _movePressOrder = new int[4];    // 누른 순서 (0: 누르고 있지 않다)
+    private int _movePressCount;
+    private int _tappedMove = -1;
+    private float _tappedUntil;
+
+    /// <summary>방향키를 누른 순서를 적어 둔다. 움직일 수 없는 동안(한 칸 가는 중)에도 매 프레임 부른다.</summary>
+    private void TrackMoveKeys()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            bool down = Input.GetKeyDown(MoveKeyA[i]) || Input.GetKeyDown(MoveKeyB[i]);
+            bool held = Input.GetKey(MoveKeyA[i]) || Input.GetKey(MoveKeyB[i]);
+
+            if (down)
+            {
+                _movePressOrder[i] = ++_movePressCount;
+                _tappedMove = i;
+                _tappedUntil = Time.unscaledTime + TapMemory;
+            }
+            else if (!held) _movePressOrder[i] = 0;
+            else if (_movePressOrder[i] == 0) _movePressOrder[i] = 1;      // 전투나 상점에서 돌아왔을 때 이미 누르고 있던 키
+        }
+    }
+
+    /// <summary>
+    /// 갈 방향을 고른다. 여러 개를 누르고 있으면 가장 나중에 누른 것이 first, 그 전 것이 second 다
+    /// (대각선으로 두 키를 함께 눌러도 멈추지 않는다). 누르고 있는 것이 없어도, 방금 짧게 눌렀다 뗀 키가 있으면 그것을 한 번 돌려준다.
+    /// </summary>
+    private void PickMoveKeys(out int first, out int second)
+    {
+        first = -1;
+        second = -1;
+        for (int i = 0; i < 4; i++)
+        {
+            if (_movePressOrder[i] == 0) continue;
+
+            if (first < 0 || _movePressOrder[i] > _movePressOrder[first])
+            {
+                second = first;
+                first = i;
+            }
+            else if (second < 0 || _movePressOrder[i] > _movePressOrder[second]) second = i;
+        }
+
+        if (first < 0 && _tappedMove >= 0 && Time.unscaledTime <= _tappedUntil) first = _tappedMove;
+        _tappedMove = -1;
+    }
+
+    private bool IsWall(int horizontal, int vertical)
+    {
+        int nextX = GridX + horizontal;
+        int nextZ = GridZ + vertical;
+
+        if (!_isCave) return nextX >= Setting.MaxX || nextX <= Setting.MinX || nextZ >= Setting.MaxZ || nextZ <= Setting.MinZ;
+        return nextX >= Setting.CaveMaxX || nextX <= Setting.CaveMinX || nextZ >= Setting.CaveMaxZ || nextZ <= Setting.CaveMinZ;
     }
 
     /// <summary>한 칸 움직인다. 벽이면 방향만 바꾼다. 움직였으면 true.</summary>
@@ -216,9 +292,7 @@ public class PlayerBehave : MonoBehaviour
         int nextX = GridX + horizontal;
         int nextZ = GridZ + vertical;
 
-        bool blocked;
-        if (!_isCave) blocked = nextX >= Setting.MaxX || nextX <= Setting.MinX || nextZ >= Setting.MaxZ || nextZ <= Setting.MinZ;
-        else blocked = nextX >= Setting.CaveMaxX || nextX <= Setting.CaveMinX || nextZ >= Setting.CaveMaxZ || nextZ <= Setting.CaveMinZ;
+        bool blocked = IsWall(horizontal, vertical);
 
         transform.DOKill();
         transform.localScale = _fieldScale;

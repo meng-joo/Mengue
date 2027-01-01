@@ -198,8 +198,16 @@ public static class GameBalance
     /// <summary>바라보는 쪽으로 몇 칸까지 보는지.</summary>
     public static int EnemySightRange(bool boss)
     {
-        return boss ? 5 : 4;
+        return boss ? 4 : 3;
     }
+
+    /// <summary>시야가 양옆으로 최대 몇 칸까지 넓어지는지 (바로 앞 칸은 0, 한 칸 멀어질 때마다 1씩).</summary>
+    public const int EnemySightHalfWidth = 1;
+
+    /// <summary>동굴에 처음 놓이는 일반 적의 수 (적 강화 단계 0). 단계가 오르면 <see cref="EnemyLevelsPerExtraEnemy"/> 마다 하나씩 는다.</summary>
+    public const int CaveEnemyCount = 3;
+    /// <summary>동굴에 처음 놓이는 보스의 수.</summary>
+    public const int CaveBossCount = 1;
 
     /// <summary>발견하고 나서 쫓기 시작할 때까지 움찔하는 시간(초).</summary>
     public const float EnemyAlertTime = 0.5f;

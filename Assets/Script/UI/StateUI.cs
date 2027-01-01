@@ -4,7 +4,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 왼쪽 상태창(Tab으로 접고 펴기)과 오른쪽 위 알림창.
+/// Tab 으로 여는 자세한 상태창과 오른쪽 위 알림창.
+/// 늘 보이는 작은 상태 표시(<see cref="PlayerHud"/>)와 전투 중 적의 체력(<see cref="EnemyHpBox"/>)도 여기서 만든다.
 /// </summary>
 public class StateUI : MonoBehaviour
 {
@@ -38,6 +39,9 @@ public class StateUI : MonoBehaviour
             SettingUI setting = FindAnyObjectByType<SettingUI>(FindObjectsInactive.Include);
             if (setting != null) settingBackGround = setting.GetComponent<Image>();
         }
+
+        PlayerHud.Create(transform.parent, GetComponentInChildren<RandomGacha>(true));
+        EnemyHpBox.Create(transform.parent);
     }
 
     private void Start()
@@ -45,8 +49,7 @@ public class StateUI : MonoBehaviour
         SetPassiveButton();
         UpdateStateText();
 
-        // 상태창은 펴진 채로 시작한다. 지난번에 접어 두었으면 접힌 채로.
-        if (GamePrefs.GetInt(GamePrefs.StatePanelOpen, 1) == 1) TogglePanel(false);
+        // 상태창은 접힌 채로 시작한다 (씬에 접힌 자리로 놓여 있다). 평소에는 왼쪽 위의 작은 표시를 보고, 자세히 볼 때만 Tab 으로 연다
     }
 
     void Update()
@@ -57,22 +60,16 @@ public class StateUI : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.Tab))
             {
-                TogglePanel(true);
+                TogglePanel();
             }
         }
     }
 
-    private void TogglePanel(bool remember)
+    private void TogglePanel()
     {
         range *= -1;
         transform.DOLocalMoveX(-960 - range, 0.2f).SetLink(gameObject);
         UpdateStateText();
-
-        if (remember)
-        {
-            GamePrefs.SetInt(GamePrefs.StatePanelOpen, range < 0 ? 1 : 0);
-            GamePrefs.Save();
-        }
     }
 
     /// <summary>설정 창을 연다. (상태창의 톱니 버튼, 집의 설정 블록)</summary>

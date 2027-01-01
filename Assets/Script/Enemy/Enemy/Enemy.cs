@@ -115,7 +115,7 @@ public abstract class Enemy : MonoBehaviour
 
     /// <summary>
     /// 그 칸이 시야 안이면 적의 몸에서 떨어진 거리(1부터), 아니면 0.
-    /// 바라보는 쪽으로 한 칸 멀어질 때마다 양옆으로 한 칸씩 넓어진다 (양옆 최대 2칸).
+    /// 바라보는 쪽으로 한 칸 멀어질 때마다 양옆으로 한 칸씩 넓어진다 (양옆 최대 <see cref="GameBalance.EnemySightHalfWidth"/> 칸).
     /// </summary>
     public int SightDistance(int x, int z)
     {
@@ -125,7 +125,7 @@ public abstract class Enemy : MonoBehaviour
         if (forward < 1 || forward > SightRange) return 0;
 
         int side = Mathf.Abs(relX * _faceZ - relZ * _faceX);
-        int halfWidth = Mathf.Min(forward - 1, 2) + BodyRadius;
+        int halfWidth = Mathf.Min(forward - 1, GameBalance.EnemySightHalfWidth) + BodyRadius;
         return side <= halfWidth ? forward : 0;
     }
 
