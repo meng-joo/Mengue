@@ -8,6 +8,11 @@ public static class PixelArt
 {
     private static Sprite _heart;
     private static Sprite _coin;
+    private static Sprite _chest;
+    private static Sprite _clover;
+    private static Sprite _question;
+    private static Sprite _skull;
+    private static Sprite _scroll;
 
     public static Sprite Make(string[] rows, params Color[] palette)
     {
@@ -80,4 +85,125 @@ public static class PixelArt
             return _coin;
         }
     }
+
+    #region 특수 칸의 아이콘 (SpecialTiles)
+    /// <summary>상자 칸.</summary>
+    public static Sprite Chest
+    {
+        get
+        {
+            if (_chest == null)
+            {
+                _chest = Make(new[]
+                {
+                    ".11111111.",
+                    "1222222221",
+                    "1222332221",
+                    "1111331111",
+                    "1222332221",
+                    "1222222221",
+                    "1222222221",
+                    ".11111111.",
+                }, new Color(0.38f, 0.22f, 0.05f, 1f), new Color(1f, 0.75f, 0.2f, 1f), new Color(1f, 0.96f, 0.65f, 1f));
+            }
+            return _chest;
+        }
+    }
+
+    /// <summary>행운 칸 (네 잎 클로버).</summary>
+    public static Sprite Clover
+    {
+        get
+        {
+            if (_clover == null)
+            {
+                _clover = Make(new[]
+                {
+                    ".11...11.",
+                    "1221.1221",
+                    "12221222.",
+                    ".1222221.",
+                    "...121...",
+                    ".1222221.",
+                    "12221222.",
+                    "1221.1221",
+                    ".11...11.",
+                }, new Color(0.08f, 0.4f, 0.15f, 1f), new Color(0.4f, 1f, 0.5f, 1f));
+            }
+            return _clover;
+        }
+    }
+
+    /// <summary>이벤트 칸 (물음표).</summary>
+    public static Sprite Question
+    {
+        get
+        {
+            if (_question == null)
+            {
+                _question = Make(new[]
+                {
+                    ".11111.",
+                    "11...11",
+                    ".....11",
+                    "....11.",
+                    "...11..",
+                    "...11..",
+                    ".......",
+                    "...11..",
+                    "...11..",
+                }, new Color(0.55f, 0.9f, 1f, 1f));
+            }
+            return _question;
+        }
+    }
+
+    /// <summary>보스 칸 (해골).</summary>
+    public static Sprite Skull
+    {
+        get
+        {
+            if (_skull == null)
+            {
+                _skull = Make(new[]
+                {
+                    ".1111111.",
+                    "111111111",
+                    "112211221",
+                    "112211221",
+                    "111111111",
+                    "1111.1111",
+                    ".1111111.",
+                    ".1.1.1.1.",
+                    ".1.1.1.1.",
+                }, new Color(0.93f, 0.85f, 1f, 1f), new Color(0.3f, 0.08f, 0.45f, 1f));
+            }
+            return _skull;
+        }
+    }
+
+    /// <summary>의뢰 게시판 (글이 적힌 종이).</summary>
+    public static Sprite Scroll
+    {
+        get
+        {
+            if (_scroll == null)
+            {
+                _scroll = Make(new[]
+                {
+                    "111111111",
+                    "122222221",
+                    "121111121",
+                    "122222221",
+                    "121111121",
+                    "122222221",
+                    "121112221",
+                    "122222221",
+                    "111111111",
+                }, new Color(0.55f, 0.25f, 0.38f, 1f), new Color(1f, 0.9f, 0.93f, 1f));
+            }
+            return _scroll;
+        }
+    }
+    #endregion
 }

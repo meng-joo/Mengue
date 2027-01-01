@@ -22,6 +22,10 @@ public abstract class Enemy : MonoBehaviour
 
     public EnemyDataSO Data { get; private set; }
     public int Level { get; private set; }
+    /// <summary>나타났을 때의 동굴 위험도. 높을수록 체력·공격력·보상이 크다.</summary>
+    public int Danger { get; private set; }
+    /// <summary>전투가 끝나면 새 적으로 바뀌지 않고 사라지는 적 (보스 칸의 보스, 이벤트로 나타난 적).</summary>
+    public bool Temporary { get; set; }
     public int MaxHealth { get; private set; }
     public int Health { get; set; }
     public int Attack { get; private set; }
@@ -66,19 +70,33 @@ public abstract class Enemy : MonoBehaviour
     private int _straightGoal;
     private bool _inBattle;
 
-    public void Setup(EnemyDataSO data, int level, int x, int z, float fieldHeight, Setting setting)
+    /// <summary>
+    /// 위험도에 맞춰 체력·공격력·보상을 다시 정한다 (체력은 가득 찬다).
+    /// 동굴의 위험도가 바뀔 때마다 필드에 있는 적 모두에게 적용된다. 싸우는 중인 적은 건드리지 않는다.
+    /// </summary>
+    public void SetDanger(int danger)
+    {
+        if (_inBattle || Data == null) return;
+
+        Danger = danger;
+        float stat = GameBalance.DangerStat(danger, IsBoss);
+        MaxHealth = Mathf.RoundToInt(Data.Health(Level) * stat);
+        Health = MaxHealth;
+        Attack = Mathf.RoundToInt(Data.Attack(Level) * stat);
+        Money = GameBalance.RewardMoney(Data.Money(Level), GameBalance.DangerReward(danger));
+    }
+
+    public void Setup(EnemyDataSO data, int level, int danger, int x, int z, float fieldHeight, Setting setting)
     {
         Data = data;
         Level = level;
+        Danger = danger;
         _setting = setting;
         _fieldHeight = fieldHeight;
         _fieldScale = transform.localScale;
 
-        MaxHealth = data.Health(level);
-        Health = MaxHealth;
-        Attack = data.Attack(level);
         Defence = data.Defence(level);
-        Money = data.Money(level);
+        SetDanger(danger);
 
         GridX = x;
         GridZ = z;

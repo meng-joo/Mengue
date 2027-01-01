@@ -46,8 +46,6 @@ public static class GameBalance
 
     /// <summary>적 강화 단계가 이만큼 쌓일 때마다 동굴의 적이 한 마리 늘어난다.</summary>
     public const int EnemyLevelsPerExtraEnemy = 11;
-    /// <summary>적 강화 단계가 이만큼 쌓일 때마다 동굴의 보스가 한 마리 늘어난다.</summary>
-    public const int EnemyLevelsPerExtraBoss = 25;
     #endregion
 
     #region 스킬, 회복
@@ -205,9 +203,7 @@ public static class GameBalance
     public const int EnemySightHalfWidth = 1;
 
     /// <summary>동굴에 처음 놓이는 일반 적의 수 (적 강화 단계 0). 단계가 오르면 <see cref="EnemyLevelsPerExtraEnemy"/> 마다 하나씩 는다.</summary>
-    public const int CaveEnemyCount = 3;
-    /// <summary>동굴에 처음 놓이는 보스의 수.</summary>
-    public const int CaveBossCount = 1;
+    public const int CaveEnemyCount = 6;
 
     /// <summary>발견하고 나서 쫓기 시작할 때까지 움찔하는 시간(초).</summary>
     public const float EnemyAlertTime = 0.5f;
@@ -226,6 +222,144 @@ public static class GameBalance
     public const int EnemySpacingChasing = 2;
     /// <summary>계단에서 이 거리 안으로는 적이 들어오지 않는다(칸). 계단 근처는 안전하다.</summary>
     public const int EnemyStairDistance = 4;
+    #endregion
+
+    #region 위험도 (동굴에서 적을 잡을수록 오른다. 집에 돌아가면 0)
+    public const int DangerMax = 5;
+    /// <summary>위험도 한 단계에 필요한 점수. 일반 적을 잡으면 1점, 보스는 <see cref="DangerPointsBoss"/>점.</summary>
+    public const int DangerPointsPerLevel = 1;
+    public const int DangerPointsBoss = 2;
+    /// <summary>위험도 1마다, 동굴에 있는 일반 적의 체력·공격력이 이만큼 늘어난다. 보스는 늘어나지 않는다.</summary>
+    public const float DangerStatPerLevel = 0.1f;
+    /// <summary>위험도 1마다, 적(보스 포함)과 상자·이벤트가 주는 돈이 이만큼 늘어난다.</summary>
+    public const float DangerRewardPerLevel = 0.15f;
+
+    public static int DangerLevel(int points)
+    {
+        return Mathf.Clamp(points / DangerPointsPerLevel, 0, DangerMax);
+    }
+
+    /// <summary>위험도에 따른 체력·공격력 배율. 보스는 위험도가 쌓여야 만날 수 있는 상대라서 더 강해지지 않는다.</summary>
+    public static float DangerStat(int danger, bool boss = false)
+    {
+        return boss ? 1f : 1f + DangerStatPerLevel * danger;
+    }
+
+    public static float DangerReward(int danger)
+    {
+        return 1f + DangerRewardPerLevel * danger;
+    }
+    #endregion
+
+    #region 동굴의 특수 칸 (상자, 행운, 이벤트, 보스)
+    /// <summary>동굴에 함께 놓여 있을 수 있는 수.</summary>
+    public const int CaveChestCount = 4;
+    public const int CaveLuckCount = 2;
+    public const int CaveEventCount = 2;
+    /// <summary>쓴 칸이 다시 채워지는 간격(초). 동굴에 있는 동안에만 흐른다.</summary>
+    public const float SpecialTileInterval = 50f;
+    /// <summary>특수 칸은 계단·플레이어·다른 특수 칸에서 이만큼 떨어진 곳에 놓인다(칸).</summary>
+    public const int SpecialTileDistance = 6;
+
+    /// <summary>보스 칸은 위험도가 이 값이 되어야 나타난다.</summary>
+    public const int BossTileDanger = 2;
+    /// <summary>위험도가 찬 뒤 첫 보스 칸이 나타나기까지(초).</summary>
+    public const float BossTileFirstDelay = 6f;
+    /// <summary>보스 칸이 머무는 시간(초). 지나면 사라진다.</summary>
+    public const float BossTileLifetime = 60f;
+    /// <summary>보스 칸이 사라지거나 보스와 싸운 뒤, 다음 보스 칸이 나타나기까지(초).</summary>
+    public const float BossTileInterval = 45f;
+
+    // 아래 돈은 모두 "지금 단계의 일반 적 한 마리가 주는 돈"(GameManager.RewardUnit)의 배수다
+    /// <summary>상자: 돈(이 값의 0.8~1.3배) / 큰돈 / 공격 스킬 / 회복 스킬. 확률은 <see cref="ChestWeights"/> 순서대로.</summary>
+    public const float ChestMoney = 1.1f;
+    public const float ChestJackpot = 3f;
+    public const int ChestAttackSkill = 3;
+    public const int ChestHealSkill = 1;
+    public static readonly int[] ChestWeights = { 55, 10, 20, 15 };
+
+    /// <summary>행운 칸: 대박 / 행운 / 회복 / 꽝 / 불운(돈을 잃음) / 저주(체력을 잃음). 확률은 <see cref="LuckWeights"/> 순서대로.</summary>
+    public const float LuckJackpot = 4f;
+    public const float LuckMoney = 1.5f;
+    public const float LuckLoseRatio = 0.12f;
+    public const float LuckHurtRatio = 0.25f;
+    public static readonly int[] LuckWeights = { 12, 30, 20, 18, 12, 8 };
+
+    // 이벤트 칸의 선택지가 쓰는 값
+    public const float EventSmallMoney = 1f;
+    public const float EventBigMoney = 2.5f;
+    /// <summary>이벤트에서 무언가를 살 때의 값.</summary>
+    public const float EventPrice = 0.6f;
+    public const float EventHurtRatio = 0.3f;
+    public const float EventHealRatio = 0.4f;
+    public const float EventBetRatio = 0.2f;
+    public const float EventBetWin = 0.45f;
+    public const float EventBetPayout = 2.2f;
+    public const float EventStealWin = 0.6f;
+    public const int EventAttackSkill = 2;
+    public const int EventHealSkill = 1;
+
+    /// <summary>"한 마리 보상"의 scale 배를 돈으로. (목표 금액을 넘지 않는다)</summary>
+    public static int RewardMoney(long unit, float scale)
+    {
+        double money = System.Math.Round(unit * (double)scale);
+        if (money > GoalMoney) money = GoalMoney;
+        return (int)System.Math.Max(1, money);
+    }
+
+    /// <summary>가중치 목록에서 하나를 고른다. roll 은 0~1 난수.</summary>
+    public static int Pick(int[] weights, float roll)
+    {
+        int total = 0;
+        for (int i = 0; i < weights.Length; i++) total += weights[i];
+
+        float left = roll * total;
+        for (int i = 0; i < weights.Length; i++)
+        {
+            left -= weights[i];
+            if (left < 0f) return i;
+        }
+        return weights.Length - 1;
+    }
+    #endregion
+
+    #region 의뢰 (집의 게시판. 한 판 안에서만 이어진다)
+    public const int QuestBoardSize = 3;
+
+    public const int QuestKill = 0;
+    public const int QuestBoss = 1;
+    public const int QuestChest = 2;
+    public const int QuestParry = 3;
+    public const int QuestCoin = 4;
+    public const int QuestCounter = 5;
+    public const int QuestDanger = 6;
+    public const int QuestLuck = 7;
+    public const int QuestTypeCount = 8;
+
+    public const int QuestRewardMoney = 0;
+    public const int QuestRewardAttackSkill = 1;
+    public const int QuestRewardHealSkill = 2;
+
+    /// <summary>
+    /// 의뢰 종류마다: 목표(최소, 최대), 보상 종류, 보상 양.
+    /// 돈 보상의 양은 "일반 적 한 마리가 주는 돈"의 배수 x10 이다 (15 = 1.5배). 돈은 받을 때의 적 단계로 계산한다.
+    /// </summary>
+    private static readonly int[,] _quests =
+    {
+        { 4, 6, QuestRewardMoney, 15 },           // 적 처치
+        { 1, 1, QuestRewardMoney, 40 },           // 보스 처치
+        { 2, 3, QuestRewardAttackSkill, 4 },      // 상자 열기
+        { 4, 6, QuestRewardHealSkill, 2 },        // 완벽한 패링
+        { 10, 16, QuestRewardMoney, 12 },         // 코인 줍기
+        { 3, 4, QuestRewardMoney, 15 },           // 반격 성공
+        { 4, 5, QuestRewardMoney, 20 },           // 위험도 도달
+        { 2, 2, QuestRewardAttackSkill, 3 },      // 행운 칸 쓰기
+    };
+
+    public static int QuestTargetMin(int type) { return _quests[type, 0]; }
+    public static int QuestTargetMax(int type) { return _quests[type, 1]; }
+    public static int QuestReward(int type) { return _quests[type, 2]; }
+    public static int QuestAmount(int type) { return _quests[type, 3]; }
     #endregion
 
     #region 아이템 수치

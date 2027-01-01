@@ -52,7 +52,22 @@ public class PlayerBehave : MonoBehaviour
         MOVING,
         BATTLE,
         INSTORE,
-        INSETTING
+        INSETTING,
+        /// <summary>이벤트·게시판 창이 떠 있거나 행운 칸의 결과를 기다리는 중. 움직일 수 없고 적도 멈춘다.</summary>
+        INEVENT
+    }
+
+    /// <summary>전투가 어떻게 시작됐는지. 누가 먼저 공격하는지와 첫 글자가 달라진다.</summary>
+    public enum Encounter
+    {
+        /// <summary>필드에서 맞닿았다. 적이 나를 알아챈 상태였으면 적이 먼저, 아니면 내가 먼저.</summary>
+        Natural,
+        /// <summary>내가 기습했다 (내가 먼저).</summary>
+        Ambush,
+        /// <summary>들켰다 (적이 먼저).</summary>
+        Caught,
+        /// <summary>보스 칸에서 도전했다 (내가 먼저).</summary>
+        Challenge
     }
 
     public static PlayerState _playerState = PlayerState.IDLE;
@@ -81,6 +96,7 @@ public class PlayerBehave : MonoBehaviour
     private Coroutine _battleIntro;
     private Intro _intro = Intro.None;
     private bool _enemyFirst;
+    private bool _challenge;
     #endregion
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -331,6 +347,7 @@ public class PlayerBehave : MonoBehaviour
         {
             SoundClips.instance.EffectSound(0);
             GameManager.AddMoney(GameManager.CoinValue);
+            Quests.Report(GameBalance.QuestCoin);
             _stateUI.UpdateStateText();
 
             Vector3 coin = new Vector3(GridX, 0.4f, GridZ);
@@ -354,10 +371,14 @@ public class PlayerBehave : MonoBehaviour
         }
     }
 
-    /// <summary>서 있는 칸을 쓴다 (E). 상점에 들어가고, 설정을 열고, 계단을 오르내린다. 쓸 것이 있었으면 true.</summary>
+    /// <summary>
+    /// 서 있는 칸을 쓴다 (E). 상점에 들어가고, 설정을 열고, 계단을 오르내린다.
+    /// 상자·행운·이벤트·보스 칸과 의뢰 게시판은 <see cref="SpecialTiles"/> 가 처리한다. 쓸 것이 있었으면 true.
+    /// </summary>
     public bool Interact()
     {
         if (_playerState != PlayerState.IDLE) return false;
+        if (ChoicePanel.ClosedFrame == Time.frameCount) return false;      // 방금 창을 닫은 E 다
 
         BlockInformation block = GameManager.instance.FindBlock(GridX, GridZ);
         if (block == null) return false;
@@ -382,7 +403,22 @@ public class PlayerBehave : MonoBehaviour
             else _setting.IsPlayerInCave();
             return true;
         }
+
+        if (_setting.Tiles != null)
+        {
+            SnapToGrid();
+            return _setting.Tiles.Use(block);
+        }
         return false;
+    }
+
+    /// <summary>특수 칸이 생기거나 없어졌을 때 이름표를 다시 만든다.</summary>
+    public void RefreshPrompts()
+    {
+        if (_setting != null && _setting.IsTransitioning) return;    // 도착하면 OnArrived 가 만든다
+
+        _prompt.Rebuild(_isCave);
+        _prompt.OnPlayerMoved(GridX, GridZ);
     }
 
     private void SnapToGrid()
@@ -468,17 +504,24 @@ public class PlayerBehave : MonoBehaviour
     /// </summary>
     public void BeginEncounter(Enemy enemy)
     {
+        BeginEncounter(enemy, Encounter.Natural);
+    }
+
+    /// <summary>정해진 방식으로 전투를 시작한다 (보스 칸의 도전, 이벤트에서 난 싸움).</summary>
+    public void BeginEncounter(Enemy enemy, Encounter how)
+    {
         if (_playerState != PlayerState.IDLE || enemy == null) return;
 
         SnapToGrid();
         _playerState = PlayerState.BATTLE;
         _battleEnemy = enemy;
-        _enemyFirst = enemy.IsAware;
+        _enemyFirst = how == Encounter.Caught || (how == Encounter.Natural && enemy.IsAware);
+        _challenge = how == Encounter.Challenge;
         _setting.StopCoinSpawn();
         _setting.ShowEnemySights(false);
         _prompt.SetVisible(false);
 
-        _skillUI.SetEnemy(enemy, _enemyFirst);
+        _skillUI.SetEnemy(enemy, _enemyFirst, _challenge);
         enemy.OnEncounter(this, _enemyFirst);
         _PlayerBattle.Invoke();
 
@@ -509,6 +552,14 @@ public class PlayerBehave : MonoBehaviour
             FloatingText.Spawn(me + wordPoint, "들켰다!", red, 6f, 0.25f, 0.9f);
             Fx.Ring(me + Vector3.up * 0.3f, red, 3.2f, 0.45f, true);
             Fx.Sparks(me + Vector3.up * 0.3f, red, 10, 5f, 0.16f, 0.35f);
+        }
+        else if (_challenge)
+        {
+            // 보스 칸에서 불러냈다: 보스가 으르렁댄다
+            float foeSide = toFoe.z < -0.5f ? -1f : 1f;
+            FloatingText.Spawn(foe + new Vector3(0f, 1.2f, (1.05f + enemy.BodyRadius) * foeSide), "!!", enemy.ThemeColor, 12f, 0.4f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, "도전!", ThemeColor, 6f, 0.25f, 0.9f);
+            Fx.Ring(foe + Vector3.up * 0.3f, enemy.ThemeColor, 3.2f + enemy.BodyRadius * 2f, 0.45f, true);
         }
         else
         {
@@ -667,7 +718,7 @@ public class PlayerBehave : MonoBehaviour
         SetMainCanvasCamera();
         RestoreEffectCanvas();
 
-        // 싸운 적은 없어지고 같은 종류의 새 적이 다른 곳에 나타난다. 나머지 적은 나를 잊고 순찰로 돌아간다
+        // 싸운 적은 없어지고 새 일반 적이 다른 곳에 나타난다 (보스는 그냥 사라진다). 나머지 적은 나를 잊고 순찰로 돌아간다
         _actor.End();
         transform.position = new Vector3(GridX, 0, GridZ);
         transform.rotation = Quaternion.Euler(new Vector3(0f, 180f, 0f));

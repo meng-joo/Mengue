@@ -5,7 +5,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Tab 으로 여는 자세한 상태창과 오른쪽 위 알림창.
-/// 늘 보이는 작은 상태 표시(<see cref="PlayerHud"/>)와 전투 중 적의 체력(<see cref="EnemyHpBox"/>)도 여기서 만든다.
+/// 늘 보이는 작은 상태 표시(<see cref="PlayerHud"/>)와 의뢰 표시(<see cref="QuestTracker"/>), 미니맵(<see cref="Minimap"/>),
+/// 전투 중 적의 체력(<see cref="EnemyHpBox"/>), 이벤트·게시판 창(<see cref="ChoicePanel"/>)도 여기서 만든다.
 /// </summary>
 public class StateUI : MonoBehaviour
 {
@@ -21,6 +22,8 @@ public class StateUI : MonoBehaviour
     private float _infoHiddenX;
     private Sequence _infoSequence;
     private const float InfoShownX = 742f;
+    /// <summary>알림창의 윗변이 화면 위에서 얼마나 내려와 있는지 (미니맵 바로 아래).</summary>
+    private const float InfoTop = Minimap.Bottom + 12f;
     #endregion
 
     private void Awake()
@@ -31,6 +34,15 @@ public class StateUI : MonoBehaviour
         if (_info != null)
         {
             _infoText = _info.GetComponentInChildren<TextMeshProUGUI>(true);
+
+            // 오른쪽 위는 미니맵 자리다. 알림창은 그 바로 아래에서 나온다 (화면 위쪽 끝을 기준으로 놓는다)
+            RectTransform infoRect = _info as RectTransform;
+            if (infoRect != null)
+            {
+                infoRect.anchorMin = new Vector2(infoRect.anchorMin.x, 1f);
+                infoRect.anchorMax = new Vector2(infoRect.anchorMax.x, 1f);
+                infoRect.anchoredPosition = new Vector2(infoRect.anchoredPosition.x, -(InfoTop + infoRect.rect.height * (1f - infoRect.pivot.y)));
+            }
             _infoHiddenX = _info.localPosition.x;
         }
 
@@ -41,7 +53,10 @@ public class StateUI : MonoBehaviour
         }
 
         PlayerHud.Create(transform.parent, GetComponentInChildren<RandomGacha>(true));
+        QuestTracker.Create(transform.parent);
+        Minimap.Create(transform.parent);
         EnemyHpBox.Create(transform.parent);
+        ChoicePanel.Create(transform.parent);
     }
 
     private void Start()

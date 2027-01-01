@@ -28,6 +28,7 @@ public class SkillUI : MonoBehaviour
     private bool _bubbleReady;      // 버블버블: 아직 안 터졌다
     private bool _demiGodReady;     // 데미갓: 아직 안 썼다
     private bool _enemyFirst;       // 들켜서 시작한 전투: 적이 먼저 공격한다
+    private bool _challenge;          // 보스 칸에서 도전해 시작한 전투
     private bool _skipIntro;        // 전투 시작 소개를 Esc 로 넘겼다
     #endregion
 
@@ -74,11 +75,12 @@ public class SkillUI : MonoBehaviour
 
     #region 전투 시작과 끝
     /// <summary>전투 상대를 정한다. (적과 맞닿은 순간) enemyFirst: 들켜서 시작했으면 true, 적이 먼저 공격한다.</summary>
-    public void SetEnemy(Enemy enemy, bool enemyFirst = false)
+    public void SetEnemy(Enemy enemy, bool enemyFirst = false, bool challenge = false)
     {
         _fightingEnemy = enemy;
         _isPlayerTurn = false;
         _enemyFirst = enemyFirst;
+        _challenge = challenge;
         _skipIntro = false;
         _bubbleReady = GameManager.passive_Bouble;
         _demiGodReady = GameManager.passive_DemiGod;
@@ -113,6 +115,7 @@ public class SkillUI : MonoBehaviour
     {
         string name = _fightingEnemy.Name;
         if (_enemyFirst) OtherWriteText($"{name}에게 들켰습니다! {Josa.Attach(name, "이", "가")} 먼저 덤벼듭니다! ");
+        else if (_challenge) OtherWriteText($"당신은 {name}에게 도전했습니다! ");
         else OtherWriteText($"당신은 {Josa.Attach(name, "을", "를")} 기습했습니다! ");
 
         float left = introTime;
@@ -196,7 +199,8 @@ public class SkillUI : MonoBehaviour
         if (_fightingEnemy == null) return;
 
         Enemy e = _fightingEnemy;
-        OtherWriteText($"이름: {e.Name} (Lv.{e.Level})\n체력: {Mathf.Max(0, e.Health)}/{e.MaxHealth}\n공격력: {e.Attack}\n방어력: {e.Defence}\n보상: ${(long)e.Money * GameManager.MoneyValue} ");
+        string danger = e.Danger > 0 ? $"  위험도 {e.Danger}" : "";
+        OtherWriteText($"이름: {e.Name} (Lv.{e.Level}){danger}\n체력: {Mathf.Max(0, e.Health)}/{e.MaxHealth}\n공격력: {e.Attack}\n방어력: {e.Defence}\n보상: ${(long)e.Money * GameManager.MoneyValue} ");
     }
 
     public void AttackButton()
@@ -438,6 +442,8 @@ public class SkillUI : MonoBehaviour
         GameManager.AddMoney((int)reward);
         if (enemy.IsBoss) run.bossKills++;
         else run.kills++;
+        Quests.Report(enemy.IsBoss ? GameBalance.QuestBoss : GameBalance.QuestKill);
+        player._setting.AddDanger(enemy.IsBoss);     // 잡을수록 동굴이 위험해진다
         _stateUI.UpdateStateText();
 
         cam.Blend(BattleCamera.Shot.PlayerFocus, 0.45f, Ease.OutCubic);
@@ -610,6 +616,7 @@ public class SkillUI : MonoBehaviour
         if (result == ParryUI.Result.Perfect)
         {
             // 완벽한 패링: 피해 없음 + 반격 기회
+            Quests.Report(GameBalance.QuestParry);
             BattleFx.ParryPerfect(hitPoint, foe.BasePosition);
             SoundClips.instance.PlayExtra(1, 1, 1f, 1.7f);
             SoundClips.instance.PlayEffect(2, 0.5f, 1.6f);
@@ -742,6 +749,7 @@ public class SkillUI : MonoBehaviour
         yield return Waits.Seconds(0.08f);
 
         enemy.Health -= damage;
+        Quests.Report(GameBalance.QuestCounter);
         SoundClips.instance.EffectSound(2);
         BattleFx.Counter(foe.BasePosition, me.BasePosition, size);
         cam.Shake(0.32f, 0.3f);

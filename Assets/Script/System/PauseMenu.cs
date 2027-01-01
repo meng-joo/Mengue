@@ -43,13 +43,13 @@ public class PauseMenu : MonoBehaviour
         if (IsOpen) KeepSelectionInside();
     }
 
-    /// <summary>지금 Esc로 일시정지를 열 수 있는지. 상점과 설정 창에서는 Esc가 "닫기"라서 열지 않는다.</summary>
+    /// <summary>지금 Esc로 일시정지를 열 수 있는지. 상점·설정 창과 이벤트·게시판 창에서는 Esc가 "닫기"라서 열지 않는다.</summary>
     public static bool CanOpen()
     {
         if (PlayerBehave.instance == null) return true;   // 시작·엔딩 화면, 맵을 까는 중
 
         PlayerBehave.PlayerState state = PlayerBehave._playerState;
-        return state != PlayerBehave.PlayerState.INSTORE && state != PlayerBehave.PlayerState.INSETTING;
+        return state != PlayerBehave.PlayerState.INSTORE && state != PlayerBehave.PlayerState.INSETTING && state != PlayerBehave.PlayerState.INEVENT;
     }
 
     public void Open()

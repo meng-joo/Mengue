@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 화면 왼쪽 위에 늘 떠 있는 작은 상태 표시: 돈, 체력 막대, 능력치, 장착한 아이템, 지금 있는 곳과 플레이 시간.
+/// 화면 왼쪽 위에 늘 떠 있는 작은 상태 표시: 돈, 체력 막대, 능력치, 장착한 아이템, 지금 있는 곳(동굴이면 위험도)과 플레이 시간.
 /// 값은 매 프레임 <see cref="GameManager.Run"/> 에서 읽어 오므로 따로 갱신을 부를 필요가 없다.
 /// (자세한 정보는 Tab 으로 여는 상태창에 있다: <see cref="StateUI"/>)
 /// </summary>
@@ -189,12 +189,21 @@ public class PlayerHud : MonoBehaviour
 
     private void UpdatePlace(RunData run)
     {
-        bool cave = PlayerBehave.instance != null && PlayerBehave.instance._isCave;
+        PlayerBehave player = PlayerBehave.instance;
+        bool cave = player != null && player._isCave;
+        int danger = cave && player._setting != null ? player._setting.Danger : 0;
         int seconds = Mathf.FloorToInt(run.playTime);
-        int key = seconds * 2 + (cave ? 1 : 0);
+        int key = (seconds * 2 + (cave ? 1 : 0)) * 8 + danger;
         if (key == _placeKey) return;
         _placeKey = key;
 
-        _place.text = $"{(cave ? "동굴" : "집")}  ·  {seconds / 60:00}:{seconds % 60:00}";
+        // 위험도가 높을수록 붉어진다
+        string place = "집";
+        if (cave)
+        {
+            string color = danger >= 4 ? "#FF5A5A" : (danger >= 2 ? "#FFB347" : "#FFFFFF");
+            place = $"동굴  ·  위험도 <color={color}>{danger}</color>";
+        }
+        _place.text = $"{place}  ·  {seconds / 60:00}:{seconds % 60:00}";
     }
 }

@@ -9,7 +9,9 @@
 public static class SaveGame
 {
     /// <summary>저장 형식의 버전. RunData 의 내용이 바뀌면 올린다. (예전 저장은 무시된다)</summary>
-    public const int Version = 2;
+    public const int Version = 3;
+    /// <summary>의뢰가 생기기 전의 저장. 의뢰만 비어 있을 뿐 나머지는 같아서 그대로 이어 쓴다.</summary>
+    private const int VersionBeforeQuests = 2;
 
     /// <summary>true인 동안에는 저장하지 않는다. (죽었거나 클리어한 뒤 새로 시작하기 전)</summary>
     public static bool Suspended;
@@ -50,6 +52,13 @@ public static class SaveGame
         catch (System.ArgumentException)
         {
             return null;
+        }
+
+        if (data != null && data.version == VersionBeforeQuests)
+        {
+            data.quests = new System.Collections.Generic.List<QuestState>();
+            data.questsDone = 0;
+            data.version = Version;
         }
 
         // 손상됐거나 다른 버전의 저장은 쓰지 않는다

@@ -4,9 +4,9 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// 특수 칸(상점, 설정, 계단) 위에 이름표를 띄운다. 플레이어가 그 칸에 서면 "[E] ..." 안내로 바뀐다.
+/// 특수 칸(상점, 설정, 계단, 의뢰 게시판, 동굴의 상자·행운·이벤트·보스 칸) 위에 이름표를 띄운다. 플레이어가 그 칸에 서면 "[E] ..." 안내로 바뀐다.
 /// 칸은 밟는 것만으로는 열리지 않고 E 를 눌러야 한다 (PlayerBehave.Interact).
-/// 씬에는 없고 PlayerBehave 가 실행 중에 만든다. 맵이 바뀔 때마다 Rebuild 로 다시 만든다.
+/// 씬에는 없고 PlayerBehave 가 실행 중에 만든다. 맵이 바뀌거나 칸이 생기고 없어질 때마다 Rebuild 로 다시 만든다.
 /// </summary>
 public class InteractPrompt : MonoBehaviour
 {
@@ -19,6 +19,7 @@ public class InteractPrompt : MonoBehaviour
         public string action;
         public Color color;
         public bool standing;
+        public string note;         // 지금 글자에 들어가 있는 덧붙임 (BlockInformation.note)
     }
 
     private static readonly Color _storeColor = new Color(1f, 0.78f, 0.25f, 1f);
@@ -56,6 +57,11 @@ public class InteractPrompt : MonoBehaviour
             if (block.isStore) Add(block, "상점", "들어가기", _storeColor);
             else if (block.is_Setting) Add(block, "설정", "열기", _settingColor);
             else if (block.is_Stair) Add(block, cave ? "집으로" : "동굴로", cave ? "돌아가기" : "내려가기", _stairColor);
+            else if (block.is_Quest) Add(block, "의뢰", "확인하기", SpecialTiles.ColorOf(SpecialTiles.Kind.Quest));
+            else if (block.is_Chest) Add(block, "상자", "열기", SpecialTiles.ColorOf(SpecialTiles.Kind.Chest));
+            else if (block.is_Luck) Add(block, "행운", "시험하기", SpecialTiles.ColorOf(SpecialTiles.Kind.Luck));
+            else if (block.is_Event) Add(block, "?", "살펴보기", SpecialTiles.ColorOf(SpecialTiles.Kind.Event));
+            else if (block.is_Boss) Add(block, "보스", "도전하기", SpecialTiles.ColorOf(SpecialTiles.Kind.Boss));
         }
     }
 
@@ -89,13 +95,20 @@ public class InteractPrompt : MonoBehaviour
             if (standing == label.standing) continue;
 
             label.standing = standing;
-            label.text.text = standing ? $"<color=#FFFFFF>[E]</color> {label.name} {label.action}" : label.name;
+            Write(label);
             label.text.fontSize = standing ? PromptSize : NameSize;
 
             label.root.DOKill();
             label.root.localScale = Vector3.one;
             if (standing) label.root.DOPunchScale(Vector3.one * 0.25f, 0.3f, 6, 0.6f).SetLink(label.root.gameObject);
         }
+    }
+
+    private static void Write(Label label)
+    {
+        label.note = label.block.note;
+        string note = string.IsNullOrEmpty(label.note) ? "" : " " + label.note;
+        label.text.text = label.standing ? $"<color=#FFFFFF>[E]</color> {label.name} {label.action}{note}" : label.name + note;
     }
 
     /// <summary>전투나 맵 전환 중에는 숨긴다.</summary>
@@ -111,6 +124,12 @@ public class InteractPrompt : MonoBehaviour
         for (int i = 0; i < _labels.Count; i++)
         {
             Label label = _labels[i];
+            if (label.note != label.block.note) Write(label);       // 보스 칸의 남은 시간
+
+            // 행운 칸의 글자가 도는 동안에는 서 있는 칸의 안내가 그 글자를 가리지 않게 숨긴다
+            bool busy = label.standing && PlayerBehave._playerState == PlayerBehave.PlayerState.INEVENT;
+            if (label.text.enabled == busy) label.text.enabled = !busy;
+
             Color color = label.color;
             color.a = label.standing ? Mathf.Lerp(0.75f, 1f, 0.5f + 0.5f * Mathf.Sin(_time * 6f)) : 0.95f;
             label.text.color = color;

@@ -15,6 +15,15 @@ public class BlockInformation
     public bool is_Stair = false;
     public bool is_Setting = false;
 
+    // 집의 의뢰 게시판, 동굴의 상자·행운·이벤트 칸 (보스 칸은 is_Boss)
+    public bool is_Quest = false;
+    public bool is_Chest = false;
+    public bool is_Luck = false;
+    public bool is_Event = false;
+
+    /// <summary>이름표 뒤에 덧붙는 글자 (보스 칸의 남은 시간).</summary>
+    public string note = "";
+
     public BlockInformation(BlockInformation _b)
     {
         int x = _b._x;

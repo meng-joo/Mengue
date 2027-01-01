@@ -31,6 +31,11 @@ public class RunData
     public int bossKills;
     public float playTime;
 
+    /// <summary>게시판에 걸려 있는 의뢰 (<see cref="GameBalance.QuestBoardSize"/>개까지).</summary>
+    public List<QuestState> quests = new List<QuestState>();
+    /// <summary>지금까지 끝내고 보상을 받은 의뢰 수.</summary>
+    public int questsDone;
+
     public static RunData CreateNew(PlayerDataSO start)
     {
         RunData run = new RunData();
@@ -110,6 +115,15 @@ public class RunData
         }
 
         if (fateStat < -1 || fateStat > 2 || gachaCount < 0) return false;
+
+        if (quests == null || quests.Count > GameBalance.QuestBoardSize || questsDone < 0) return false;
+        for (int i = 0; i < quests.Count; i++)
+        {
+            QuestState quest = quests[i];
+            if (quest == null || quest.type < 0 || quest.type >= GameBalance.QuestTypeCount) return false;
+            if (quest.target < 1 || quest.progress < 0 || quest.amount < 1) return false;
+            if (quest.reward < GameBalance.QuestRewardMoney || quest.reward > GameBalance.QuestRewardHealSkill) return false;
+        }
         return true;
     }
 }

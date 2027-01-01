@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// 맵 담당. 집(상점·설정·계단)과 동굴(적·보스·코인)의 블록을 미리 만들어 두고, 계단을 밟으면 바꿔 보여 준다.
 /// 집과 동굴은 같은 자리에 겹쳐 있고 한 번에 하나만 켜져 있다.
-/// 동굴에 있는 코인과 적도 여기서 관리한다.
+/// 동굴에 있는 코인과 적, 위험도도 여기서 관리한다. 상자 같은 특수 칸은 <see cref="SpecialTiles"/> 가 맡는다.
 /// </summary>
 public class Setting : MonoBehaviour
 {
@@ -15,10 +15,10 @@ public class Setting : MonoBehaviour
     public const int MaxZ = 5;
     public const int MinZ = -5;
 
-    public const int CaveMinX = -12;
-    public const int CaveMaxX = 12;
-    public const int CaveMaxZ = 12;
-    public const int CaveMinZ = -12;
+    public const int CaveMinX = -20;
+    public const int CaveMaxX = 20;
+    public const int CaveMaxZ = 20;
+    public const int CaveMinZ = -20;
 
     /// <summary>동굴에서 걸어 다닐 수 있는 칸의 한 변 길이.</summary>
     private const int CaveInner = CaveMaxX - CaveMinX - 1;
@@ -26,6 +26,7 @@ public class Setting : MonoBehaviour
     public const int HomeStoreX = 0, HomeStoreZ = MaxZ - 1;
     public const int HomeStairX = 0, HomeStairZ = MinZ + 1;
     public const int HomeSettingX = MinX + 1, HomeSettingZ = MaxZ - 1;
+    public const int HomeQuestX = MaxX - 1, HomeQuestZ = MaxZ - 1;
     public const int CaveStairX = 0, CaveStairZ = -2;
     #endregion
 
@@ -56,10 +57,25 @@ public class Setting : MonoBehaviour
     public GameObject enemyPrefab;
     public GameObject bossPrefab;
 
-    private bool[] _coinOn;                                     // 동굴 칸마다 코인이 놓여 있는지
+    private int[] _coinAt;                                      // 동굴 칸마다 놓여 있는 코인(allCoin 의 번호). 없으면 -1
+    private readonly Stack<int> _freeCoins = new Stack<int>();  // 놓이지 않은 코인
     private readonly List<Enemy> _enemies = new List<Enemy>();
     private bool _inCave;
     private float _graceUntil;
+    private int _dangerPoints;
+    private SpecialTiles _tiles;
+
+    /// <summary>지금 동굴에 있는지 (블록이 깔린 뒤부터).</summary>
+    public bool InCave
+    {
+        get { return _inCave; }
+    }
+
+    /// <summary>상자·행운·이벤트·보스 칸과 집의 의뢰 게시판.</summary>
+    public SpecialTiles Tiles
+    {
+        get { return _tiles; }
+    }
 
     /// <summary>동굴에 막 들어왔거나 전투가 막 끝나서, 적이 아직 플레이어를 알아채지 못하는 때인지.</summary>
     public bool InGrace
@@ -97,26 +113,27 @@ public class Setting : MonoBehaviour
         }
 
         SaveCoin();
+        _tiles = gameObject.AddComponent<SpecialTiles>();
+        _tiles.Setup(this);
         StartCoroutine(ActiveStartBlock());
     }
 
     #region 블록·코인 미리 만들기
+    // 코인은 한꺼번에 놓일 수 있는 수만큼만 만들어 두고, 놓을 때 그 칸으로 옮긴다
     public void SaveCoin()
     {
-        allCoin = new GameObject[CaveInner * CaveInner];
-        _coinOn = new bool[allCoin.Length];
+        allCoin = new GameObject[GameBalance.MaxCoinCountGoldRush];
+        _coinAt = new int[CaveInner * CaveInner];
         Quaternion rotation = Quaternion.Euler(0, 180, 0);
 
-        int total = 0;
+        for (int i = 0; i < _coinAt.Length; i++) _coinAt[i] = -1;
 
-        for (int i = CaveMaxZ - 1; i > CaveMinZ; i--)
+        _freeCoins.Clear();
+        for (int i = allCoin.Length - 1; i >= 0; i--)
         {
-            for (int j = CaveMinX + 1; j < CaveMaxX; j++)
-            {
-                allCoin[total] = Instantiate(coin, new Vector3(j, 0, i), rotation, transform);
-                allCoin[total].SetActive(false);
-                total++;
-            }
+            allCoin[i] = Instantiate(coin, Vector3.zero, rotation, transform);
+            allCoin[i].SetActive(false);
+            _freeCoins.Push(i);
         }
     }
 
@@ -210,6 +227,7 @@ public class Setting : MonoBehaviour
         IsTransitioning = true;
         GameManager.instance.blockInfo.Clear();
         PlayerBehave._playerState = PlayerBehave.PlayerState.NONE;
+        _tiles.ShowHome(false);
 
         yield return Waits.Seconds(0.2f);
 
@@ -239,7 +257,9 @@ public class Setting : MonoBehaviour
         GameManager.instance.SetSpecialBlock(new Vector3(CaveStairX, 0, CaveStairZ), "Stair");
 
         _inCave = true;
+        _dangerPoints = 0;
         ShowCoins(true);
+        _tiles.EnterCave();
 
         yield return Waits.Seconds(0.6f);
 
@@ -268,6 +288,8 @@ public class Setting : MonoBehaviour
         Player.SetActive(false);
         ClearEnemies();
         ShowCoins(false);
+        _tiles.LeaveCave();
+        _dangerPoints = 0;      // 집에 돌아오면 위험도는 0
 
         yield return Waits.Seconds(0.2f);
 
@@ -298,6 +320,8 @@ public class Setting : MonoBehaviour
         GameManager.instance.SetSpecialBlock(new Vector3(HomeSettingX, 0, HomeSettingZ), "Setting");
         GameManager.instance.SetSpecialBlock(new Vector3(HomeStoreX, 0, HomeStoreZ), "Store");
         GameManager.instance.SetSpecialBlock(new Vector3(HomeStairX, 0, HomeStairZ), "Stair");
+        GameManager.instance.SetSpecialBlock(new Vector3(HomeQuestX, 0, HomeQuestZ), "Quest");
+        _tiles.ShowHome(true);
 
         yield return Waits.Seconds(0.6f);
 
@@ -351,6 +375,8 @@ public class Setting : MonoBehaviour
 
     private void PlaceCoin()
     {
+        if (_freeCoins.Count == 0) return;
+
         PlayerBehave player = PlayerBehave.instance;
 
         for (int attempt = 0; attempt < 30; attempt++)
@@ -359,28 +385,36 @@ public class Setting : MonoBehaviour
             int z = Random.Range(CaveMinZ + 1, CaveMaxZ);
             int index = CoinIndex(x, z);
 
-            if (_coinOn[index]) continue;
-            if (x == CaveStairX && z == CaveStairZ) continue;
+            if (_coinAt[index] >= 0) continue;
+            if (GameManager.instance.FindBlock(x, z) != null) continue;      // 계단, 상자 같은 특수 칸
             if (player != null && player.GridX == x && player.GridZ == z) continue;
 
-            _coinOn[index] = true;
-            allCoin[index].SetActive(true);
+            int coinId = _freeCoins.Pop();
+            _coinAt[index] = coinId;
+            allCoin[coinId].transform.position = new Vector3(x, 0, z);
+            allCoin[coinId].SetActive(true);
             coinCount++;
             return;
         }
     }
 
+    /// <summary>그 칸에 코인이 놓여 있는지.</summary>
+    public bool HasCoin(int x, int z)
+    {
+        return IsCaveFloor(x, z) && _coinAt[CoinIndex(x, z)] >= 0;
+    }
+
     /// <summary>그 칸에 코인이 있으면 줍는다.</summary>
     public bool TryPickCoin(int x, int z)
     {
-        if (!_inCave) return false;
-        if (x <= CaveMinX || x >= CaveMaxX || z <= CaveMinZ || z >= CaveMaxZ) return false;
+        if (!_inCave || !HasCoin(x, z)) return false;
 
         int index = CoinIndex(x, z);
-        if (!_coinOn[index]) return false;
+        int coinId = _coinAt[index];
 
-        _coinOn[index] = false;
-        allCoin[index].SetActive(false);
+        _coinAt[index] = -1;
+        allCoin[coinId].SetActive(false);
+        _freeCoins.Push(coinId);
         coinCount--;
         return true;
     }
@@ -388,25 +422,71 @@ public class Setting : MonoBehaviour
     // 동굴을 나가면 코인을 숨기고, 다시 들어오면 그대로 보여 준다
     private void ShowCoins(bool show)
     {
-        for (int i = 0; i < allCoin.Length; i++)
+        for (int i = 0; i < _coinAt.Length; i++)
         {
-            if (_coinOn[i]) allCoin[i].SetActive(show);
+            if (_coinAt[i] >= 0) allCoin[_coinAt[i]].SetActive(show);
         }
     }
     #endregion
 
+    #region 위험도
+    /// <summary>
+    /// 동굴에서 적을 잡을수록 오르는 값(0 ~ <see cref="GameBalance.DangerMax"/>). 집에 돌아가면 0 이 된다.
+    /// 높을수록 새로 나타나는 적이 강하고 보상이 크다. 보스 칸도 위험도가 쌓여야 나타난다.
+    /// </summary>
+    public int Danger
+    {
+        get { return GameBalance.DangerLevel(_dangerPoints); }
+    }
+
+    /// <summary>적을 쓰러뜨렸다.</summary>
+    public void AddDanger(bool boss)
+    {
+        SetDangerPoints(_dangerPoints + (boss ? GameBalance.DangerPointsBoss : 1));
+    }
+
+    /// <summary>위험도를 단계째 올리거나 내린다 (이벤트 칸).</summary>
+    public void ChangeDanger(int levels)
+    {
+        SetDangerPoints((Danger + levels) * GameBalance.DangerPointsPerLevel);
+    }
+
+    private void SetDangerPoints(int points)
+    {
+        int before = Danger;
+        _dangerPoints = Mathf.Clamp(points, 0, GameBalance.DangerMax * GameBalance.DangerPointsPerLevel);
+        int now = Danger;
+        if (now == before || !_inCave) return;
+
+        // 이미 나와 있는 적도 함께 강해진다 (보상도 함께 커진다)
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            if (_enemies[i] != null) _enemies[i].SetDanger(now);
+        }
+
+        Quests.ReportReached(GameBalance.QuestDanger, now);
+
+        PlayerBehave player = PlayerBehave.instance;
+        if (player == null || player._stateUI == null) return;
+
+        int stat = Mathf.RoundToInt((GameBalance.DangerStat(now) - 1f) * 100f);
+        int reward = Mathf.RoundToInt((GameBalance.DangerReward(now) - 1f) * 100f);
+        if (now > before) player._stateUI.ShowInfo($"위험도 {now}\n적 +{stat}%  보상 +{reward}%");
+        else player._stateUI.ShowInfo(now > 0 ? $"위험도 {now}\n적 +{stat}%  보상 +{reward}%" : "위험도 0\n동굴이 조용해졌다");
+    }
+    #endregion
+
     #region 적
-    /// <summary>동굴에 들어올 때 적과 보스를 놓는다. 적 강화 단계가 높을수록 수가 늘어난다.</summary>
+    /// <summary>
+    /// 동굴에 들어올 때 적을 놓는다. 적 강화 단계가 높을수록 수가 늘어난다.
+    /// 보스는 여기서 놓지 않는다. 위험도가 쌓이면 보스 칸이 나타나고, 거기서 불러낸다 (<see cref="SpecialTiles"/>).
+    /// </summary>
     public void SetEnemy()
     {
         ClearEnemies();
 
-        int level = GameManager.EnemyLevel;
         // (씬에 적힌 enemycount, bosscount 는 쓰지 않는다. 수는 GameBalance 에 있다)
-        int commons = GameBalance.CaveEnemyCount + level / GameBalance.EnemyLevelsPerExtraEnemy;
-        int bosses = GameBalance.CaveBossCount + level / GameBalance.EnemyLevelsPerExtraBoss;
-
-        for (int i = 0; i < bosses; i++) SpawnEnemy(true);
+        int commons = GameBalance.CaveEnemyCount + GameManager.EnemyLevel / GameBalance.EnemyLevelsPerExtraEnemy;
         for (int i = 0; i < commons; i++) SpawnEnemy(false);
     }
 
@@ -420,11 +500,24 @@ public class Setting : MonoBehaviour
         int x, z;
         if (!FindEnemySpot(null, radius, out x, out z)) return null;
 
+        return SpawnEnemyAt(boss, x, z, false);
+    }
+
+    /// <summary>
+    /// 적 하나를 정해진 칸에 놓는다 (보스 칸에서 불러낸 보스, 이벤트로 나타난 적).
+    /// temporary 인 적은 전투가 끝나도 새 적으로 바뀌지 않고 그냥 사라진다.
+    /// </summary>
+    public Enemy SpawnEnemyAt(bool boss, int x, int z, bool temporary)
+    {
+        GameObject prefab = boss ? bossPrefab : enemyPrefab;
+        if (prefab == null) return null;
+
         // 프리팹에 들어 있는 높이만 쓴다. 가로 위치는 칸 한가운데에 맞춘다
         float height = prefab.transform.position.y;
         GameObject created = Instantiate(prefab, new Vector3(x, height, z), Quaternion.Euler(0, 180, 0), transform);
         Enemy enemy = created.GetComponent<Enemy>();
-        enemy.Setup(boss ? GameManager.instance.bossEnemyData : GameManager.instance.commonEnemyData, GameManager.EnemyLevel, x, z, height, this);
+        enemy.Setup(boss ? GameManager.instance.bossEnemyData : GameManager.instance.commonEnemyData, GameManager.EnemyLevel, Danger, x, z, height, this);
+        enemy.Temporary = temporary;
         _enemies.Add(enemy);
         return enemy;
     }
@@ -451,16 +544,16 @@ public class Setting : MonoBehaviour
         return false;
     }
 
-    /// <summary>전투가 끝난 적을 없애고, 같은 종류의 새 적을 다른 곳에 놓는다.</summary>
+    /// <summary>전투가 끝난 적을 없애고, 새 일반 적을 다른 곳에 놓는다. (보스와 이벤트로 나타난 적은 그냥 사라진다)</summary>
     public void ReplaceEnemy(Enemy enemy)
     {
         if (enemy == null) return;
 
-        bool boss = enemy.IsBoss;
+        bool respawn = !enemy.IsBoss && !enemy.Temporary;
         _enemies.Remove(enemy);
         Destroy(enemy.gameObject);
 
-        if (_inCave) SpawnEnemy(boss);
+        if (_inCave && respawn) SpawnEnemy(false);
     }
 
     private void ClearEnemies()

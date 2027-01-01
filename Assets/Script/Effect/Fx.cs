@@ -78,6 +78,14 @@ public static class Fx
         return _blended[(int)shape];
     }
 
+    /// <summary>그림 하나를 반투명으로 그리는 재질을 새로 만든다 (바닥에 놓는 아이콘).</summary>
+    public static Material NewBlended(Texture2D texture, string name)
+    {
+        Shader blended = Shader.Find("Mengue/Particles/Alpha Blended");
+        if (blended == null) blended = Shader.Find("Sprites/Default");
+        return NewMaterial(blended, texture, name);
+    }
+
     /// <summary>게임 글꼴. 씬에 있는 글자에서 찾아 쓴다.</summary>
     public static TMP_FontAsset Font
     {

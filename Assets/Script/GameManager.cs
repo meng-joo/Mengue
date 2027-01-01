@@ -78,6 +78,7 @@ public class GameManager : MonoBehaviour
         Run = PendingRun != null ? PendingRun : RunData.CreateNew(playerData);
         PendingRun = null;
         SaveGame.Suspended = false;
+        Quests.Fill(Run);
 
         Recalculate();
     }
@@ -173,6 +174,12 @@ public class GameManager : MonoBehaviour
     {
         get { return GameBalance.CoinValue(MoneyValue, EnemyMoneyNow); }
     }
+
+    /// <summary>지금 단계의 일반 적 한 마리를 잡으면 받는 돈. 상자·행운·이벤트·의뢰 보상의 기준.</summary>
+    public static long RewardUnit
+    {
+        get { return (long)MoneyValue * EnemyMoneyNow; }
+    }
     #endregion
 
     #region 돈
@@ -202,8 +209,8 @@ public class GameManager : MonoBehaviour
     }
     #endregion
 
-    #region 특수 블록 (상점, 계단, 설정)
-    public void SetSpecialBlock(Vector3 pos, string name)
+    #region 특수 블록 (상점, 계단, 설정, 의뢰 게시판, 동굴의 상자·행운·이벤트·보스 칸)
+    public BlockInformation SetSpecialBlock(Vector3 pos, string name)
     {
         BlockInformation _blockInfo = new BlockInformation();
 
@@ -212,11 +219,21 @@ public class GameManager : MonoBehaviour
         else if (name == "Boss") _blockInfo.is_Boss = true;
         else if (name == "Stair") _blockInfo.is_Stair = true;
         else if (name == "Setting") _blockInfo.is_Setting = true;
+        else if (name == "Quest") _blockInfo.is_Quest = true;
+        else if (name == "Chest") _blockInfo.is_Chest = true;
+        else if (name == "Luck") _blockInfo.is_Luck = true;
+        else if (name == "Event") _blockInfo.is_Event = true;
 
         _blockInfo._x = Mathf.RoundToInt(pos.x);
         _blockInfo._z = Mathf.RoundToInt(pos.z);
 
         blockInfo.Add(_blockInfo);
+        return _blockInfo;
+    }
+
+    public void RemoveSpecialBlock(BlockInformation block)
+    {
+        blockInfo.Remove(block);
     }
 
     /// <summary>그 칸에 있는 특수 블록. 없으면 null.</summary>

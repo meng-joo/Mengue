@@ -9,6 +9,7 @@
 #   python Tools/balance_sim.py TABLE=1          단계별 수치표
 #   python Tools/balance_sim.py GACHA_GROW=1.4   class B 의 값을 바꿔서 실험
 #   python Tools/balance_sim.py PERFECT=0 GUARD=0 패링을 전혀 못 하는 플레이어 (PERFECT/GUARD/COUNTER/CAUGHT 는 플레이어의 솜씨)
+#   python Tools/balance_sim.py TILES=0 QUESTS=0 특수 칸(상자·행운·이벤트)을 쓰지 않고 의뢰 보상도 받지 않는 플레이어
 #
 # class B 의 값은 Assets/Script/Data/GameBalance.cs 와 MengueSetup.ApplyDefaultBalance() 와 같아야 한다.
 # 반올림 방식이 달라 0.5 경계에서 게임과 1 차이가 날 수 있다 (게임 쪽이 기준).
@@ -43,6 +44,19 @@ class B:  # GameBalance.cs / 데이터 에셋과 같은 값이어야 한다
     PARRY_GOOD_RATIO, COUNTER_RATIO = 0.5, 0.6
     PARRY_RING = (0.8 + 1.35) / 2.0   # 고리가 줄어드는 시간의 평균(초). 전투 속도와 상관없다
     PARRY_BOSS_SPEED, COUNTER_RING = 1.15, 0.6
+    # 위험도 (GameBalance 의 "위험도")
+    DANGER_MAX, DANGER_PTS, DANGER_PTS_BOSS = 5, 1, 2
+    DANGER_STAT, DANGER_REWARD = 0.1, 0.15
+    # 동굴의 특수 칸 (GameBalance 의 "동굴의 특수 칸"): 상자, 행운, 이벤트
+    TILE_MAX, TILE_INTERVAL = [4, 2, 2], 50.0
+    BOSS_DANGER, BOSS_DELAY, BOSS_LIFE, BOSS_INTERVAL = 2, 6.0, 60.0, 45.0
+    CHEST_W, CHEST_MONEY, CHEST_JACKPOT, CHEST_ATK, CHEST_HEAL = [55, 10, 20, 15], 1.1, 3.0, 3, 1
+    LUCK_W, LUCK_JACKPOT, LUCK_MONEY, LUCK_LOSE, LUCK_HURT = [12, 30, 20, 18, 12, 8], 4.0, 1.5, 0.12, 0.25
+    EV_SMALL, EV_BIG, EV_PRICE, EV_HURT, EV_HEAL = 1.0, 2.5, 0.6, 0.3, 0.4
+    EV_BET, EV_BET_WIN, EV_BET_PAY, EV_STEAL, EV_ATKSK, EV_HEALSK = 0.2, 0.45, 2.2, 0.6, 2, 1
+    # 의뢰 (GameBalance 의 "의뢰"): 목표 최소, 최대, 보상 종류(0 돈, 1 공격 스킬, 2 회복 스킬), 양(돈은 적 보상의 배수 x10)
+    QUEST_TABLE = [(4, 6, 0, 15), (1, 1, 0, 40), (2, 3, 1, 4), (4, 6, 2, 2), (10, 16, 0, 12), (3, 4, 0, 15), (4, 5, 0, 20), (2, 2, 1, 3)]
+    QUEST_BOARD = 3
 
 SPEED = 1.0       # 전투 속도 옵션
 # 플레이어의 솜씨 (게임 수치가 아니다)
@@ -53,6 +67,8 @@ CAUGHT = 0.3      # 적에게 들켜서 전투가 시작되는 비율 (적이 �
 TRUST = 0.5       # 강화를 고르거나 싸울지 정할 때 자기 패링 솜씨를 얼마나 믿는지 (0: 전혀 안 믿고 다 맞는다고 본다)
 ITEMS = 1         # 0: 뽑기를 하지 않는 플레이어
 BOSS = 1          # 0: 보스를 피하는 플레이어
+TILES = 0.7       # 전투 사이에 남아 있는 특수 칸을 찾아가는 비율 (0: 쓰지 않는다)
+QUESTS = 1        # 0: 게시판에서 보상을 받지 않는 플레이어
 MV_PAYBACK = 8
 HITS = 4          # 일반 적을 몇 타 안에 잡을 수 있을 때 "사냥 가능"으로 보는지
 VERBOSE = 0
@@ -64,14 +80,24 @@ WEIGHT = [500] * 6 + [250] * 6 + [100] * 4 + [40] * 2 + [5] * 2
 PRIORITY = [16, 9, 2, 0, 15, 14, 5, 3, 1, 17, 13, 7, 10, 11, 18, 19, 12, 6, 4, 8]
 
 def up_price(lv, i=0): return round(B.UP_BASE[i] * B.UP_GROW[i] ** lv)
-def e_hp(L): return B.E_HP + round(B.E_HP_PER * L)
-def e_atk(L): return B.E_ATK + round(B.E_ATK_PER * L)
+# dg: 위험도. 그만큼 일반 적의 체력·공격력과, 모든 적의 보상이 늘어난다 (방어력은 그대로)
+def d_stat(dg): return 1 + B.DANGER_STAT * dg
+def d_reward(dg): return 1 + B.DANGER_REWARD * dg
+def danger_of(points): return max(0, min(B.DANGER_MAX, points // B.DANGER_PTS))
+def e_hp(L, dg=0): return round((B.E_HP + round(B.E_HP_PER * L)) * d_stat(dg))
+def e_atk(L, dg=0): return round((B.E_ATK + round(B.E_ATK_PER * L)) * d_stat(dg))
 def e_def(L): return B.E_DEF + round(B.E_DEF_PER * L)
-def e_money(L): return min(B.GOAL, math.ceil(B.E_MONEY * B.E_MONEY_GROW ** L - 1e-6))
-def b_hp(L): return B.BO_HP + round(B.BO_HP_PER * L)
-def b_atk(L): return B.BO_ATK + round(B.BO_ATK_PER * L)
+def e_money(L, dg=0): return min(B.GOAL, max(1, round(math.ceil(B.E_MONEY * B.E_MONEY_GROW ** L - 1e-6) * d_reward(dg))))
+def b_hp(L, dg=0): return B.BO_HP + round(B.BO_HP_PER * L)      # 보스는 위험도로 강해지지 않는다 (보상만 커진다)
+def b_atk(L, dg=0): return B.BO_ATK + round(B.BO_ATK_PER * L)
 def b_def(L): return B.BO_DEF + round(B.BO_DEF_PER * L)
-def b_money(L): return min(B.GOAL, e_money(L) * B.BO_MONEY_MUL)
+def b_money(L, dg=0): return min(B.GOAL, max(1, round(e_money(L) * B.BO_MONEY_MUL * d_reward(dg))))
+def pick(weights, rng):
+    left = rng.random() * sum(weights)
+    for i, w in enumerate(weights):
+        left -= w
+        if left < 0: return i
+    return len(weights) - 1
 def p_hit(atk, df): return max(max(2, round(atk * 0.15)), atk - df)
 def e_power(atk, roll, boss): return round(atk * (0.8 + roll * ((0.7 if boss else 0.5))))
 def e_hit(power, df, boss): return max(max(1, round(power * (0.15 if boss else 0.1))), power - df)
@@ -84,6 +110,33 @@ class P:
         s.money = B.START_MONEY; s.hp = B.P_HP; s.sk = [B.SK_ATK0, B.SK_HEAL0]
         s.kills = s.bkills = s.trips = 0; s.t = 0.0; s.bt = 0.0; s.spent = 0; s.deaths = 0; s.ranaway = 0
         s.owned = []; s.eq = set(); s.fate = -1; s.draws = 0
+        s.tiles = list(B.TILE_MAX); s.tile_timer = B.TILE_INTERVAL     # 동굴의 특수 칸은 집에 다녀와도 그대로다
+        s.quests = []; s.quests_done = 0; s.quest_money = 0; s.tile_money = 0; s.tiles_used = 0
+    # 의뢰: [종류, 목표, 진행도, 보상 종류, 양]
+    def fill_quests(s, rng):
+        while len(s.quests) < B.QUEST_BOARD:
+            kinds = [k for k in range(len(B.QUEST_TABLE)) if all(q[0] != k for q in s.quests)]
+            k = rng.choice(kinds); lo, hi, reward, amount = B.QUEST_TABLE[k]
+            target = rng.randint(lo, hi)
+            if reward == 0: amount = max(1, round(amount * target / float(lo)))
+            s.quests.append([k, target, 0, reward, amount])
+    def report(s, kind, n=1):
+        for q in s.quests:
+            if q[0] == kind: q[2] = min(q[1], q[2] + n)
+    def reached(s, kind, value):
+        for q in s.quests:
+            if q[0] == kind and value > q[2]: q[2] = min(q[1], value)
+    def claim_quests(s, rng):
+        if not QUESTS: return
+        for q in list(s.quests):
+            if q[2] < q[1]: continue
+            if q[3] == 0:
+                gain = max(1, round(s.unit() * q[4] / 10.0)); s.money += gain; s.quest_money += gain
+            else: s.add_skill(q[3] - 1, q[4])
+            s.quests.remove(q); s.quests_done += 1
+        s.fill_quests(rng)
+    def add_skill(s, i, n): s.sk[i] = min(s.limit, s.sk[i] + n) if s.sk[i] < s.limit else s.sk[i]
+    def unit(s): return s.mv * e_money(s.L)      # 지금 단계의 일반 적 한 마리가 주는 돈
     def has(s, i): return i in s.eq
     def bonus(s, kind):
         b = 0.0
@@ -116,11 +169,11 @@ def avg_hit(p, lv, L, boss):
     if p.has(14) and boss: d *= 1.5
     return d
 
-def expect(p, L, boss, lv=None):
+def expect(p, L, boss, lv=None, dg=0):
     """(죽이는 데 드는 공격 수, 적 한 턴의 평균 피해)"""
     lv = lv or p.lv
     _, _, df = p.stats(lv)
-    hp = (b_hp(L) if boss else e_hp(L)); eatk = (b_atk(L) if boss else e_atk(L))
+    hp = (b_hp(L, dg) if boss else e_hp(L, dg)); eatk = (b_atk(L, dg) if boss else e_atk(L, dg))
     if boss: hp = hp * (1 + B.BO_HEALS * B.BO_HEAL_RATIO)
     hits = math.ceil(hp / avg_hit(p, lv, L, boss))
     dmg = sum(e_hit(e_power(eatk, r / 10.0, boss), df, boss) for r in range(11)) / 11.0
@@ -134,32 +187,35 @@ def expect(p, L, boss, lv=None):
 T_INPUT, T_INTRO, T_UI = 0.7, 1.0, 3.5
 T_WIN = 0.45 + 1.0 + 2.1 + 1.75      # 쓰러짐 → 보상 → 필드로
 T_RUN = 1.75
-def fight(p, boss, rng):
+def fight(p, boss, rng, dg=0, first=None):
+    """first: None 이면 들키는 비율(CAUGHT)로 정한다. True 적이 먼저, False 내가 먼저 (보스 칸의 도전, 이벤트)"""
     L = p.L
-    hp = b_hp(L) if boss else e_hp(L); maxhp = hp; heals = 0
-    edf = b_def(L) if boss else e_def(L); eatk = b_atk(L) if boss else e_atk(L)
+    hp = b_hp(L, dg) if boss else e_hp(L, dg); maxhp = hp; heals = 0
+    edf = b_def(L) if boss else e_def(L); eatk = b_atk(L, dg) if boss else e_atk(L, dg)
     bubble = p.has(7); demigod = p.has(18)
     bt = T_UI
     fixed = [0.0]    # 전투 속도와 상관없이 걸리는 시간 (패링·반격 고리)
     ring = B.PARRY_RING / (B.PARRY_BOSS_SPEED if boss else 1.0)
-    enemy_first = rng.random() < CAUGHT
+    enemy_first = (rng.random() < CAUGHT) if first is None else first
     def done(result):
         p.t += T_INTRO + fixed[0] + bt / SPEED; p.bt += T_INTRO + fixed[0] + bt / SPEED
         return result
     def win():
-        gain = (b_money(L) if boss else e_money(L)) * p.mv
+        gain = (b_money(L, dg) if boss else e_money(L, dg)) * p.mv
         p.money += gain
         if boss: p.bkills += 1
         else: p.kills += 1
+        p.report(1 if boss else 0)
     while True:
       if enemy_first: enemy_first = False
       else:
-            _, d = expect(p, L, boss)
+            _, d = expect(p, L, boss, dg=dg)
             bt += T_INPUT
             maxhit = e_hit(e_power(eatk, 1.0, boss), p.df, boss)
             kill_now = p_hit(p.atk, edf) >= hp
             danger = p.hp <= maxhit and not kill_now and not (bubble or demigod)
-            if danger and p.sk[1] > 0 and p.hp < p.maxhp * 0.9:
+            # 회복해도 한 방에 쓰러질 체력이면 회복하지 않고 도망친다 (위험도가 오른 적은 세게 때린다)
+            if danger and p.sk[1] > 0 and p.hp < p.maxhp * 0.9 and min(p.maxhp, p.hp + round(p.maxhp * B.HEAL_RATIO)) > maxhit:
                 p.sk[1] -= 1; p.hp = min(p.maxhp, p.hp + round(p.maxhp * B.HEAL_RATIO)); bt += 1.7
             elif danger and CAUTIOUS:
                 p.money -= p.money // (12 if p.has(4) else B.RUN_DIV); p.ranaway += 1; bt += T_RUN
@@ -193,7 +249,9 @@ def fight(p, boss, rng):
       if roll < PERFECT:
           # 완벽한 패링: 피해 없음. 반격 기회
           fixed[0] += B.COUNTER_RING; bt += 0.4
+          p.report(3)
           if rng.random() < COUNTER:
+              p.report(5)
               hp -= max(1, round(p_hit(p.atk, edf) * B.COUNTER_RATIO)); bt += 0.08
               if hp <= 0:
                   win(); bt += 0.4 + T_WIN
@@ -216,9 +274,9 @@ def fight(p, boss, rng):
               return done('win')
       bt += 1.2 + 0.45
 
-def can_farm(p, L, lv=None, boss=False):
+def can_farm(p, L, lv=None, boss=False, dg=0):
     lv = lv or p.lv
-    hits, d = expect(p, L, boss, lv)
+    hits, d = expect(p, L, boss, lv, dg)
     maxhp = p.stats(lv)[1]
     if boss: return hits <= p.limit - 3 and (hits - 1) * d < maxhp * (0.7 + B.HEAL_RATIO * 3 * 0.8)
     return hits <= HITS and (hits - 1) * d <= maxhp * 0.45
@@ -235,6 +293,60 @@ def rate(p, lv):
     if fights < 1 or hits > 10: return 0.0
     mv = 1 + B.MV_PER * lv[2]
     return fights * e_money(L) * mv / (fights * per_fight + 44.0) * 60.0
+
+# 특수 칸 하나를 쓴다. kind: 0 상자, 1 행운, 2 이벤트. 돌려주는 값: (걸린 시간, 위험도 변화, 싸움: None / True 적이 먼저 / False 내가 먼저)
+T_TILE_WALK = 5.0
+def use_tile(p, kind, rng, dg):
+    unit = p.unit(); scale = d_reward(dg); before = p.money
+    t, ddg, fight_first = T_TILE_WALK, 0, None
+    def heal(ratio): p.hp = min(p.maxhp, p.hp + round(p.maxhp * ratio))
+    def hurt(ratio): p.hp = max(1, p.hp - round(p.maxhp * ratio))
+    if kind == 0:
+        t += 0.8; p.report(2)
+        k = pick(B.CHEST_W, rng)
+        if k >= 2 and p.sk[k - 2] >= p.limit: k = 0
+        if k == 0: p.money += max(1, round(unit * B.CHEST_MONEY * rng.uniform(0.8, 1.3) * scale))
+        elif k == 1: p.money += max(1, round(unit * B.CHEST_JACKPOT * scale))
+        elif k == 2: p.add_skill(0, B.CHEST_ATK)
+        else: p.add_skill(1, B.CHEST_HEAL)
+    elif kind == 1:
+        t += 2.5; p.report(7)
+        k = pick(B.LUCK_W, rng)
+        if k == 2 and p.hp >= p.maxhp: k = 1
+        if k == 0: p.money += max(1, round(unit * B.LUCK_JACKPOT * scale))
+        elif k == 1: p.money += max(1, round(unit * B.LUCK_MONEY * scale))
+        elif k == 2: p.hp = p.maxhp
+        elif k == 4: p.money -= round(p.money * B.LUCK_LOSE)
+        elif k == 5: hurt(B.LUCK_HURT)
+    else:
+        t += 6.0
+        price = p.disc(max(1, round(unit * B.EV_PRICE)))
+        k = rng.randrange(7)
+        if k == 0:      # 떠돌이 상인: 다쳤으면 물약, 아니면 공격 스킬
+            if p.money >= price:
+                if p.hp < p.maxhp * 0.6: p.money -= price; heal(B.EV_HEAL)
+                elif p.sk[0] < p.limit: p.money -= price; p.add_skill(0, B.EV_ATKSK)
+        elif k == 1:    # 제단: 체력이 넉넉하면 피를 바치고, 아니면 기도
+            if p.hp > p.maxhp * 0.75: hurt(B.EV_HURT); p.money += max(1, round(unit * B.EV_BIG * scale))
+            elif rng.random() < 0.5: heal(B.EV_HEAL)
+        elif k == 2:    # 잠든 적: 싸울 만하면 돈주머니를 노린다
+            if p.hp > p.maxhp * 0.6 and p.sk[0] >= 4:
+                if rng.random() < B.EV_STEAL: p.money += max(1, round(unit * B.EV_BIG * scale))
+                else: fight_first = True
+        elif k == 3:    # 우물: 다쳤으면 마신다
+            if p.hp < p.maxhp * 0.8: heal(B.EV_HEAL)
+        elif k == 4:    # 도박꾼: 기대값이 0 에 가깝다. 절반쯤은 건다
+            if rng.random() < 0.5:
+                bet = round(p.money * B.EV_BET); p.money -= bet
+                if rng.random() < B.EV_BET_WIN: p.money += round(bet * B.EV_BET_PAY)
+        elif k == 5:    # 허수아비
+            if p.sk[0] < p.limit - 1: p.add_skill(0, B.EV_ATKSK)
+            else: p.add_skill(1, B.EV_HEALSK)
+        else:           # 갈림길: 여유가 있으면 위험한 쪽
+            if p.hp > p.maxhp * 0.6: ddg = 1; p.money += max(1, round(unit * B.EV_SMALL * d_reward(min(B.DANGER_MAX, dg + 1))))
+            else: ddg = -1
+    p.tile_money += p.money - before; p.tiles_used += 1
+    return t, ddg, fight_first
 
 def equip(p):
     p.eq = set(sorted(p.owned, key=lambda i: PRIORITY.index(i))[:5])
@@ -281,30 +393,72 @@ def shop(p, rng):
         L = p.L
     p.t += 14
 
+BOSS_MARGIN = 0.75   # 보스에게 도전할 때 남겨 두는 여유 (예상 피해가 버틸 수 있는 양의 이만큼 아래일 때만)
+T_WALK = 8.0      # 다음 적을 찾아 걷는 시간 (동굴 41x41, 일반 적 6마리)
+COIN_PICK = 0.3   # 동굴에 생긴 코인 중 줍는 비율
+
 def run(seed=1):
     rng = random.Random(seed); p = P(); log = []
     next_mark = 0
+    p.fill_quests(rng)
     while p.money < B.GOAL and p.t < 2 * 3600:
+        p.claim_quests(rng)               # 집의 게시판
         shop(p, rng)
         p.trips += 1; p.t += 16           # 집 → 계단 → 동굴 (블록 깔리는 연출 포함)
         cave_t0 = p.t
+        pts = 0                           # 위험도 점수: 동굴에 들어올 때마다 0
+        idle = 0.0                        # 이번 동굴에서 걸어 다닌 시간 (칸이 채워지고 보스 칸이 뜨는 시간은 걷는 동안에만 흐른다)
+        boss_timer = B.BOSS_DELAY; boss_left = 0.0; fought = False
+        def walk(sec):
+            nonlocal idle, boss_timer, boss_left
+            idle += sec; p.t += sec
+            if sum(p.tiles) < sum(B.TILE_MAX):
+                p.tile_timer -= sec
+                if p.tile_timer <= 0:
+                    p.tile_timer = B.TILE_INTERVAL
+                    p.tiles[pick([B.TILE_MAX[i] - p.tiles[i] for i in range(3)], rng)] += 1
+            if boss_left > 0:
+                boss_left -= sec
+                if boss_left <= 0: boss_timer = B.BOSS_INTERVAL
+            elif danger_of(pts) >= B.BOSS_DANGER:
+                boss_timer -= sec
+                if boss_timer <= 0: boss_left = B.BOSS_LIFE
         while p.money < B.GOAL and p.t < 2 * 3600:
-            L = p.L
-            hits, d = expect(p, L, False)
-            bh, bd = expect(p, L, True)
+            L = p.L; dg = danger_of(pts)
+            p.reached(6, dg)
+            # 가는 길에 남아 있는 특수 칸을 쓴다
+            if TILES and sum(p.tiles) > 0 and rng.random() < TILES:
+                kind = pick(p.tiles, rng); p.tiles[kind] -= 1
+                sec, ddg, first = use_tile(p, kind, rng, dg)
+                walk(sec)
+                if ddg: pts = max(0, min(B.DANGER_MAX, dg + ddg)) * B.DANGER_PTS; dg = danger_of(pts)
+                if first is not None:
+                    r = fight(p, False, rng, dg, first)
+                    if r == 'dead': return p, log, False
+                    if r == 'win': pts += 1
+                    continue
+            hits, d = expect(p, L, False, dg=dg)
+            bh, bd = expect(p, L, True, dg=dg)
             # 한 방에 죽을 수 있는 체력이면 싸우지 않고 집으로 간다 (들키면 적이 먼저 때리므로 회복 스킬이 있어도 위험하다)
-            if p.hp <= e_hit(e_power(e_atk(L), 1.0, False), p.df, False) and (p.sk[1] == 0 or CAUGHT > 0): break
-            if BOSS and p.sk[0] >= bh + 1 and can_farm(p, L, boss=True) and p.hp > p.maxhp * 0.8 and p.sk[1] >= 3:
-                r = fight(p, True, rng)
+            if p.hp <= e_hit(e_power(e_atk(L, dg), 1.0, False), p.df, False) and (p.sk[1] == 0 or CAUGHT > 0): break
+            # 보스 칸: 남은 스킬로 잡을 수 있고, 지금 체력과 회복 스킬로 버틸 수 있을 때만 도전한다
+            boss_ok = p.sk[0] >= bh + 1 and bh <= p.limit - 3 and (bh - 1) * bd < (p.hp + min(p.sk[1], 3) * B.HEAL_RATIO * p.maxhp) * BOSS_MARGIN
+            if BOSS and boss_left > 0 and boss_ok:
+                r = fight(p, True, rng, dg, False)        # 보스 칸의 도전: 내가 먼저
+                boss_left = 0.0; boss_timer = B.BOSS_INTERVAL
+                if r == 'win': pts += B.DANGER_PTS_BOSS
             elif p.sk[0] >= hits and (p.hp > (hits - 1) * d * 1.3 or p.sk[1] > 0):
-                r = fight(p, False, rng)
+                r = fight(p, False, rng, dg)
+                if r == 'win': pts += 1
             else: break
-            p.t += 6   # 다음 적 찾아 걷기
             if r == 'dead': return p, log, False
+            fought = True
+            walk(T_WALK)
+        if not fought: walk(40.0)          # 싸울 형편이 아니면 적을 피해 다니며 코인만 줍는다
         gap = 2.4 if p.has(12) else 6.0
-        coins = int((p.t - cave_t0) / gap * 0.4)
-        p.money += coins * coin_value(p.mv, p.L)
-        p.t += 14                          # 계단으로 → 집
+        coins = int((p.t - cave_t0) / gap * COIN_PICK)
+        p.money += coins * coin_value(p.mv, p.L); p.report(4, coins)
+        p.t += 16                          # 계단으로 → 집
         if p.t >= next_mark:
             log.append((p.t, p.money, list(p.lv), p.kills, p.bkills, p.trips, len(p.owned))); next_mark += (120 if p.t < 900 else 300)
     log.append((p.t, p.money, list(p.lv), p.kills, p.bkills, p.trips, len(p.owned)))
@@ -313,19 +467,20 @@ def run(seed=1):
 if __name__ == '__main__':
     for a in sys.argv[1:]:
         k, v = a.split('=')
-        if k in ('SPEED', 'ITEMS', 'BOSS', 'MV_PAYBACK', 'HITS', 'VERBOSE', 'TABLE', 'CAUTIOUS', 'N', 'PERFECT', 'GUARD', 'COUNTER', 'CAUGHT', 'TRUST'): globals()[k] = float(v) if k in ('SPEED', 'MV_PAYBACK', 'PERFECT', 'GUARD', 'COUNTER', 'CAUGHT', 'TRUST') else int(v)
+        if k in ('SPEED', 'ITEMS', 'BOSS', 'MV_PAYBACK', 'HITS', 'VERBOSE', 'TABLE', 'CAUTIOUS', 'N', 'PERFECT', 'GUARD', 'COUNTER', 'CAUGHT', 'TRUST', 'TILES', 'QUESTS', 'T_WALK', 'COIN_PICK', 'BOSS_MARGIN'): globals()[k] = float(v) if k in ('SPEED', 'MV_PAYBACK', 'PERFECT', 'GUARD', 'COUNTER', 'CAUGHT', 'TRUST', 'TILES', 'T_WALK', 'COIN_PICK', 'BOSS_MARGIN') else int(v)
         else: setattr(B, k, eval(v))
     N = globals().get('N', 40)
     res = []
     for seed in range(1, N + 1):
         p, log, ok = run(seed)
-        res.append((ok, p.t / 60, p.kills, p.bkills, p.trips, p.lv, p.deaths, p.ranaway, len(p.owned), p.bt / 60))
+        res.append((ok, p.t / 60, p.kills, p.bkills, p.trips, p.lv, p.deaths, p.ranaway, len(p.owned), p.bt / 60, p.tiles_used, p.quests_done, p.tile_money, p.quest_money))
     oks = [r for r in res if r[0]]
     ts = sorted(r[1] for r in oks)
     def avg(i): return sum(r[i] for r in oks) / max(1, len(oks))
     print("성공 %d/%d | 시간 평균 %.1f분 (최소 %.1f, 중간 %.1f, 최대 %.1f) | 전투 %.0f + 보스 %.0f | 왕복 %.0f | 아이템 %.1f | 전투 시간 비중 %.0f%%" % (
         len(oks), N, avg(1), ts[0] if ts else 0, ts[len(ts) // 2] if ts else 0, ts[-1] if ts else 0, avg(2), avg(3), avg(4), avg(8), 100 * avg(9) / max(0.01, avg(1))))
     print("   죽음: 보스전 %d, 일반전 %d | 도망 평균 %.1f회" % (DEATHS['boss'], DEATHS['common'], sum(r[7] for r in res) / len(res)))
+    print("   특수 칸 %.0f개 (돈 %.0f) | 의뢰 %.0f개 (돈 %.0f)" % (avg(10), avg(12), avg(11), avg(13)))
     if VERBOSE:
         for r in res[:3]: print("  ok=%s %.1f분 kills=%d boss=%d trips=%d lv=%s deaths=%d run=%d items=%d" % r[:9])
         p, log, ok = run(1)
