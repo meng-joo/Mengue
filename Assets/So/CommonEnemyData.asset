@@ -12,13 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d665c7f73753704e8b29f1ea3c03813, type: 3}
   m_Name: CommonEnemyData
   m_EditorClassIdentifier: 
-  enemyHealth: 8
-  enemyAttack: 4
+  enemyHealth: 10
+  enemyAttack: 5
   enemyDefence: 0
   enemyMoney: 10
   enemyMoveDeley: 3
-  healthPerLevel: 5
-  attackPerLevel: 2
+  healthPerLevel: 6.5
+  attackPerLevel: 2.4
   defencePerLevel: 0.75
   moneyGrowth: 1.22
   displayName: "\uD750\uD5F9\uD5F9"
