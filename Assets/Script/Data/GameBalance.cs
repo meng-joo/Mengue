@@ -169,9 +169,9 @@ public static class GameBalance
     /// <summary>반격 피해 = 내 기본 공격 피해 x 이 값. 스킬은 쓰지 않는다.</summary>
     public const float CounterDamageRatio = 0.6f;
 
-    public static int ParryDamage(int damage)
+    public static int ParryDamage(int damage, float ratio = ParryGoodDamageRatio)
     {
-        return Mathf.Max(1, Mathf.RoundToInt(damage * ParryGoodDamageRatio));
+        return Mathf.Max(1, Mathf.RoundToInt(damage * ratio));
     }
 
     public static int CounterDamage(int playerHit)
@@ -360,6 +360,150 @@ public static class GameBalance
     public static int QuestTargetMax(int type) { return _quests[type, 1]; }
     public static int QuestReward(int type) { return _quests[type, 2]; }
     public static int QuestAmount(int type) { return _quests[type, 3]; }
+    #endregion
+
+    #region 캐릭터 (번호는 RunData.character. 이름·설명·색은 Characters, 해금 기록은 Profile)
+    public const int CharacterCount = 7;
+    public const int CharMeng = 0;          // 맹그
+    public const int CharStone = 1;         // 돌맹
+    public const int CharSwift = 2;         // 날쌩이
+    public const int CharRich = 3;          // 부자맨
+    public const int CharLucky = 4;         // 레이첼 모건
+    public const int CharBreaker = 5;       // 파괴하는 자
+    public const int CharDark = 6;          // 검은 맹그
+
+    /// <summary>맹그를 1로 본 공격력·체력의 배율, 더해지는 방어력·돈가치. (강화로 오른 값까지 포함해서 곱한다)</summary>
+    private static readonly float[] _charAttack = { 1f, 0.8f, 1f, 0.9f, 1f, 1.3f, 1.2f };
+    private static readonly float[] _charHealth = { 1f, 1.3f, 0.8f, 1f, 1f, 1f, 0.7f };
+    private static readonly int[] _charDefence = { 0, 2, 0, 0, 0, -2, 0 };
+    private static readonly int[] _charMoneyValue = { 0, 0, 0, 1, 0, 0, 0 };
+
+    public static float CharAttack(int character) { return _charAttack[character]; }
+    public static float CharHealth(int character) { return _charHealth[character]; }
+    public static int CharDefence(int character) { return _charDefence[character]; }
+    public static int CharMoneyValue(int character) { return _charMoneyValue[character]; }
+
+    // 특성
+    /// <summary>돌맹: 막기(조금 이른 패링)에 성공했을 때 받는 피해의 비율.</summary>
+    public const float StoneGuardRatio = 0.25f;
+    /// <summary>날쌩이: 기습으로 시작한 전투의 첫 공격에 곱해지는 값.</summary>
+    public const float SwiftAmbushMultiplier = 2f;
+    /// <summary>날쌩이: 도망칠 때 잃는 돈이 이만큼 나뉜다.</summary>
+    public const int SwiftRunDivisorScale = 2;
+    /// <summary>부자맨: 코인 하나의 값에 곱해지는 값.</summary>
+    public const float RichCoinMultiplier = 1.5f;
+    /// <summary>레이첼 모건: 행운 칸의 나쁜 결과(불운·저주)가 나올 가중치에 곱해지는 값.</summary>
+    public const float LuckyBadScale = 0.5f;
+    /// <summary>레이첼 모건: 상자에서 큰돈이 나올 가중치에 곱해지는 값.</summary>
+    public const int LuckyChestJackpotScale = 2;
+    /// <summary>파괴하는 자: 체력이 바닥일 때 더해지는 공격력의 비율. 체력이 가득이면 0, 그 사이는 잃은 체력에 비례한다.</summary>
+    public const float BreakerLowHealthBonus = 0.5f;
+    /// <summary>검은 맹그: 콤보의 상한과, 맞았을 때 남는 콤보의 비율.</summary>
+    public const int DarkComboMax = 15;
+    public const float DarkComboKeep = 0.5f;
+
+    /// <summary>파괴하는 자의 지금 공격력 (잃은 체력만큼 오른다).</summary>
+    public static int BreakerAttack(int attack, int health, int maxHealth)
+    {
+        float lost = 1f - Mathf.Clamp01(health / (float)Mathf.Max(1, maxHealth));
+        return Mathf.RoundToInt(attack * (1f + BreakerLowHealthBonus * lost));
+    }
+
+    /// <summary>그 캐릭터가 상자를 열 때의 가중치.</summary>
+    public static int[] ChestWeightsFor(int character)
+    {
+        if (character != CharLucky) return ChestWeights;
+        return new[] { ChestWeights[0], ChestWeights[1] * LuckyChestJackpotScale, ChestWeights[2], ChestWeights[3] };
+    }
+
+    /// <summary>그 캐릭터가 행운 칸을 쓸 때의 가중치.</summary>
+    public static int[] LuckWeightsFor(int character)
+    {
+        if (character != CharLucky) return LuckWeights;
+        return new[]
+        {
+            LuckWeights[0], LuckWeights[1], LuckWeights[2], LuckWeights[3],
+            Mathf.RoundToInt(LuckWeights[4] * LuckyBadScale), Mathf.RoundToInt(LuckWeights[5] * LuckyBadScale),
+        };
+    }
+
+    // 해금 조건 (맹그는 처음부터 쓸 수 있다)
+    public const int UnlockParries = 50;            // 돌맹: 완벽한 패링 (누적)
+    public const int UnlockAmbushes = 15;           // 날쌩이: 기습으로 시작한 전투 (누적)
+    public const int UnlockMoney = 50000;           // 부자맨: 한 판에서 가진 돈
+    public const int UnlockLuckJackpots = 3;        // 레이첼 모건: 행운 칸의 대박 (누적)
+    public const int UnlockBossDanger = 5;          // 파괴하는 자: 이 위험도에서 보스 처치
+    public const int UnlockClears = 1;              // 검은 맹그: 클리어
+    #endregion
+
+    #region 콤보 (때리기·완벽한 패링·반격마다 +1. 그대로 맞으면 0. 전투가 끝나도 남고, 걸어 다니면 시간이 지나 사라진다)
+    public const int ComboMax = 10;
+    /// <summary>콤보 1마다 내가 주는 피해가 이만큼 늘어난다.</summary>
+    public const float ComboDamagePerStack = 0.05f;
+    /// <summary>전투 밖에서 콤보가 남아 있는 시간(초). 걸어 다닐 수 있는 동안에만 흐른다.</summary>
+    public const float ComboFieldTime = 20f;
+
+    public static float ComboScale(int combo)
+    {
+        return 1f + ComboDamagePerStack * combo;
+    }
+    #endregion
+
+    #region 전용 커맨드 (캐릭터마다 둘. 콤보를 써서 쓴다. 스킬 수는 줄지 않고, 콤보도 쌓이지 않는다)
+    public const int CommandCount = 2;
+    /// <summary>그 캐릭터로 적을 이만큼 잡아야 커맨드가 열린다 (숙련. 죽어도 남는다).</summary>
+    private static readonly int[] _commandKills = { 2, 12 };
+    /// <summary>커맨드가 쓰는 콤보. [캐릭터, 첫째·둘째]</summary>
+    private static readonly int[,] _commandCost =
+    {
+        { 2, 5 },       // 맹그: 박치기, 맹그러시
+        { 2, 4 },       // 돌맹: 밀치기, 철벽
+        { 2, 5 },       // 날쌩이: 연속 찌르기, 그림자 베기
+        { 2, 5 },       // 부자맨: 동전 던지기, 황금 폭탄
+        { 2, 5 },       // 레이첼 모건: 주사위, 잭팟
+        { 2, 6 },       // 파괴하는 자: 분노, 폭주
+        { 3, 8 },       // 검은 맹그: 암흑 박치기, 종말
+    };
+
+    public static int CommandKills(int slot) { return _commandKills[slot]; }
+    public static int CommandCost(int character, int slot) { return _commandCost[character, slot]; }
+
+    // 맹그
+    public const float HeadbuttMultiplier = 1.6f;
+    public const int RushHits = 3;
+    public const float RushMultiplier = 0.7f;
+    // 돌맹: 밀치기는 보통 피해 + 다음 적 공격이 약해진다. 철벽은 다음 적 공격을 막고 저절로 반격한다
+    public const float ShoveMultiplier = 1f;
+    public const float ShoveWeaken = 0.5f;
+    // 날쌩이: 그림자 베기는 적의 방어력을 무시한다
+    public const int TwinHits = 2;
+    public const float TwinMultiplier = 0.6f;
+    public const float ShadowMultiplier = 2f;
+    // 부자맨: 돈을 쓴다 ("일반 적 한 마리가 주는 돈"의 배수)
+    public const float CoinTossCost = 0.3f;
+    public const float CoinTossMultiplier = 1.5f;
+    public const float GoldBombCost = 1f;
+    public const float GoldBombMultiplier = 3f;
+    // 레이첼 모건
+    public const float DiceMin = 0.5f;
+    public const float DiceMax = 2.5f;
+    public const float JackpotChance = 1f / 3f;
+    public const float JackpotMultiplier = 4f;
+    // 파괴하는 자: 분노는 최대 체력의 일부를 쓴다. 폭주는 이번 공격부터 내 차례 몇 번 동안 이어진다
+    public const float RageHealthCost = 0.1f;
+    public const float RageMultiplier = 2f;
+    public const int FrenzyTurns = 3;
+    public const float FrenzyBonus = 0.5f;
+    // 검은 맹그: 암흑 박치기는 준 피해의 일부만큼 회복한다
+    public const float DarkButtMultiplier = 2f;
+    public const float DarkButtHeal = 0.25f;
+    public const float DoomMultiplier = 4f;
+
+    /// <summary>돈을 쓰는 커맨드의 값.</summary>
+    public static int CommandMoney(long unit, float scale)
+    {
+        return (int)System.Math.Max(1, System.Math.Min(GoalMoney, System.Math.Round(unit * (double)scale)));
+    }
     #endregion
 
     #region 아이템 수치

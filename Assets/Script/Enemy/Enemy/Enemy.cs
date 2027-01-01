@@ -16,6 +16,7 @@ public abstract class Enemy : MonoBehaviour
     /// <summary>2022년의 시야 표시(바닥의 네모). 지금은 쓰지 않고 꺼 둔다. 시야는 EnemySight 가 그린다.</summary>
     public GameObject enemyView;
     public PlayerBehave pPos;
+    /// <summary>예전 전투 이펙트(에셋). 지금은 쓰지 않는다. 전투의 이펙트는 모두 BattleFx 의 픽셀 이펙트다.</summary>
     public ParticleSystem[] _particleSystem;
     public Vector3 tempVec;
     #endregion
@@ -445,21 +446,6 @@ public abstract class Enemy : MonoBehaviour
         if (_sight == null || _inBattle) return;
         _sight.gameObject.SetActive(show);
         if (!show) _sight.HideMark();
-    }
-
-    /// <summary>맞았을 때의 이펙트 (프리팹에 연결된 에셋 이펙트. 큰 한 방에만 쓴다).</summary>
-    public void PlayHitParticle()
-    {
-        SpawnParticle(0, transform.position);
-    }
-
-    /// <summary>몇 번째 이펙트를 그 위치에 낸다. 프리팹에 그 번호가 없으면 아무것도 하지 않는다.</summary>
-    public void SpawnParticle(int index, Vector3 position)
-    {
-        if (_particleSystem == null || index >= _particleSystem.Length || _particleSystem[index] == null) return;
-
-        ParticleSystem particle = Instantiate(_particleSystem[index], position, Quaternion.identity);
-        Destroy(particle.gameObject, 5f);
     }
     #endregion
 }

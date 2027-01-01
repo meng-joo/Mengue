@@ -49,7 +49,7 @@ public static class Fx
 
     private static Transform _root;
     private static ParticleSystem[] _clipSystems;                   // [클립 x 2 + (바닥에 눕힘 ? 1 : 0)]
-    private static Dictionary<Texture, ParticleSystem> _iconSystems;
+    private static Dictionary<Texture, Material> _iconMaterials;
     private static ParticleSystem _chips;       // 튀는 네모 조각
     private static ParticleSystem _floaters;    // 천천히 떠오르는 네모 조각
     private static ParticleSystem _stars;       // 픽셀 별
@@ -73,7 +73,7 @@ public static class Fx
         _clipTextures = null;
         _root = null;
         _clipSystems = null;
-        _iconSystems = null;
+        _iconMaterials = null;
     }
 
     #region 그림, 재질, 글꼴
@@ -273,7 +273,6 @@ public static class Fx
         EnsureAssets();
         _root = new GameObject("__Fx").transform;
         _clipSystems = new ParticleSystem[ClipFiles.Length * 2];
-        _iconSystems = new Dictionary<Texture, ParticleSystem>();
 
         // 크기가 계단처럼 바뀐다: 조각은 작아지다 사라지고, 고리는 세 번에 걸쳐 커진다
         AnimationCurve shrink = Steps(1f, 1f, 1f, 0.5f);
@@ -482,33 +481,20 @@ public static class Fx
     #region 아이콘
     /// <summary>
     /// 작은 그림(PixelArt)이 그 자리에서 톡 튀어나와 잠깐 떠 있다가 사라진다.
-    /// 어느 카메라에서 보든 화면에서 같은 크기다 (scale 1이면 그림의 화소 하나가 필드에서 Pixel 만큼).
+    /// 어느 카메라에서 보든, 카메라가 움직이는 중에도 화면에서 같은 크기다 (scale 1이면 그림의 화소 하나가 필드에서 Pixel 만큼).
     /// </summary>
     public static void Icon(Sprite sprite, Vector3 position, float scale = 1f, float life = 0.7f)
     {
         if (sprite == null) return;
-        EnsureSystems();
 
         Texture2D texture = sprite.texture;
-        if (!_iconSystems.TryGetValue(texture, out ParticleSystem system) || system == null)
+        if (_iconMaterials == null) _iconMaterials = new Dictionary<Texture, Material>();
+        if (!_iconMaterials.TryGetValue(texture, out Material material) || material == null)
         {
-            // 튀어나올 때 잠깐 크고, 끝나기 직전에 작아진다
-            system = NewSystem("Icon_" + _iconSystems.Count, NewBlended(texture, "Fx_Icon"), ParticleSystemRenderMode.Billboard, 0f, 0.12f,
-                Steps(1.35f, 1f, 1f, 1f, 1f, 1f, 1f, 0.6f));
-            ParticleSystem.MainModule main = system.main;
-            main.startSize3D = true;
-            _iconSystems[texture] = system;
+            material = NewBlended(texture, "Fx_Icon");
+            _iconMaterials[texture] = material;
         }
-
-        float unit = Pixel * scale * FloatingText.ViewScale(FloatingText.ViewCamera, position);
-
-        ParticleSystem.EmitParams emit = new ParticleSystem.EmitParams();
-        emit.position = position;
-        emit.velocity = Vector3.up * (1.6f * unit / Pixel);
-        emit.startColor = Color.white;
-        emit.startSize3D = new Vector3(texture.width * unit, texture.height * unit, 1f);
-        emit.startLifetime = life;
-        system.Emit(emit, 1);
+        FxIcon.Spawn(material, position, scale, life);
     }
     #endregion
 

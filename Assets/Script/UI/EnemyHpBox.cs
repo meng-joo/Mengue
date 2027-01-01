@@ -6,6 +6,7 @@ using UnityEngine.UI;
 /// <summary>
 /// 전투 중 화면 위 가운데에 뜨는 적의 이름과 체력 막대.
 /// 전투 화면이 열릴 때 <see cref="Show"/> 로 띄우면, 전투가 끝났을 때 스스로 내려간다.
+/// 상태창(Tab)이 열려 있는 동안에는 겹치지 않게 그 오른쪽으로 비켜난다.
 /// </summary>
 public class EnemyHpBox : MonoBehaviour
 {
@@ -15,6 +16,7 @@ public class EnemyHpBox : MonoBehaviour
     private const float Height = 86f;
     private const float Top = 97f;          // 화면 위에서 (창 제목 줄 아래)
     private const float HiddenY = 140f;     // 화면 밖
+    private const float AsideX = StateUI.PanelRight + 44f + Width * 0.5f;       // 상태창이 열려 있을 때의 자리
 
     private RectTransform _rect;
     private Image _frame;
@@ -112,6 +114,14 @@ public class EnemyHpBox : MonoBehaviour
         {
             Hide();
             return;
+        }
+
+        float side = StateUI.IsPanelOpen ? AsideX : 0f;
+        Vector2 at = _rect.anchoredPosition;
+        if (!Mathf.Approximately(at.x, side))
+        {
+            at.x = Mathf.MoveTowards(at.x, side, AsideX / 0.2f * Time.unscaledDeltaTime);
+            _rect.anchoredPosition = at;
         }
 
         Refresh();

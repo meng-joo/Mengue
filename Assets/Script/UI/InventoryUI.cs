@@ -19,8 +19,6 @@ public class InventoryUI : MonoBehaviour
     private const float StorageSize = 108f;
 
     private RandomGacha _gacha;
-    private TMP_FontAsset _font;
-    private Material _fontMaterial;
     private Color _textColor = Color.white;
 
     private Image[] _equipIcons;
@@ -31,6 +29,9 @@ public class InventoryUI : MonoBehaviour
 
     private TextMeshProUGUI _equipTitle;
     private TextMeshProUGUI _statText;
+    private TextMeshProUGUI _nameText;
+    private Image _portrait;
+    private Sprite _myPicture;      // 씬에 있는 초상화 (맹그)
     private TextMeshProUGUI _detailName;
     private TextMeshProUGUI _detailText;
     private TextMeshProUGUI _hintText;
@@ -75,13 +76,17 @@ public class InventoryUI : MonoBehaviour
     {
         _gacha = gacha;
 
-        TextMeshProUGUI nameText = FindText("Name");
-        if (nameText != null)
+        _nameText = FindText("Name");
+        if (_nameText != null)
         {
-            _font = nameText.font;
-            _fontMaterial = nameText.fontSharedMaterial;
-            _textColor = nameText.color;
+            UiKit.UseGameFont(_nameText);
+            _textColor = _nameText.color;
+            _nameText.textWrappingMode = TextWrappingModes.NoWrap;      // 긴 이름(파괴하는 자)이 두 줄로 꺾여 초상화에 가리지 않게
         }
+
+        Transform portrait = transform.Find("PlayerImage");
+        if (portrait != null) _portrait = portrait.GetComponent<Image>();
+        if (_portrait != null) _myPicture = _portrait.sprite;
 
         // 왼쪽: 씬에 있던 Stat 글자를 여러 줄짜리 능력치 표시로 쓴다
         _statText = FindText("Stat");
@@ -91,6 +96,7 @@ public class InventoryUI : MonoBehaviour
             float top = rect.anchoredPosition.y + rect.sizeDelta.y * 0.5f;
             rect.sizeDelta = new Vector2(rect.sizeDelta.x, 430f);
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, top - 215f);
+            UiKit.UseGameFont(_statText);       // 줄 높이가 고르다. 여섯 줄이 판 안에 다 들어온다
             _statText.alignment = TextAlignmentOptions.TopLeft;
             _statText.textWrappingMode = TextWrappingModes.NoWrap;
         }
@@ -165,11 +171,7 @@ public class InventoryUI : MonoBehaviour
         rect.sizeDelta = size;
 
         TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
-        if (_font != null)
-        {
-            text.font = _font;
-            if (_fontMaterial != null) text.fontSharedMaterial = _fontMaterial;
-        }
+        UiKit.UseGameFont(text);
         text.fontSize = fontSize;
         text.alignment = alignment;
         text.color = _textColor;
@@ -310,6 +312,10 @@ public class InventoryUI : MonoBehaviour
     {
         RunData run = GameManager.Run;
 
+        // 이름과 초상화는 이번 판의 캐릭터 (맹그의 초상화는 씬에 있는 그림 그대로)
+        if (_nameText != null) _nameText.text = "Name: " + Characters.Name(Characters.Current);
+        if (_portrait != null) _portrait.sprite = Characters.Current == GameBalance.CharMeng ? _myPicture : PixelArt.Face(Characters.Current);
+
         for (int i = 0; i < _equipIcons.Length; i++)
         {
             int item = run.equipped[i];
@@ -348,7 +354,7 @@ public class InventoryUI : MonoBehaviour
 
         if (_statText != null)
         {
-            _statText.text = $"Stat:\n체력  {run.health}/{GameManager.MaxHealth}\n공격력  {GameManager.Attack}\n방어력  {GameManager.Defence}\n돈가치  {GameManager.MoneyValue}\n아이템  {run.ownedItems.Count}/{_gacha.items.Count}";
+            _statText.text = $"Stat:\n체력  {run.health}/{GameManager.MaxHealth}\n공격력  {GameManager.AttackNow}\n방어력  {GameManager.Defence}\n돈가치  {GameManager.MoneyValue}\n아이템  {run.ownedItems.Count}/{_gacha.items.Count}";
         }
 
         RefreshDetail();

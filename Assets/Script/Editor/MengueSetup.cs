@@ -66,6 +66,22 @@ public static class MengueSetup
         Debug.Log("[Mengue] 저장된 진행 상황을 지웠습니다.");
     }
 
+    [MenuItem("Mengue/캐릭터와 커맨드 모두 열기 (시험용)")]
+    public static void OpenAllCharactersMenu()
+    {
+        if (!EditorUtility.DisplayDialog("Mengue", "캐릭터 7명과 전용 커맨드를 모두 엽니다. 시험할 때만 쓰세요.\n('캐릭터 기록 지우기'를 누르면 처음 상태로 돌아갑니다)", "열기", "취소")) return;
+        Profile.OpenAll();
+        Debug.Log("[Mengue] 캐릭터와 전용 커맨드를 모두 열었습니다.");
+    }
+
+    [MenuItem("Mengue/캐릭터 기록 지우기")]
+    public static void ClearProfileMenu()
+    {
+        if (!EditorUtility.DisplayDialog("Mengue", "캐릭터 해금, 커맨드의 숙련, 누적 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "지우기", "취소")) return;
+        Profile.Clear();
+        Debug.Log("[Mengue] 캐릭터 기록을 지웠습니다.");
+    }
+
     [MenuItem("Mengue/UI 글씨 한 단계 작게 (MainGame)")]
     public static void ShrinkUiTextMenu()
     {

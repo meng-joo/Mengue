@@ -5,13 +5,13 @@ using UnityEngine.UI;
 /// <summary>
 /// 왼쪽 위 상태 표시(<see cref="PlayerHud"/>) 바로 아래에 지금 걸린 의뢰 세 개와 진행도를 보여 준다.
 /// 진행도가 오르면 그 줄이 잠깐 밝아지고, 다 채우면 금색 "완료"로 바뀐다 (보상은 집의 게시판에서).
-/// 걸어 다닐 때만 보이고 전투·상점에서는 숨는다. 값은 매 프레임 GameManager.Run.quests 에서 읽는다.
+/// 걸어 다닐 때만 보이고 전투·상점에서, 그리고 상태창(Tab)이 열려 있는 동안에는 숨는다. 값은 매 프레임 GameManager.Run.quests 에서 읽는다.
 /// </summary>
 public class QuestTracker : MonoBehaviour
 {
     private const float Width = 343f;
     private const float Left = 22f;
-    private const float Top = 343f;         // PlayerHud 의 아래 (97 + 236 + 10)
+    private const float Top = PlayerHud.Top + PlayerHud.Height + 10f;       // PlayerHud 의 아래
     private const float Pad = 14f;
     private const float LineHeight = 29f;
     private const float Height = 44f + LineHeight * GameBalance.QuestBoardSize + 8f;
@@ -59,8 +59,9 @@ public class QuestTracker : MonoBehaviour
     private void Update()
     {
         PlayerBehave.PlayerState state = PlayerBehave._playerState;
-        bool show = state != PlayerBehave.PlayerState.BATTLE && state != PlayerBehave.PlayerState.INSTORE && state != PlayerBehave.PlayerState.INSETTING;
-        _group.alpha = Mathf.MoveTowards(_group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 5f);
+        bool show = state != PlayerBehave.PlayerState.BATTLE && state != PlayerBehave.PlayerState.INSTORE && state != PlayerBehave.PlayerState.INSETTING
+            && !StateUI.IsPanelOpen;
+        _group.alpha = Mathf.MoveTowards(_group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 8f);
 
         RunData run = GameManager.Run;
         if (run == null || run.quests == null) return;

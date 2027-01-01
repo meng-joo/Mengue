@@ -466,7 +466,7 @@ public class SpecialTiles : MonoBehaviour
         Color color = ColorOf(Kind.Chest);
         Vector3 at = new Vector3(tile.x, 0.4f, tile.z);
 
-        int pick = GameBalance.Pick(GameBalance.ChestWeights, Random.value);
+        int pick = GameBalance.Pick(GameBalance.ChestWeightsFor(Characters.Current), Random.value);
         // 스킬이 가득 찼으면 돈으로 준다
         if (pick == 2 && run.skillCount[GameBalance.SkillAttack] >= GameManager.SkillLimit) pick = 0;
         if (pick == 3 && run.skillCount[GameBalance.SkillHeal] >= GameManager.SkillLimit) pick = 0;
@@ -527,7 +527,7 @@ public class SpecialTiles : MonoBehaviour
         text.outlineWidth = 0.2f;
         text.outlineColor = new Color32(0, 0, 0, 220);
 
-        int pick = GameBalance.Pick(GameBalance.LuckWeights, Random.value);
+        int pick = GameBalance.Pick(GameBalance.LuckWeightsFor(Characters.Current), Random.value);
         RunData run = GameManager.Run;
         if (pick == 2 && run.health >= GameManager.MaxHealth) pick = 1;     // 다칠 데가 없으면 회복 대신 돈
 
@@ -549,6 +549,7 @@ public class SpecialTiles : MonoBehaviour
             {
                 int money = Money(GameBalance.LuckJackpot);
                 GameManager.AddMoney(money);
+                Profile.ReportLuckJackpot();        // 레이첼 모건의 해금 조건
                 result = "+$" + money;
                 Fx.Play(Fx.Clip.Pickup, at, ColorOf(Kind.Chest), 1.8f);
                 Fx.Icon(PixelArt.Coin, at + Vector3.up * 0.9f, 1.6f);

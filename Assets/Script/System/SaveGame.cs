@@ -9,9 +9,11 @@
 public static class SaveGame
 {
     /// <summary>저장 형식의 버전. RunData 의 내용이 바뀌면 올린다. (예전 저장은 무시된다)</summary>
-    public const int Version = 3;
+    public const int Version = 4;
     /// <summary>의뢰가 생기기 전의 저장. 의뢰만 비어 있을 뿐 나머지는 같아서 그대로 이어 쓴다.</summary>
     private const int VersionBeforeQuests = 2;
+    /// <summary>캐릭터가 생기기 전의 저장. 맹그로 하던 판이다.</summary>
+    private const int VersionBeforeCharacters = 3;
 
     /// <summary>true인 동안에는 저장하지 않는다. (죽었거나 클리어한 뒤 새로 시작하기 전)</summary>
     public static bool Suspended;
@@ -30,7 +32,10 @@ public static class SaveGame
     /// <summary>지금 상태를 저장한다. 저장하면 안 되는 순간이면 아무것도 하지 않는다.</summary>
     public static void Save()
     {
+        Profile.Flush();        // 해금·숙련 기록은 판의 저장과 상관없이 쓴다
+
         if (Suspended) return;
+        if (GameManager.PickPending) return;    // 아직 캐릭터를 고르지 않은 판은 저장하지 않는다 (다시 켜면 선택 화면부터)
         if (GameManager.instance == null || GameManager.Run == null) return;                // 메인 게임 씬이 아니다
         if (PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE) return;           // 전투 중의 값은 저장하지 않는다 (끝나면 저장된다)
 
@@ -58,6 +63,12 @@ public static class SaveGame
         {
             data.quests = new System.Collections.Generic.List<QuestState>();
             data.questsDone = 0;
+            data.version = VersionBeforeCharacters;
+        }
+
+        if (data != null && data.version == VersionBeforeCharacters)
+        {
+            data.character = GameBalance.CharMeng;
             data.version = Version;
         }
 

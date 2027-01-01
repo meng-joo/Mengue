@@ -252,16 +252,19 @@ public class StoreUI : MonoBehaviour
 
     public void UpgradeState(int num)
     {
+        // 캐릭터와 아이템의 배율 때문에, 실제로 오르는 값은 강화 한 단계의 값과 다를 수 있다
+        int attack = GameManager.Attack, health = GameManager.MaxHealth, defence = GameManager.Defence;
         GameManager.Recalculate();
 
-        if (num == GameBalance.UpgradeAttack) SetText($"공격력이 {GameBalance.AttackPerLevel}올라갔습니다. ");
+        if (num == GameBalance.UpgradeAttack) SetText($"공격력이 {GameManager.Attack - attack}올라갔습니다. ");
         else if (num == GameBalance.UpgradeHealth)
         {
-            GameManager.Heal(GameBalance.HealthPerLevel);
-            SetText($"체력이 {GameBalance.HealthPerLevel}올라갔습니다. ");
+            int gained = GameManager.MaxHealth - health;
+            GameManager.Heal(gained);
+            SetText($"체력이 {gained}올라갔습니다. ");
         }
         else if (num == GameBalance.UpgradeMoney) SetText($"돈가치가 {GameBalance.MoneyValuePerLevel}올라갔습니다. ");
-        else if (num == GameBalance.UpgradeDefence) SetText($"방어력이 {GameBalance.DefencePerLevel}올라갔습니다. ");
+        else if (num == GameBalance.UpgradeDefence) SetText($"방어력이 {GameManager.Defence - defence}올라갔습니다. ");
         else if (num == GameBalance.UpgradeEnemy)
         {
             int level = GameManager.EnemyLevel;

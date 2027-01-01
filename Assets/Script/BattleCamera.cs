@@ -92,6 +92,9 @@ public class BattleCamera : MonoBehaviour
         subCam = GetComponent<Camera>();
         subCam.depth = 20;
 
+        // 화면을 덮는 빨간 번쩍임은 전투 버튼보다 위의 캔버스에 있다. 번쩍이는 동안 버튼의 클릭을 막지 않게 한다
+        if (hitSprite != null) hitSprite.raycastTarget = false;
+
         if (battleSkybox != null)
         {
             // 이 카메라에만 하늘을 씌운다 (필드 화면과 조명 설정은 그대로)
@@ -168,16 +171,22 @@ public class BattleCamera : MonoBehaviour
             _pose = _to;
         }
 
-        // 가만히 있어도 아주 조금씩 떠다닌다
-        float time = Time.time;
-        Vector3 drift = new Vector3(Mathf.Sin(time * 0.53f), Mathf.Sin(time * 0.71f + 1.3f), Mathf.Sin(time * 0.43f + 2.1f)) * 0.05f;
-
         Vector3 shake = Vector3.zero;
         if (_shakeLeft > 0f)
         {
             _shakeLeft -= Time.unscaledDeltaTime;
             shake = Random.insideUnitSphere * (_shakeStrength * Mathf.Clamp01(_shakeLeft / _shakeTime));
         }
+
+        Place(shake);
+    }
+
+    // 지금의 값(_pose)대로 카메라를 놓는다
+    private void Place(Vector3 shake)
+    {
+        // 가만히 있어도 아주 조금씩 떠다닌다
+        float time = Time.time;
+        Vector3 drift = new Vector3(Mathf.Sin(time * 0.53f), Mathf.Sin(time * 0.71f + 1.3f), Mathf.Sin(time * 0.43f + 2.1f)) * 0.05f;
 
         // 뛰어오른 캐릭터를 따라간다
         Vector3 follow = _follow != null ? _follow.Offset * _followWeight : Vector3.zero;
@@ -189,6 +198,7 @@ public class BattleCamera : MonoBehaviour
         float fov = _pose.fov - _punch;
 
         // 바라보는 곳이 화면 한가운데가 아니라 무대(UI 에 가리지 않는 부분)의 가운데에 오도록 카메라를 돌린다
+        if (subCam == null) subCam = GetComponent<Camera>();
         float halfHeight = Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
         float halfWidth = halfHeight * subCam.aspect;
         float yaw = -Mathf.Atan((StageCenterX * 2f - 1f) * halfWidth) * Mathf.Rad2Deg;
@@ -294,6 +304,22 @@ public class BattleCamera : MonoBehaviour
         return pose;
     }
 
+    /// <summary>카메라의 자리. 옮겨 가는 중이면 도착할 자리다. 이펙트가 몸의 앞·뒤를 정할 때 쓴다.</summary>
+    public Vector3 ViewPoint
+    {
+        get { return _to.position; }
+    }
+
+    /// <summary>그 자리에서 볼 때의 화면 오른쪽.</summary>
+    public Vector3 ViewRight
+    {
+        get
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, _to.look - _to.position);
+            return right.sqrMagnitude > 0.0001f ? right.normalized : Vector3.right;
+        }
+    }
+
     /// <summary>그 캐릭터의 몸짓(점프 등)을 카메라가 따라간다. null 이면 그만둔다. weight: 얼마나 따라갈지 (0~1).</summary>
     public void Follow(BattleActor actor, float weight = 0.7f)
     {
@@ -301,13 +327,17 @@ public class BattleCamera : MonoBehaviour
         _followWeight = weight;
     }
 
-    /// <summary>그 각도로 바로 바꾼다.</summary>
+    /// <summary>
+    /// 그 각도로 바로 바꾼다. LateUpdate 를 기다리지 않고 그 자리에서 카메라를 옮긴다.
+    /// (바로 뒤에 만드는 이펙트와 글자가 새 카메라를 기준으로 크기와 자리를 정하게)
+    /// </summary>
     public void Cut(Shot shot)
     {
         KillBlend();
         _to = Compute(shot);
         _pose = _to;
         _blend = 1f;
+        Place(Vector3.zero);
     }
 
     /// <summary>그 각도로 부드럽게 옮겨 간다. 가는 길에 캐릭터를 뚫고 지나가게 되면 바로 바꾼다.</summary>
@@ -322,6 +352,7 @@ public class BattleCamera : MonoBehaviour
         {
             _pose = _to;
             _blend = 1f;
+            Place(Vector3.zero);
             return;
         }
 

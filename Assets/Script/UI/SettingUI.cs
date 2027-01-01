@@ -94,6 +94,16 @@ public class SettingUI : MonoBehaviour
         return fill <= 0.001f ? -80f : -40f + fill * 40f;
     }
 
+    /// <summary>저장된 효과음 크기 (0~1 배율). 믹서를 거치지 않는 소리(시작 화면)에 직접 곱한다.</summary>
+    public static float SavedEffectVolume
+    {
+        get
+        {
+            float fill = Mathf.Clamp01(GamePrefs.GetFloat(GamePrefs.AudioEffect, 1f));
+            return fill <= 0.001f ? 0f : Mathf.Pow(10f, VolumeOf(fill) / 20f);
+        }
+    }
+
     private void StepVolume(int index, int direction, string parameter, string key)
     {
         // 8칸 단위로 맞춰서 여러 번 눌러도 값이 조금씩 어긋나지 않게 한다

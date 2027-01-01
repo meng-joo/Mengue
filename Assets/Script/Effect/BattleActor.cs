@@ -31,6 +31,9 @@ public class BattleActor : MonoBehaviour
 
     private Renderer _renderer;
     private MaterialPropertyBlock _block;
+
+    /// <summary>늘 입혀 두는 값 (캐릭터의 색과 얼굴). 번쩍임이 끝나면 이 값으로 돌아간다. null 이면 재질 그대로.</summary>
+    [System.NonSerialized] public MaterialPropertyBlock BaseBlock;
     private Color _flashColor;
     private float _flashTime;
     private float _flashLeft;
@@ -336,7 +339,7 @@ public class BattleActor : MonoBehaviour
     private void ClearFlash()
     {
         _flashLeft = 0f;
-        if (_renderer != null) _renderer.SetPropertyBlock(null);
+        if (_renderer != null) _renderer.SetPropertyBlock(BaseBlock);
     }
     #endregion
 }

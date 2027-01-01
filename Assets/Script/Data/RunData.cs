@@ -14,6 +14,9 @@ public class RunData
     public int money;
     public int health;
 
+    /// <summary>이번 판의 캐릭터 (<see cref="GameBalance.CharMeng"/> ...). 판이 시작될 때 고르고 바뀌지 않는다.</summary>
+    public int character;
+
     /// <summary>상점 강화 단계. 순서는 GameBalance.Upgrade...</summary>
     public int[] upgradeLevel = new int[GameBalance.UpgradeCount];
     /// <summary>가진 스킬 수. [0] 공격, [1] 회복</summary>
@@ -89,6 +92,7 @@ public class RunData
     {
         if (version != SaveGame.Version) return false;
         if (money < 0 || health < 1) return false;
+        if (!Characters.IsValid(character)) return false;
         if (upgradeLevel == null || upgradeLevel.Length != GameBalance.UpgradeCount) return false;
         if (skillCount == null || skillCount.Length != 2) return false;
         if (ownedItems == null || equipped == null || equipped.Length != GameBalance.EquipSlotCount) return false;

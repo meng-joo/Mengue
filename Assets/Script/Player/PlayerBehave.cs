@@ -28,8 +28,8 @@ public class PlayerBehave : MonoBehaviour
     public UnityEvent _PlayerMove;
     public UnityEvent _PlayerBattle;
 
-    public GameObject[] _hitEffect;
-    public GameObject _healEffect;
+    public GameObject[] _hitEffect;     // 예전 피격 이펙트 (에셋의 폭발과 빛줄기). 화면을 덮고 그림체가 달라서 지금은 쓰지 않는다
+    public GameObject _healEffect;      // 예전 회복 이펙트 (에셋). 이것도 쓰지 않는다. 전투의 이펙트는 모두 BattleFx 가 낸다
 
     public static PlayerBehave instance;
 
@@ -76,8 +76,16 @@ public class PlayerBehave : MonoBehaviour
     public int GridX { get; private set; }
     public int GridZ { get; private set; }
 
-    /// <summary>플레이어를 나타내는 색 (지나간 칸의 빛, 이펙트).</summary>
-    public static readonly Color ThemeColor = new Color(1f, 0.78f, 0.15f, 1f);
+    /// <summary>플레이어를 나타내는 색 (지나간 칸의 빛, 이펙트). 캐릭터마다 다르다.</summary>
+    public static Color ThemeColor
+    {
+        get { return Characters.Color(Characters.Current); }
+    }
+
+    private static readonly int _colorId = Shader.PropertyToID("_Color");
+    private static readonly int _mainTexId = Shader.PropertyToID("_MainTex");
+    private MaterialPropertyBlock _look;
+    private Mesh _bodyMesh;
 
     private TextMeshPro exclamationMark;
     private float _defaultCameraSize;
@@ -148,6 +156,49 @@ public class PlayerBehave : MonoBehaviour
         {
             _effectCanvas = _battleEffect._battleEffectPanel[0].GetComponentInParent<Canvas>(true);
         }
+
+        TurnBackFace();
+        ApplyCharacter();
+    }
+
+    // 전투에서는 어깨 너머로 판의 뒷면을 보는데, 유니티의 기본 상자는 그 면의 그림이 거꾸로 붙어 있다.
+    // 뒷면의 그림만 반 바퀴 돌려서 얼굴이 바로 보이게 한다 (필드에서 보이는 윗면은 그대로다)
+    private void TurnBackFace()
+    {
+        MeshFilter filter = GetComponent<MeshFilter>();
+        if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable) return;
+
+        _bodyMesh = filter.mesh;        // 이 오브젝트만의 복사본 (OnDestroy 에서 지운다)
+        Vector2[] uv = _bodyMesh.uv;
+        Vector3[] normals = _bodyMesh.normals;
+        for (int i = 0; i < uv.Length; i++)
+        {
+            if (normals[i].y < -0.5f) uv[i] = Vector2.one - uv[i];
+        }
+        _bodyMesh.uv = uv;
+    }
+
+    private void OnDestroy()
+    {
+        if (_bodyMesh != null) Destroy(_bodyMesh);
+    }
+
+    /// <summary>
+    /// 이번 판의 캐릭터의 색과 얼굴을 몸에 입힌다. 재질 에셋은 건드리지 않는다
+    /// (재질의 노란색을 흰색으로 덮고, 색이 들어 있는 얼굴 그림으로 바꾼다).
+    /// </summary>
+    public void ApplyCharacter()
+    {
+        Renderer body = GetComponent<Renderer>();
+        if (body == null) return;
+
+        if (_look == null) _look = new MaterialPropertyBlock();
+        _look.Clear();
+        _look.SetColor(_colorId, Color.white);
+        _look.SetTexture(_mainTexId, PixelArt.Face(Characters.Current).texture);
+        body.SetPropertyBlock(_look);
+
+        if (_actor != null) _actor.BaseBlock = _look;
     }
 
     private void OnEnable()
@@ -172,6 +223,9 @@ public class PlayerBehave : MonoBehaviour
         if (PauseMenu.IsOpen) return;
 
         if (_playerState != PlayerState.NONE) GameManager.Run.playTime += Time.unscaledDeltaTime;
+
+        // 콤보는 걸어 다닐 수 있는 동안에만 식는다 (전투·상점·이벤트 중에는 그대로)
+        if (_playerState == PlayerState.IDLE || _playerState == PlayerState.MOVING) Combo.Tick(Time.deltaTime);
 
         Move();
     }
@@ -454,6 +508,7 @@ public class PlayerBehave : MonoBehaviour
             _stateUI.ShowInfo("집에 돌아왔다\n(자동 저장됨)");
         }
 
+        Profile.ReportMoney(GameManager.Run.money);     // 해금이 없던 때의 저장을 이어받으면, 이미 가진 돈을 여기서 센다
         SaveGame.Save();
     }
     #endregion
@@ -516,6 +571,7 @@ public class PlayerBehave : MonoBehaviour
         _battleEnemy = enemy;
         _enemyFirst = how == Encounter.Caught || (how == Encounter.Natural && enemy.IsAware);
         _challenge = how == Encounter.Challenge;
+        if (!_enemyFirst && !_challenge) Profile.ReportAmbush();       // 기습으로 시작한 전투 (날쌩이의 해금 조건)
         _setting.StopCoinSpawn();
         _setting.ShowEnemySights(false);
         _prompt.SetVisible(false);
@@ -679,24 +735,6 @@ public class PlayerBehave : MonoBehaviour
     {
         _actor.HopTwice(0.45f);
         BattleFx.Heal(_actor.BasePosition);
-
-        if (_healEffect != null)
-        {
-            GameObject effect = Instantiate(_healEffect);
-            effect.transform.position = _actor.BasePosition;
-            Destroy(effect, 5f);
-        }
-    }
-
-    /// <summary>적의 공격을 그대로 맞았을 때. 크게 터지는 이펙트를 내고 뒤로 밀린다.</summary>
-    public void PlayGetHit(bool byBoss)
-    {
-        int index = byBoss ? 1 : 0;
-        if (_hitEffect != null && index < _hitEffect.Length && _hitEffect[index] != null)
-        {
-            GameObject effect = Instantiate(_hitEffect[index], _actor.BasePosition, Quaternion.identity);
-            Destroy(effect, 5f);
-        }
     }
 
     /// <summary>전투가 끝났다(이겼거나 도망쳤다). 필드로 돌아간다.</summary>
@@ -741,7 +779,8 @@ public class PlayerBehave : MonoBehaviour
 
     public void PlayerDead()
     {
-        // 죽으면 모든 것을 잃는다. 씬을 다시 부르면 GameManager 가 새 판을 만든다
+        // 죽으면 모든 것을 잃는다. 씬을 다시 부르면 GameManager 가 새 판을 만든다 (해금·숙련 기록은 남는다)
+        Profile.Flush();
         SaveGame.Delete();
         SaveGame.Suspended = true;
         BattleSpeed.Apply(false);
@@ -763,6 +802,7 @@ public class PlayerBehave : MonoBehaviour
     {
         // 클리어하면 이어할 것이 없다
         _playerState = PlayerState.NONE;
+        Profile.ReportClear();      // 검은 맹그의 해금 조건
         SaveGame.Delete();
         SaveGame.Suspended = true;
         BattleSpeed.Apply(false);

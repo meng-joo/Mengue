@@ -15,6 +15,8 @@ public static class BattleFx
     private static readonly Color _cyan = new Color(0.45f, 0.9f, 1f, 1f);
     private static readonly Color _purple = new Color(0.75f, 0.4f, 1f, 1f);
     private static readonly Color _blue = new Color(0.4f, 0.6f, 1f, 1f);
+    private static readonly Color _orange = new Color(1f, 0.55f, 0.15f, 1f);
+    private static readonly Color _yellow = new Color(1f, 0.9f, 0.3f, 1f);
     private static readonly Color _dust = new Color(0.8f, 0.8f, 0.85f, 1f);
 
     private static Vector3 Direction(Vector3 from, Vector3 to)
@@ -26,34 +28,85 @@ public static class BattleFx
     private const float Foe = 1f;       // 적에게 일어난 일의 아이콘은 화면 오른쪽에
     private const float Me = -1f;       // 나에게 일어난 일의 아이콘은 화면 왼쪽에 (둘이 붙어 있어도 누구의 것인지 헷갈리지 않게)
 
+    // 카메라의 자리와 화면 오른쪽. 카메라가 옮겨 가는 중이면 도착할 자리를 기준으로 한다
+    private static void View(Vector3 at, out Vector3 eye, out Vector3 right)
+    {
+        PlayerBehave player = PlayerBehave.instance;
+        BattleCamera battle = player != null ? player._battleCamera : null;
+        if (battle != null && battle.isActiveAndEnabled)
+        {
+            eye = battle.ViewPoint;
+            right = battle.ViewRight;
+            return;
+        }
+
+        Camera view = FloatingText.ViewCamera;
+        eye = view != null ? view.transform.position : at;
+        right = view != null ? view.transform.right : Vector3.right;
+    }
+
     // 아이콘 자리: 몸의 옆. 머리 위에는 숫자가 뜬다
     private static Vector3 Beside(Vector3 at, float size, float side)
     {
-        Camera view = FloatingText.ViewCamera;
-        Vector3 right = view != null ? view.transform.right : Vector3.right;
+        View(at, out Vector3 eye, out Vector3 right);
         return at + Vector3.up * (0.45f * size) + right * (side * size);
     }
 
     // 클립 자리: 몸에 가려지지 않게 카메라 쪽으로 몸의 반만큼 당긴 곳
     private static Vector3 Front(Vector3 at, float size)
     {
-        Camera view = FloatingText.ViewCamera;
-        if (view == null) return at;
-        return at + (view.transform.position - at).normalized * (0.75f * size);
+        View(at, out Vector3 eye, out Vector3 right);
+        return at + (eye - at).normalized * (0.75f * size);
+    }
+
+    // 몸 뒤쪽 (바닥에 묻히지 않게 수평으로만 민다). 먼지나 크게 터지는 그림 앞에 몸이 또렷이 보이게 할 때
+    private static Vector3 Behind(Vector3 at, float size)
+    {
+        View(at, out Vector3 eye, out Vector3 right);
+        Vector3 away = at - eye;
+        away.y = 0f;
+        return at + away.normalized * (0.6f * size);
     }
 
     #region 내 공격
     /// <summary>뛰어오르는 순간: 발밑에서 먼지가 퐁.</summary>
     public static void Jump(Vector3 feet)
     {
-        Fx.Play(Fx.Clip.Poof, Front(feet + Vector3.up * 0.25f, 1f), _dust, 0.8f);
+        Fx.Play(Fx.Clip.Poof, Behind(feet + Vector3.up * 0.25f, 1f), _dust, 0.9f);
     }
 
     /// <summary>내려찍는 순간: 바닥에 먼지가 일고, 조각이 줄지어 적에게 날아간다.</summary>
     public static void Slam(Vector3 feet, Vector3 target, Color color, float travelTime)
     {
-        Fx.Play(Fx.Clip.Land, Front(feet + Vector3.up * 0.15f, 1f), _dust, 1f);
+        Fx.Play(Fx.Clip.Land, Behind(feet + Vector3.up * 0.15f, 1f), _dust, 1.1f);
         Fx.Bolt(feet + Vector3.up * 0.3f, target, color, 4, travelTime, 0.3f, 0.05f);
+    }
+
+    /// <summary>전용 커맨드를 쓰는 순간: 몸 뒤에서 그 캐릭터의 색이 터진다.</summary>
+    public static void Command(Vector3 center, Color color)
+    {
+        Fx.Play(Fx.Clip.Burst, Behind(center, 1f), color, 1.6f);
+        Fx.Icon(PixelArt.Up, Beside(center, 1f, Me), 1.1f);
+    }
+
+    /// <summary>전용 커맨드가 맞았다. heavy: 큰 한 방(십자), 아니면 찌르기.</summary>
+    public static void CommandHit(Vector3 at, Vector3 from, Color color, float size, bool heavy)
+    {
+        if (heavy) Fx.Play(Fx.Clip.Cross, Front(at, size), color, 2.2f * size);
+        else Fx.Play(Fx.Clip.Thrust, Front(at, size), color, 1.5f * size, Fx.ScreenAngle(from, at));
+        Fx.Chips(at, color, heavy ? 8 : 5, 7f, 0.18f, 0.4f, Direction(from, at), 80f);
+    }
+
+    /// <summary>
+    /// 철벽: 자세를 잡았다. 몸 옆에 큰 방패 아이콘이 선다.
+    /// (가까운 화면에서는 막기의 클립(둥근 막)이 방패가 아니라 푸른 덩어리로 보여서, 클립 없이 아이콘과 조각만 쓴다)
+    /// </summary>
+    public static void Wall(Vector3 center)
+    {
+        View(center, out Vector3 eye, out Vector3 right);
+        Vector3 at = center + right * 1.35f + Vector3.up * 0.05f;
+        Fx.Icon(PixelArt.Shield, at, 3.2f, 1f);
+        Fx.Chips(at, _blue, 6, 4f, 0.12f, 0.35f);
     }
 
     /// <summary>기본 공격이 맞았다.</summary>
@@ -110,17 +163,20 @@ public static class BattleFx
     #region 회복
     public static void Heal(Vector3 center)
     {
-        Fx.Play(Fx.Clip.Sparkle, Front(center, 1f), _green, 1.5f);
+        // 가까운 카메라로 보여 주는 장면이라 전부 몸 뒤에서 나온다 (십자 조각은 너무 커서 몸을 덮는다. 아이콘으로 충분하다)
+        Vector3 back = Behind(center, 1f);
+        Fx.Play(Fx.Clip.Sparkle, back, _green, 1.7f);
         Fx.Icon(PixelArt.Plus, Beside(center, 1f, Me), 1.1f);
-        Fx.Pluses(center, _green, 4, 0.6f);
+        Fx.Floaters(back, _green, 6, 0.7f);
     }
 
-    /// <summary>보스의 회복.</summary>
+    /// <summary>보스의 회복. 이것도 가까운 카메라라서 얼굴이 가려지지 않게 몸 뒤에서 나온다.</summary>
     public static void BossHeal(Vector3 center, float size)
     {
-        Fx.Play(Fx.Clip.Sparkle, Front(center, size), _green, 1.5f * size);
+        Vector3 back = Behind(center, size);
+        Fx.Play(Fx.Clip.Sparkle, back, _green, 1.7f * size);
         Fx.Icon(PixelArt.Plus, Beside(center, size, Foe), 1.3f);
-        Fx.Pluses(center, _green, 6, 0.5f * size);
+        Fx.Floaters(back, _green, 6, 0.7f * size);
     }
     #endregion
 
@@ -136,11 +192,22 @@ public static class BattleFx
         }
     }
 
-    /// <summary>적의 공격을 그대로 맞았다: 붉은 할퀸 자국.</summary>
-    public static void PlayerHit(Vector3 at, Vector3 from, Color color, bool heavy)
+    /// <summary>
+    /// 적의 공격을 그대로 맞았다. 공격의 이름대로 보인다: 일반 적의 "폭발펀치"는 주황 폭발, 보스의 "전기찌릿"은 노란 불꽃과 번개.
+    /// 크게 터지는 그림이라 몸 뒤에 놓는다 (맞은 캐릭터가 가려지지 않게)
+    /// </summary>
+    public static void PlayerHit(Vector3 body, bool byBoss)
     {
-        Fx.Play(Fx.Clip.Claw, Front(at, 1f), _red, heavy ? 2.1f : 1.6f);
-        Fx.Chips(at, color, heavy ? 8 : 5, 7f, 0.18f, 0.4f, Direction(from, at), 90f);
+        if (byBoss)
+        {
+            Fx.Play(Fx.Clip.Spark, Behind(body, 1f), _yellow, 3.4f);
+            Fx.Icon(PixelArt.Zap, Beside(body, 1f, Me), 1.5f);
+        }
+        else
+        {
+            Fx.Play(Fx.Clip.Burst, Behind(body + Vector3.up * 0.15f, 1f), _orange, 3.4f);
+        }
+        Fx.Chips(body, _yellow, 8, 7f, 0.22f, 0.4f);
     }
 
     /// <summary>완벽한 패링: 쨍 하고 튕겨 낸다.</summary>
@@ -206,7 +273,7 @@ public static class BattleFx
     /// <summary>쓰러졌다: 그 색으로 펑.</summary>
     public static void Defeat(Vector3 at, Color color, float size)
     {
-        Fx.Play(Fx.Clip.Burst, Front(at + Vector3.up * (0.2f * size), size), color, 2f * size);
+        Fx.Play(Fx.Clip.Burst, Behind(at + Vector3.up * (0.2f * size), size), color, 2.2f * size);     // 돌면서 쓰러지는 몸이 보이게 뒤에서 터진다
         Fx.Icon(PixelArt.Skull, at + Vector3.up * (1.5f * size), 1.2f, 0.9f);
         Fx.Chips(at, color, 10, 7f, 0.22f, 0.6f);
     }
@@ -214,7 +281,7 @@ public static class BattleFx
     /// <summary>돈을 얻었다: 금화가 솟는다.</summary>
     public static void Reward(Vector3 at)
     {
-        Fx.Play(Fx.Clip.Pickup, Front(at, 1f), _gold, 1.4f);
+        Fx.Play(Fx.Clip.Pickup, Behind(at, 1f), _gold, 1.8f);
         Fx.Icon(PixelArt.Coin, Beside(at, 1f, Me), 1.3f);
         Fx.Chips(at, _gold, 5, 4.5f, 0.15f, 0.6f, Vector3.up, 45f);
     }

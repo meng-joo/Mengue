@@ -19,8 +19,12 @@ public static class GamePrefs
     public const string SaveSlot = "save.remake";
     public const string BattleSpeed = "battle.speed";
     public const string StatePanelOpen = "ui.statepanel";
+    /// <summary>판이 끝나도 남는 기록 (캐릭터 해금, 숙련). <see cref="Profile"/></summary>
+    public const string ProfileSlot = "profile.remake";
+    /// <summary>시작 화면의 부팅 연출을 한 번이라도 끝까지 봤는지.</summary>
+    public const string BootSeen = "ui.bootseen";
 
-    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync, AudioBgm, AudioEffect, SaveSlot, BattleSpeed, StatePanelOpen };
+    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync, AudioBgm, AudioEffect, SaveSlot, BattleSpeed, StatePanelOpen, ProfileSlot, BootSeen };
     #endregion
 
     public static bool HasKey(string key)

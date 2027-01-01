@@ -22,6 +22,15 @@ public static class UiKit
         }
     }
 
+    /// <summary>
+    /// 씬에 있던 글자의 글꼴을 게임의 본 글꼴로 바꾼다. 씬의 몇몇 글자는 글자를 80여 개만 담는 글꼴(Sam3KRFont SDF 1)을 쓴다.
+    /// 거기에 실행 중에 새 글을 넣으면 없는 글자가 컴퓨터의 기본 글꼴로 나와서 한 줄에 두 글꼴이 섞이고 줄 높이도 달라진다
+    /// </summary>
+    public static void UseGameFont(TMP_Text text)
+    {
+        if (text != null && Font != null) text.font = Font;
+    }
+
     public static RectTransform NewRect(string objectName, Transform parent)
     {
         GameObject go = new GameObject(objectName, typeof(RectTransform));

@@ -23,6 +23,7 @@ public class PauseMenu : MonoBehaviour
     private TextMeshProUGUI _battleSpeedValue;
 
     private GameObject _previousSelected;
+    private bool _closeRequested;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -33,6 +34,12 @@ public class PauseMenu : MonoBehaviour
     // 다른 스크립트들의 Update(설정 닫기, 상점 나가기, 연출 건너뛰기)가 Esc를 먼저 쓸 수 있도록 LateUpdate에서 본다
     private void LateUpdate()
     {
+        if (_closeRequested)
+        {
+            Close();
+            return;
+        }
+
         if (GameInput.TakeEscape())
         {
             if (IsOpen) Close();
@@ -73,8 +80,16 @@ public class PauseMenu : MonoBehaviour
         }
     }
 
+    // "계속하기"와 "게임 종료". 그 자리에서 닫으면 같은 프레임에 뒤이어 도는 Update 들이 방금 누른 Enter·Space 를 또 받는다
+    // (캐릭터가 바로 확정되거나 패링이 눌린다). 그래서 모든 Update 가 끝난 뒤(LateUpdate)에 닫는다
+    private void RequestClose()
+    {
+        _closeRequested = true;
+    }
+
     public void Close()
     {
+        _closeRequested = false;
         if (!IsOpen) return;
         IsOpen = false;
 
@@ -103,7 +118,7 @@ public class PauseMenu : MonoBehaviour
 
     private void QuitGame()
     {
-        Close();
+        RequestClose();
         Application.Quit();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
@@ -156,7 +171,7 @@ public class PauseMenu : MonoBehaviour
         TextMeshProUGUI title = NewText("Title", parent, "일시정지", 64f, TextAlignmentOptions.Center);
         Place(title.rectTransform, new Vector2(0f, 350f), new Vector2(700f, 90f));
 
-        _resumeButton = NewButton("ResumeButton", parent, "계속하기", new Vector2(0f, 240f), new Vector2(560f, 84f), Close, out _);
+        _resumeButton = NewButton("ResumeButton", parent, "계속하기", new Vector2(0f, 240f), new Vector2(560f, 84f), RequestClose, out _);
 
         NewRowLabel(parent, "전체화면", 135f);
         Button fullScreen = NewButton("FullScreenButton", parent, "", new Vector2(170f, 135f), new Vector2(320f, 70f), () =>

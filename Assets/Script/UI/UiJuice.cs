@@ -19,6 +19,7 @@ public class UiJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
     private bool _hasBase;
     private bool _hovering;
     private bool _pressing;
+    private Tween _tween;       // 이 반응이 만든 움직임. 같은 버튼을 옮기는 다른 연출은 건드리지 않는다
 
     /// <summary>그 버튼에 붙인다. 이미 붙어 있으면 그대로 둔다.</summary>
     public static void Attach(Selectable selectable)
@@ -44,7 +45,7 @@ public class UiJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
         // 커진 채로 꺼지면 다음에 켜질 때도 커져 있다
         if (_hasBase)
         {
-            transform.DOKill();
+            _tween?.Kill();
             transform.localScale = _baseScale;
         }
         _hovering = false;
@@ -101,7 +102,9 @@ public class UiJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
 
     private void ScaleTo(float factor, float duration, Ease ease)
     {
-        transform.DOKill();
-        transform.DOScale(_baseScale * factor, duration).SetEase(ease).SetUpdate(true).SetLink(gameObject);
+        // transform.DOKill() 로 끄면 버튼을 옮기는 움직임까지 꺼진다
+        // (전투 버튼이 화면 밖으로 나가는 동안 마우스가 그 위에 있으면, 벗어나는 순간 중간에 멈춰 섰다)
+        _tween?.Kill();
+        _tween = transform.DOScale(_baseScale * factor, duration).SetEase(ease).SetUpdate(true).SetLink(gameObject);
     }
 }

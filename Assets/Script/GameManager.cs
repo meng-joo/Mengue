@@ -36,6 +36,8 @@ public class GameManager : MonoBehaviour
     public static RunData Run;
     /// <summary>이어하기로 들어올 때, 씬을 부르기 전에 넣어 두는 저장 내용.</summary>
     public static RunData PendingRun;
+    /// <summary>새 판이라 아직 캐릭터를 고르지 않았다. (집이 깔린 뒤 <see cref="CharacterSelect"/> 가 뜬다)</summary>
+    public static bool PickPending;
 
     public static int Attack;
     public static int MaxHealth;
@@ -57,6 +59,7 @@ public class GameManager : MonoBehaviour
         instance = null;
         Run = null;
         PendingRun = null;
+        PickPending = false;
         _isGacha = false;
         _isStoresetting = false;
     }
@@ -75,12 +78,30 @@ public class GameManager : MonoBehaviour
             if (player != null) playerData = player._playerDataSo;
         }
 
+        PickPending = PendingRun == null;
         Run = PendingRun != null ? PendingRun : RunData.CreateNew(playerData);
         PendingRun = null;
         SaveGame.Suspended = false;
         Quests.Fill(Run);
+        Combo.Reset();
+
+        if (PickPending) Run.character = Profile.Data.lastCharacter;
+        Recalculate();
+        if (PickPending) Run.health = MaxHealth;
+    }
+
+    /// <summary>이번 판의 캐릭터를 정한다 (판을 시작할 때 한 번). 능력치를 다시 계산하고 체력을 가득 채운다.</summary>
+    public static void SetCharacter(int character)
+    {
+        if (!Profile.IsUnlocked(character)) character = GameBalance.CharMeng;
+
+        Run.character = character;
+        Profile.SetLastCharacter(character);
+        PickPending = false;
 
         Recalculate();
+        Run.health = MaxHealth;
+        if (PlayerBehave.instance != null) PlayerBehave.instance.ApplyCharacter();
     }
 
     #region 능력치 계산
@@ -134,14 +155,17 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        int baseAttack = start.playerAttack + GameBalance.AttackPerLevel * run.upgradeLevel[GameBalance.UpgradeAttack];
-        int baseHealth = start.playerHealth + GameBalance.HealthPerLevel * run.upgradeLevel[GameBalance.UpgradeHealth];
-        int baseDefence = start.playerDefence + GameBalance.DefencePerLevel * run.upgradeLevel[GameBalance.UpgradeDefence];
+        // 캐릭터: 공격력·체력은 배율, 방어력·돈가치는 더한다
+        int who = Characters.IsValid(run.character) ? run.character : GameBalance.CharMeng;
 
-        Attack = Mathf.RoundToInt(baseAttack * (1f + attackBonus));
-        MaxHealth = Mathf.RoundToInt(baseHealth * (1f + healthBonus));
+        float baseAttack = (start.playerAttack + GameBalance.AttackPerLevel * run.upgradeLevel[GameBalance.UpgradeAttack]) * GameBalance.CharAttack(who);
+        float baseHealth = (start.playerHealth + GameBalance.HealthPerLevel * run.upgradeLevel[GameBalance.UpgradeHealth]) * GameBalance.CharHealth(who);
+        int baseDefence = Mathf.Max(0, start.playerDefence + GameBalance.DefencePerLevel * run.upgradeLevel[GameBalance.UpgradeDefence] + GameBalance.CharDefence(who));
+
+        Attack = Mathf.Max(1, Mathf.RoundToInt(baseAttack * (1f + attackBonus)));
+        MaxHealth = Mathf.Max(1, Mathf.RoundToInt(baseHealth * (1f + healthBonus)));
         Defence = Mathf.RoundToInt(baseDefence * (1f + defenceBonus));
-        MoneyValue = start.moneyValue + GameBalance.MoneyValuePerLevel * run.upgradeLevel[GameBalance.UpgradeMoney];
+        MoneyValue = start.moneyValue + GameBalance.CharMoneyValue(who) + GameBalance.MoneyValuePerLevel * run.upgradeLevel[GameBalance.UpgradeMoney];
 
         // 최대 체력이 줄어드는 쪽으로 아이템을 바꿨으면 지금 체력도 거기에 맞춘다 (늘어날 때는 그대로)
         if (run.health > MaxHealth) run.health = MaxHealth;
@@ -154,7 +178,30 @@ public class GameManager : MonoBehaviour
 
     public static int RunDivisor
     {
-        get { return passive_Quick ? GameBalance.RunDivisorQuick : GameBalance.RunDivisor; }
+        get
+        {
+            int divisor = passive_Quick ? GameBalance.RunDivisorQuick : GameBalance.RunDivisor;
+            return Characters.Current == GameBalance.CharSwift ? divisor * GameBalance.SwiftRunDivisorScale : divisor;
+        }
+    }
+
+    /// <summary>지금 이 순간의 공격력. 파괴하는 자는 잃은 체력만큼 오른다. 전투의 피해 계산은 이 값을 쓴다.</summary>
+    public static int AttackNow
+    {
+        get { return Characters.Current == GameBalance.CharBreaker ? GameBalance.BreakerAttack(Attack, Run.health, MaxHealth) : Attack; }
+    }
+
+    /// <summary>전용 커맨드를 쓸 때 콤보 말고 더 드는 돈 (부자맨만 든다. 나머지는 0).</summary>
+    public static int CommandPrice(int slot)
+    {
+        if (Characters.Current != GameBalance.CharRich) return 0;
+        return GameBalance.CommandMoney(RewardUnit, slot == 0 ? GameBalance.CoinTossCost : GameBalance.GoldBombCost);
+    }
+
+    /// <summary>막기(조금 이른 패링)에 성공했을 때 받는 피해의 비율.</summary>
+    public static float GuardRatio
+    {
+        get { return Characters.Current == GameBalance.CharStone ? GameBalance.StoneGuardRatio : GameBalance.ParryGoodDamageRatio; }
     }
     #endregion
 
@@ -172,7 +219,11 @@ public class GameManager : MonoBehaviour
 
     public static int CoinValue
     {
-        get { return GameBalance.CoinValue(MoneyValue, EnemyMoneyNow); }
+        get
+        {
+            int value = GameBalance.CoinValue(MoneyValue, EnemyMoneyNow);
+            return Characters.Current == GameBalance.CharRich ? Mathf.RoundToInt(value * GameBalance.RichCoinMultiplier) : value;
+        }
     }
 
     /// <summary>지금 단계의 일반 적 한 마리를 잡으면 받는 돈. 상자·행운·이벤트·의뢰 보상의 기준.</summary>
@@ -196,6 +247,7 @@ public class GameManager : MonoBehaviour
         if (money > int.MaxValue) money = int.MaxValue;
         if (money < 0) money = 0;
         Run.money = (int)money;
+        if (amount > 0) Profile.ReportMoney(Run.money);
     }
 
     public static bool ReachedGoal

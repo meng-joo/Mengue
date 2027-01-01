@@ -30,6 +30,7 @@ public class BattleEffect : MonoBehaviour
     private Vector3[] _panelHome;
     private Vector3[] _profileHome;
     private Vector3[] _vsHome;
+    private Sprite _myPicture;      // 씬에 있는 내 얼굴 (맹그)
 
     private void Awake()
     {
@@ -41,6 +42,7 @@ public class BattleEffect : MonoBehaviour
     {
         if (_panelHome != null) return;
 
+        _myPicture = _profileImage[0].sprite;
         _panelHome = new Vector3[_battleEffectPanel.Length];
         _profileHome = new Vector3[_profileImage.Length];
         _vsHome = new Vector3[_vs.Length];
@@ -58,6 +60,8 @@ public class BattleEffect : MonoBehaviour
         RememberHome();
         if (_sequence != null && _sequence.IsActive()) _sequence.Kill();
 
+        // 내 얼굴: 맹그는 씬에 있는 그림 그대로, 나머지는 고른 캐릭터의 얼굴
+        _profileImage[0].sprite = Characters.Current == GameBalance.CharMeng ? _myPicture : PixelArt.Face(Characters.Current);
         if (_enemyprofile != null && i < _enemyprofile.Length) _profileImage[1].sprite = _enemyprofile[i];
         ResetToHome();
         SetShown(true);

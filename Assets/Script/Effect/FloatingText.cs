@@ -5,6 +5,7 @@ using UnityEngine;
 /// 월드에 잠깐 떠오르는 글자 (피해 숫자, "완벽!", "기습!" 등). 보고 있는 카메라 쪽으로 늘 돌아선다.
 /// FloatingText.Spawn(위치, 글, 색) 으로 만들고, 시간이 지나면 스스로 사라진다.
 /// </summary>
+[DefaultExecutionOrder(100)]    // 카메라의 LateUpdate 보다 나중에
 public class FloatingText : MonoBehaviour
 {
     private TextMeshPro _text;
@@ -76,7 +77,8 @@ public class FloatingText : MonoBehaviour
         }
     }
 
-    private void Update()
+    // 카메라가 움직인 뒤에 맞춘다 (각도가 바뀐 바로 그 프레임에 글자가 옆이나 뒤를 보지 않게)
+    private void LateUpdate()
     {
         _age += Time.deltaTime;
         if (_age >= _life)

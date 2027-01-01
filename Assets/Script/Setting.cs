@@ -325,6 +325,15 @@ public class Setting : MonoBehaviour
 
         yield return Waits.Seconds(0.6f);
 
+        // 새 판이면 캐릭터부터 고른다 (이어하기로 들어온 판은 저장된 캐릭터 그대로)
+        if (GameManager.PickPending && CharacterSelect.Instance != null)
+        {
+            CharacterSelect.Instance.Open();
+            while (CharacterSelect.Instance.IsOpen) yield return null;
+            yield return Waits.Seconds(0.25f);
+        }
+        GameManager.PickPending = false;
+
         Player.SetActive(true);
         PlayerBehave.instance._isCave = false;
         PlayerBehave._playerState = PlayerBehave.PlayerState.IDLE;
