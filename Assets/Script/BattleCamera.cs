@@ -80,6 +80,9 @@ public class BattleCamera : MonoBehaviour
     // 한쪽을 가까이 보는 각도(EnemyFocus, PlayerFocus)에는 쓰지 않는다: 물러나면 상대가 카메라 앞을 가린다
     private const float WideDistance = 2.5f;
 
+    // 보는 쪽이 이보다 많이(도) 돌아가는 이동은 미끄러지지 않고 바로 바꾼다 (Blend)
+    private const float TurnLimit = 120f;
+
     private bool _idle;
     private float _idleTimer;
     private int _idleIndex;
@@ -340,15 +343,17 @@ public class BattleCamera : MonoBehaviour
         Place(Vector3.zero);
     }
 
-    /// <summary>그 각도로 부드럽게 옮겨 간다. 가는 길에 캐릭터를 뚫고 지나가게 되면 바로 바꾼다.</summary>
+    /// <summary>그 각도로 부드럽게 옮겨 간다. 가는 길에 캐릭터를 뚫고 지나가거나 거의 반대쪽으로 돌아서야 하면 바로 바꾼다.</summary>
     public void Blend(Shot shot, float duration, Ease ease = Ease.InOutQuad)
     {
         KillBlend();
         _from = _pose;
         _to = Compute(shot);
 
-        // 내 뒤에서 내 앞으로 가는 것처럼 캐릭터를 사이에 두고 옮기면, 한두 프레임 동안 화면이 그 캐릭터로 꽉 찬다
-        if (PassesNear(_from.position, _to.position, _player, 1f) || PassesNear(_from.position, _to.position, _enemy, _enemySize))
+        // 내 뒤에서 내 앞으로 가는 것처럼 캐릭터를 사이에 두고 옮기면, 한두 프레임 동안 화면이 그 캐릭터로 꽉 찬다.
+        // 쓰러진 적을 보다가 나를 볼 때처럼 반대쪽으로 돌아서면, 가는 길에 바닥을 내려다보며 화면이 휙 돈다
+        if (PassesNear(_from.position, _to.position, _player, 1f) || PassesNear(_from.position, _to.position, _enemy, _enemySize)
+            || TurnsAround(_from, _to))
         {
             _pose = _to;
             _blend = 1f;
@@ -369,6 +374,16 @@ public class BattleCamera : MonoBehaviour
 
         float t = Mathf.Clamp01(Vector3.Dot(point - from, path) / length);
         return (from + path * t - point).sqrMagnitude < radius * radius;
+    }
+
+    /// <summary>두 화면이 보는 쪽(높낮이는 빼고)이 거의 반대인지.</summary>
+    private static bool TurnsAround(Pose from, Pose to)
+    {
+        Vector3 before = from.look - from.position;
+        Vector3 after = to.look - to.position;
+        before.y = 0f;
+        after.y = 0f;
+        return Vector3.Angle(before, after) > TurnLimit;
     }
 
     /// <summary>지금 각도에서 바라보는 곳으로 천천히 다가간다 (amount 0~1: 남은 거리의 비율).</summary>
