@@ -290,6 +290,7 @@ public class PlayerBehave : MonoBehaviour
     private static readonly KeyCode[] MoveKeyB = { KeyCode.UpArrow, KeyCode.DownArrow, KeyCode.LeftArrow, KeyCode.RightArrow };
     private static readonly int[] MoveX = { 0, 0, -1, 1 };
     private static readonly int[] MoveZ = { 1, -1, 0, 0 };
+    private const float StairFadeTime = 0.8f;   // 계단을 쓰면 듣던 음악이 이만큼에 걸쳐 잦아든다(초)
     private const float TapMemory = 0.16f;      // 짧게 누른 키를 기억하는 시간(초)
 
     private readonly int[] _movePressOrder = new int[4];    // 누른 순서 (0: 누르고 있지 않다)
@@ -452,6 +453,7 @@ public class PlayerBehave : MonoBehaviour
             _trail.Clear();
             _prompt.SetVisible(false);
             SoundClips.Play(Sfx.Stairs, 1f, _isCave ? 1.1f : 0.85f);      // 동굴로 내려갈 때는 낮게, 집으로 올라올 때는 높게
+            SoundClips.instance.FadeOutBgm(StairFadeTime);
             if (_PlayerMove.GetPersistentEventCount() > 0) _PlayerMove.Invoke();
             else _setting.IsPlayerInCave();
             return true;
@@ -490,6 +492,7 @@ public class PlayerBehave : MonoBehaviour
     public void OnArrived(bool cave)
     {
         PassiveApply();
+        SoundClips.instance.EnterField(cave);
 
         _prompt.Rebuild(cave);
         _prompt.SetVisible(true);

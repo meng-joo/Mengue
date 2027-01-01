@@ -1,10 +1,17 @@
 ﻿using System.Collections;
+using DG.Tweening;
 using UnityEngine;
 
 public class SoundClips : MonoBehaviour
 {
     public static SoundClips instance;
 
+    [Tooltip("집에서 나오는 음악. 여러 곡이면 한 곡씩 골라 튼다")]
+    [SerializeField] public AudioClip[] _homeSound;
+    [Tooltip("동굴에서 나오는 음악. 여러 곡이면 한 곡씩 골라 튼다")]
+    [SerializeField] public AudioClip[] _caveSound;
+
+    [Tooltip("4: 좋은 등급의 뽑기, 5: 보통 등급의 뽑기 (두구두구). 0~3 은 2022년의 음악으로, 위의 둘이 비어 있을 때만 쓴다 (0·1 동굴, 2·3 집)")]
     [SerializeField] public AudioClip[] _backgroundSound;
     [SerializeField] public AudioClip _fightingSound;
     [SerializeField] public AudioClip _fightingBossSound;
@@ -19,6 +26,9 @@ public class SoundClips : MonoBehaviour
     // (예전에는 멈추지 않아 반복 코루틴이 계속 쌓였고, 오래된 코루틴이 나중에 깨어나 전투·상점 중에
     //  필드 음악으로 바꾸거나 재생 중인 곡을 처음부터 다시 틀곤 했다)
     private Coroutine _bgmRoutine;
+
+    private bool _inCave;
+    private float _bgmVolume;                   // 씬에서 정해 둔 크기. 잦아든 뒤에 이 값으로 되돌린다
 
     [SerializeField] public AudioSource _effectAudio;
     [SerializeField] public AudioSource _moveAudio;
@@ -37,13 +47,37 @@ public class SoundClips : MonoBehaviour
     private void Start()
     {
         _audioSource = GetComponent<AudioSource>();
+        _bgmVolume = _audioSource.volume;
         PlayFieldBgm();
     }
 
     #region 배경음 전환 (다른 스크립트는 문자열 코루틴 대신 이 메서드들을 부른다)
+    /// <summary>지금 있는 곳(집이나 동굴)의 음악을 튼다. 전투가 끝났을 때, 상점에서 나올 때.</summary>
     public void PlayFieldBgm()
     {
-        ChangeBgm(StartSound());
+        AudioClip[] songs = _inCave ? _caveSound : _homeSound;
+        if (songs == null || songs.Length == 0)
+        {
+            int first = _inCave ? 0 : 2;
+            songs = new[] { _backgroundSound[first], _backgroundSound[first + 1] };
+        }
+        ChangeBgm(StartSound(songs));
+    }
+
+    /// <summary>집이나 동굴에 도착했다. 있던 곳과 다르면 그곳의 음악으로 바꾼다.</summary>
+    public void EnterField(bool cave)
+    {
+        if (_inCave == cave) return;
+
+        _inCave = cave;
+        PlayFieldBgm();
+    }
+
+    /// <summary>계단을 쓴 순간: 듣던 음악이 잦아든다. 도착하면 EnterField 가 새 음악을 튼다.</summary>
+    public void FadeOutBgm(float time)
+    {
+        CancelBgm();
+        _audioSource.DOFade(0f, time).SetEase(Ease.InQuad).SetLink(gameObject).OnComplete(_audioSource.Pause);
     }
 
     public void PlayStoreBgm()
@@ -74,19 +108,25 @@ public class SoundClips : MonoBehaviour
             StopCoroutine(_bgmRoutine);
             _bgmRoutine = null;
         }
+
+        // 잦아들던 중이면 그만두고 크기를 되돌린다
+        _audioSource.DOKill();
+        _audioSource.volume = _bgmVolume;
     }
     #endregion
 
-    IEnumerator StartSound()
+    IEnumerator StartSound(AudioClip[] songs)
     {
         _audioSource.Pause();
 
+        int count = songs.Length;
+        int song = Random.Range(0, count);
         while (true)
         {
-            int _random = Random.Range(0, _backgroundSound.Length - 2);
-            _audioSource.clip = _backgroundSound[_random];
+            _audioSource.clip = songs[song];
             _audioSource.Play();
-            yield return Waits.Seconds(_backgroundSound[_random].length + 20);
+            yield return Waits.Seconds(songs[song].length + 20);
+            if (count > 1) song = (song + Random.Range(1, count)) % count;      // 방금 나온 곡은 잇달아 나오지 않는다
         }
     }
 

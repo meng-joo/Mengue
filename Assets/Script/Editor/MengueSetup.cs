@@ -22,6 +22,18 @@ public static class MengueSetup
     private const string BossPrefabPath = "Assets/Prefab/Boss.prefab";
     private const string BattleSkyboxPath = "Assets/Mat/SkyBox.mat";
 
+    // 집과 동굴의 음악. 비어 있을 때만 넣는다 (인스펙터에서 바꾼 음악은 그대로 둔다)
+    private static readonly string[] HomeSongs =
+    {
+        "Assets/Sound/home-repairs-hammer-saw-and-drill-by-prettysleepy-art-12354.mp3",
+        "Assets/Sound/intro-01-chiptune-c64-6581.mp3",
+    };
+    private static readonly string[] CaveSongs =
+    {
+        "Assets/Sound/neonon-109616.mp3",
+        "Assets/Sound/pixel-perfect-112527.mp3",
+    };
+
     /// <summary>
     /// 코드가 실행 중에 재질을 만들어 쓰는 셰이더 (Fx). 씬의 어떤 재질도 쓰지 않는 조합(소프트 파티클 끔)이
     /// 빌드에서 빠지지 않도록 "Always Included Shaders" 에 넣는다.
@@ -240,6 +252,14 @@ public static class MengueSetup
         Material battleSkybox = AssetDatabase.LoadAssetAtPath<Material>(BattleSkyboxPath);
         if (battleCamera != null && battleSkybox != null) SetReference(battleCamera, "battleSkybox", battleSkybox);
 
+        // 집과 동굴의 음악
+        SoundClips soundClips = Find<SoundClips>();
+        if (soundClips != null)
+        {
+            FillEmptyArray(soundClips, "_homeSound", HomeSongs);
+            FillEmptyArray(soundClips, "_caveSound", CaveSongs);
+        }
+
         // 꺼져 있던 매니저 오브젝트 (VS 연출, 효과음)
         Activate(scene, "Manager/EffectManager");
         Activate(scene, "Manager/EffectSoundManager");
@@ -424,6 +444,29 @@ public static class MengueSetup
         if (property.objectReferenceValue == value) return;
 
         property.objectReferenceValue = value;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        _changes++;
+    }
+
+    // 배열 필드가 비어 있으면 에셋들을 순서대로 넣는다. 이미 들어 있으면 그대로 둔다
+    private static void FillEmptyArray(Object target, string field, string[] paths)
+    {
+        SerializedObject serialized = new SerializedObject(target);
+        SerializedProperty property = serialized.FindProperty(field);
+        if (property == null || !property.isArray)
+        {
+            Debug.LogError("[Mengue] " + target.GetType().Name + " 에 " + field + " 배열이 없습니다.");
+            return;
+        }
+        if (property.arraySize > 0) return;
+
+        property.arraySize = paths.Length;
+        for (int i = 0; i < paths.Length; i++)
+        {
+            Object asset = AssetDatabase.LoadAssetAtPath<Object>(paths[i]);
+            if (asset == null) Debug.LogError("[Mengue] " + paths[i] + " 를 찾지 못했습니다.");
+            property.GetArrayElementAtIndex(i).objectReferenceValue = asset;
+        }
         serialized.ApplyModifiedPropertiesWithoutUndo();
         _changes++;
     }

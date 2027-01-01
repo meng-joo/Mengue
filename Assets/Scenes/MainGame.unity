@@ -1206,6 +1206,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 43f1aa1dcd4aa8841a5cd5497af87de7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _homeSound:
+  - {fileID: 8300000, guid: 21865d81a0adbdd4bb06409f0a5404ad, type: 3}
+  - {fileID: 8300000, guid: 73b39119a9d34134eb5bfb3a14db179a, type: 3}
+  _caveSound:
+  - {fileID: 8300000, guid: 5b684ceeb309b0c42a4b8462a17091e5, type: 3}
+  - {fileID: 8300000, guid: c09326c6217412f45a66db34df5c9e77, type: 3}
   _backgroundSound:
   - {fileID: 8300000, guid: c09326c6217412f45a66db34df5c9e77, type: 3}
   - {fileID: 8300000, guid: 5b684ceeb309b0c42a4b8462a17091e5, type: 3}
@@ -1224,10 +1230,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: d3f320ca8f06788499e18b3ed851b3e5, type: 3}
   - {fileID: 8300000, guid: 223ac2213ecc9ca4e86f3cea16d8d30b, type: 3}
   - {fileID: 8300000, guid: fcb5f538bcb2fad40bba6378c9a401bd, type: 3}
-  _extraSound:
-  - {fileID: 8300000, guid: a5f4b2794d11473428f256fd5de77665, type: 3}
-  - {fileID: 8300000, guid: e372b020c02246249a096e9c7615e838, type: 3}
-  - {fileID: 8300000, guid: 5ab7181004a073845821ff093e8b9e1c, type: 3}
   _effectAudio: {fileID: 310650369}
   _moveAudio: {fileID: 291106198}
 --- !u!1 &100352149
