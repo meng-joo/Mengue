@@ -357,7 +357,7 @@ public class SpecialTiles : MonoBehaviour
         if (boss.left <= 0f)
         {
             Vector3 at = new Vector3(boss.x, 0.2f, boss.z);
-            Fx.Dust(at, new Color(0.8f, 0.6f, 1f, 0.5f), 8, 1.6f, 0.45f, 0.6f);
+            Fx.Play(Fx.Clip.Poof, at + Vector3.up * 0.3f, ColorOf(Kind.Boss), 1.2f);
             Remove(boss);
             _bossTimer = GameBalance.BossTileInterval;
             ShowInfo("보스가 떠났다");
@@ -405,9 +405,8 @@ public class SpecialTiles : MonoBehaviour
         if (boss == null) return;
 
         Vector3 at = new Vector3(tile.x, 0.3f, bossZ);
-        Fx.Ring(at, ColorOf(Kind.Boss), 6f, 0.5f, true);
-        Fx.Stars(at, ColorOf(Kind.Boss), 12, 4f, 0.45f, 0.6f);
-        Fx.Flash(at, ColorOf(Kind.Boss), 4f, 0.16f);
+        Fx.Play(Fx.Clip.Bolt, at + Vector3.up * 1.2f, ColorOf(Kind.Boss), 2.6f);
+        Fx.Play(Fx.Clip.Dust, at, ColorOf(Kind.Boss), 2f, 0f, true);
 
         player.BeginEncounter(boss, PlayerBehave.Encounter.Challenge);
     }
@@ -482,7 +481,7 @@ public class SpecialTiles : MonoBehaviour
                 GameManager.AddMoney(money);
                 text = "대박! +$" + money;
                 size = 5.6f;
-                Fx.Stars(at, color, 16, 4.2f, 0.42f, 0.7f);
+                Fx.Chips(at, color, 8, 5f, 0.2f, 0.6f, Vector3.up, 60f);
                 break;
             }
             case 2:
@@ -502,9 +501,7 @@ public class SpecialTiles : MonoBehaviour
             }
         }
 
-        Fx.Stars(at, color, 7, 2.6f, 0.34f, 0.5f);
-        Fx.Ring(at, color, 2f, 0.35f, true);
-        Fx.Dust(at, new Color(1f, 1f, 1f, 0.3f), 5, 1.4f, 0.35f, 0.4f);
+        Fx.Play(Fx.Clip.Pickup, at, color, 1.3f);
         FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.6f), text, color, size, 0.9f, 1.1f);
         SoundClips.instance.PlayEffect(0, 0.9f, 1.2f);
 
@@ -553,8 +550,8 @@ public class SpecialTiles : MonoBehaviour
                 int money = Money(GameBalance.LuckJackpot);
                 GameManager.AddMoney(money);
                 result = "+$" + money;
-                Fx.Stars(at, ColorOf(Kind.Chest), 18, 4.5f, 0.45f, 0.8f);
-                Fx.Ring(at, good, 3.2f, 0.45f, true);
+                Fx.Play(Fx.Clip.Pickup, at, ColorOf(Kind.Chest), 1.8f);
+                Fx.Icon(PixelArt.Coin, at + Vector3.up * 0.9f, 1.6f);
                 SoundClips.instance.PlayEffect(0, 1f, 1.4f);
                 break;
             }
@@ -563,7 +560,7 @@ public class SpecialTiles : MonoBehaviour
                 int money = Money(GameBalance.LuckMoney);
                 GameManager.AddMoney(money);
                 result = "+$" + money;
-                Fx.Stars(at, good, 8, 2.8f, 0.36f, 0.5f);
+                Fx.Play(Fx.Clip.Pickup, at, ColorOf(Kind.Chest), 1.2f);
                 SoundClips.instance.PlayEffect(0, 0.9f, 1.15f);
                 break;
             }
@@ -572,20 +569,21 @@ public class SpecialTiles : MonoBehaviour
                 int before = run.health;
                 GameManager.Heal(GameManager.MaxHealth);
                 result = "체력 +" + (run.health - before);
-                Fx.Pluses(at, good, 8, 0.7f, 0.3f, 0.9f);
+                Fx.Play(Fx.Clip.Sparkle, at, good, 1.3f);
+                Fx.Icon(PixelArt.Plus, at + Vector3.up * 0.9f, 1.4f);
                 SoundClips.instance.PlayEffect(0, 0.8f, 0.9f);
                 break;
             }
             case 3:
                 result = "아무 일도 없었다";
-                Fx.Dust(at, new Color(1f, 1f, 1f, 0.3f), 6, 1.2f, 0.4f, 0.5f);
+                Fx.Play(Fx.Clip.Poof, at, new Color(0.7f, 0.7f, 0.72f, 1f), 0.9f);
                 break;
             case 4:
             {
                 int lost = Mathf.RoundToInt(run.money * GameBalance.LuckLoseRatio);
                 GameManager.AddMoney(-lost);
                 result = "-$" + lost;
-                Fx.Sparks(at, bad, 10, 4f, 0.16f, 0.4f);
+                Fx.Play(Fx.Clip.Spark, at, bad, 1.4f);
                 SoundClips.instance.PlayEffect(6, 0.7f, 0.8f);
                 break;
             }
@@ -594,8 +592,7 @@ public class SpecialTiles : MonoBehaviour
                 int before = run.health;
                 run.health = Mathf.Max(1, run.health - Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.LuckHurtRatio));
                 result = "체력 -" + (before - run.health);
-                Fx.Sparks(at, bad, 14, 5f, 0.18f, 0.45f);
-                Fx.Ring(at, bad, 2.6f, 0.4f, true);
+                Fx.Play(Fx.Clip.Claw, at, bad, 1.5f);
                 SoundClips.instance.PlayEffect(6, 0.8f, 0.7f);
                 break;
             }
@@ -685,8 +682,8 @@ public class SpecialTiles : MonoBehaviour
         if (claimed > 0)
         {
             Vector3 at = new Vector3(Setting.HomeQuestX, 0.4f, Setting.HomeQuestZ);
-            Fx.Stars(at, ColorOf(Kind.Quest), 12, 3.4f, 0.4f, 0.6f);
-            Fx.Ring(at, ColorOf(Kind.Quest), 2.6f, 0.4f, true);
+            Fx.Play(Fx.Clip.Pickup, at, ColorOf(Kind.Quest), 1.6f);
+            Fx.Icon(PixelArt.Scroll, at + Vector3.up * 0.9f, 1.4f);
             SoundClips.instance.PlayEffect(0, 1f, 1.25f);
             player._stateUI.UpdateStateText();
             SaveGame.Save();

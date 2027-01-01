@@ -1,0 +1,91 @@
+MENGUE - pixel effect strips (Assets/Resources/PixelFx)
+=======================================================
+
+The PNG strips in this folder are modified versions of effects from the two
+sources below. Each strip was cut down to a few frames, enlarged to chunky
+pixels, and reduced to one colour with three brightness steps; the game tints
+them at run time (see Assets/Script/Effect/Fx.cs).
+
+Keep this file with the game when it is distributed.
+
+
+1. pixelfx (https://pixelfx.io/effects/) - MIT License
+------------------------------------------------------
+
+Strips made from pixelfx sprite sheets:
+  slash.png   <- melee/sword-slash
+  cross.png   <- melee/double-slash
+  claw.png    <- melee/claw-swipe
+  thrust.png  <- melee/thrust
+  spark.png   <- impacts/blunt-hit
+  parry.png   <- impacts/parry
+  guard.png   <- impacts/shield-block
+  poof.png    <- spawn/poof
+  pickup.png  <- pickups/collect-burst
+  land.png    <- impacts/heavy-landing
+
+MIT License
+
+Copyright (c) 2026 Patch
+Copyright (c) 2026 Hugo Duprez
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Upstream notices (from https://pixelfx.io/licenses/):
+  Hugo Duprez - effects adapted from Sprite Fusion's open-source pixel art VFX
+  (https://www.spritefusion.com/pixel-art-vfx), Copyright (c) 2026 Hugo Duprez,
+  MIT License.
+  Hollow Crown - skill playback adapted from
+  https://github.com/rehan-remade/hollow-crown, Copyright (c) 2026 rehan-remade,
+  MIT License.
+
+
+2. 00GameDevs VFX Library (https://00gamedevs.com/) - MIT License
+------------------------------------------------------------------
+
+Strips made from 2D atlases exported from the library's effect pages:
+  burst.png    <- effects/fire-explosion
+  sparkle.png  <- effects/healing-field
+  bolt.png     <- effects/thunder-strike
+  dust.png     <- effects/shockwave
+
+The MIT License
+
+Copyright (c) 2026 00GameDevs (@00vchannel)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+The atlases were rendered by that site's Three.js based tool; only the
+rendered images are used here (no Three.js code is included in the game).

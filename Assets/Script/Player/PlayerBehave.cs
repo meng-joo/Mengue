@@ -351,8 +351,7 @@ public class PlayerBehave : MonoBehaviour
             _stateUI.UpdateStateText();
 
             Vector3 coin = new Vector3(GridX, 0.4f, GridZ);
-            Fx.Stars(coin, ThemeColor, 5, 2.2f, 0.32f, 0.4f);
-            Fx.Ring(coin, ThemeColor, 1.3f, 0.3f, true);
+            Fx.Play(Fx.Clip.Pickup, coin, ThemeColor);
             FloatingText.Spawn(coin + new Vector3(0f, 0.6f, 0.5f), $"+${GameManager.CoinValue}", ThemeColor, 3.6f, 0.7f, 0.7f);
 
             if (GameManager.ReachedGoal)
@@ -550,8 +549,7 @@ public class PlayerBehave : MonoBehaviour
             Color red = new Color(1f, 0.25f, 0.25f, 1f);
             FloatingText.Spawn(me + markPoint, "!", red, 13f, 0.4f, 0.9f);
             FloatingText.Spawn(me + wordPoint, "들켰다!", red, 6f, 0.25f, 0.9f);
-            Fx.Ring(me + Vector3.up * 0.3f, red, 3.2f, 0.45f, true);
-            Fx.Sparks(me + Vector3.up * 0.3f, red, 10, 5f, 0.16f, 0.35f);
+            Fx.Play(Fx.Clip.Spark, me + Vector3.up * 0.4f, red, 1.8f);
         }
         else if (_challenge)
         {
@@ -559,7 +557,7 @@ public class PlayerBehave : MonoBehaviour
             float foeSide = toFoe.z < -0.5f ? -1f : 1f;
             FloatingText.Spawn(foe + new Vector3(0f, 1.2f, (1.05f + enemy.BodyRadius) * foeSide), "!!", enemy.ThemeColor, 12f, 0.4f, 0.9f);
             FloatingText.Spawn(me + wordPoint, "도전!", ThemeColor, 6f, 0.25f, 0.9f);
-            Fx.Ring(foe + Vector3.up * 0.3f, enemy.ThemeColor, 3.2f + enemy.BodyRadius * 2f, 0.45f, true);
+            Fx.Play(Fx.Clip.Bolt, foe + Vector3.up * 1.2f, enemy.ThemeColor, 2.4f);
         }
         else
         {
@@ -568,8 +566,7 @@ public class PlayerBehave : MonoBehaviour
             float foeSide = toFoe.z < -0.5f ? -1f : 1f;
             FloatingText.Spawn(foe + new Vector3(0f, 1.2f, (1.05f + enemy.BodyRadius) * foeSide), "?!", Color.white, 12f, 0.4f, 0.9f);
             FloatingText.Spawn(me + wordPoint, "기습!", ThemeColor, 6f, 0.25f, 0.9f);
-            Fx.Ring(foe + Vector3.up * 0.3f, ThemeColor, 3.2f + enemy.BodyRadius * 2f, 0.45f, true);
-            Fx.Stars(foe + Vector3.up * 0.5f, ThemeColor, 8, 3f, 0.4f, 0.5f);
+            Fx.Play(Fx.Clip.Spark, foe + Vector3.up * 0.4f, ThemeColor, 1.8f + enemy.BodyRadius);
         }
 
         SoundClips.instance.EffectSound(6);

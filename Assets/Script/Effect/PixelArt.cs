@@ -13,6 +13,17 @@ public static class PixelArt
     private static Sprite _question;
     private static Sprite _skull;
     private static Sprite _scroll;
+    private static Sprite _sword;
+    private static Sprite _shield;
+    private static Sprite _plus;
+    private static Sprite _drop;
+    private static Sprite _poison;
+    private static Sprite _spike;
+    private static Sprite _bubble;
+    private static Sprite _dash;
+    private static Sprite _crown;
+    private static Sprite _star;
+    private static Sprite _up;
 
     public static Sprite Make(string[] rows, params Color[] palette)
     {
@@ -203,6 +214,253 @@ public static class PixelArt
                 }, new Color(0.55f, 0.25f, 0.38f, 1f), new Color(1f, 0.9f, 0.93f, 1f));
             }
             return _scroll;
+        }
+    }
+    #endregion
+
+    #region 이펙트의 아이콘 (BattleFx 가 Fx.Icon 으로 띄운다)
+    /// <summary>반격 (칼).</summary>
+    public static Sprite Sword
+    {
+        get
+        {
+            if (_sword == null)
+            {
+                _sword = Make(new[]
+                {
+                    "......11",
+                    ".....112",
+                    "....112.",
+                    "...112..",
+                    "3.112...",
+                    "3312....",
+                    ".433....",
+                    "4..3....",
+                }, new Color(0.95f, 0.97f, 1f, 1f), new Color(0.55f, 0.65f, 0.8f, 1f), new Color(1f, 0.8f, 0.2f, 1f), new Color(0.5f, 0.3f, 0.12f, 1f));
+            }
+            return _sword;
+        }
+    }
+
+    /// <summary>완벽한 패링 (방패).</summary>
+    public static Sprite Shield
+    {
+        get
+        {
+            if (_shield == null)
+            {
+                _shield = Make(new[]
+                {
+                    "1111111",
+                    "1223221",
+                    "1223221",
+                    "1333331",
+                    "1223221",
+                    ".12321.",
+                    "..121..",
+                    "...1...",
+                }, new Color(0.75f, 0.9f, 1f, 1f), new Color(0.25f, 0.5f, 0.95f, 1f), new Color(1f, 1f, 1f, 1f));
+            }
+            return _shield;
+        }
+    }
+
+    /// <summary>회복 (초록 십자).</summary>
+    public static Sprite Plus
+    {
+        get
+        {
+            if (_plus == null)
+            {
+                _plus = Make(new[]
+                {
+                    "..111..",
+                    "..121..",
+                    "1112111",
+                    "1222221",
+                    "1112111",
+                    "..121..",
+                    "..111..",
+                }, new Color(0.1f, 0.45f, 0.2f, 1f), new Color(0.45f, 1f, 0.55f, 1f));
+            }
+            return _plus;
+        }
+    }
+
+    /// <summary>피의 갈망 (핏방울).</summary>
+    public static Sprite Drop
+    {
+        get
+        {
+            if (_drop == null)
+            {
+                _drop = Make(new[]
+                {
+                    "...1...",
+                    "..121..",
+                    "..121..",
+                    ".12221.",
+                    "1232221",
+                    "1322221",
+                    ".12221.",
+                    "..111..",
+                }, new Color(0.5f, 0.05f, 0.1f, 1f), new Color(1f, 0.25f, 0.3f, 1f), new Color(1f, 0.7f, 0.7f, 1f));
+            }
+            return _drop;
+        }
+    }
+
+    /// <summary>독 (보라색 방울과 거품).</summary>
+    public static Sprite Poison
+    {
+        get
+        {
+            if (_poison == null)
+            {
+                _poison = Make(new[]
+                {
+                    "...1....3",
+                    "..121....",
+                    "..121..3.",
+                    ".12221...",
+                    "1232221..",
+                    "1322221.3",
+                    ".12221...",
+                    "..111....",
+                }, new Color(0.3f, 0.1f, 0.45f, 1f), new Color(0.75f, 0.4f, 1f, 1f), new Color(0.9f, 0.75f, 1f, 1f));
+            }
+            return _poison;
+        }
+    }
+
+    /// <summary>가시 갑옷 (가시).</summary>
+    public static Sprite Spike
+    {
+        get
+        {
+            if (_spike == null)
+            {
+                _spike = Make(new[]
+                {
+                    "...1...",
+                    ".1.1.1.",
+                    "..121..",
+                    "1122211",
+                    "..121..",
+                    ".1.1.1.",
+                    "...1...",
+                }, new Color(0.55f, 1f, 0.6f, 1f), new Color(0.1f, 0.5f, 0.2f, 1f));
+            }
+            return _spike;
+        }
+    }
+
+    /// <summary>비눗방울.</summary>
+    public static Sprite Bubble
+    {
+        get
+        {
+            if (_bubble == null)
+            {
+                _bubble = Make(new[]
+                {
+                    "..1111..",
+                    ".1....1.",
+                    "1..22..1",
+                    "1.2....1",
+                    "1......1",
+                    "1......1",
+                    ".1....1.",
+                    "..1111..",
+                }, new Color(0.55f, 0.92f, 1f, 1f), new Color(1f, 1f, 1f, 1f));
+            }
+            return _bubble;
+        }
+    }
+
+    /// <summary>뺀질이 (바람 줄).</summary>
+    public static Sprite Dash
+    {
+        get
+        {
+            if (_dash == null)
+            {
+                _dash = Make(new[]
+                {
+                    "..1111111",
+                    ".........",
+                    "111111...",
+                    ".........",
+                    "...111111",
+                }, new Color(0.8f, 0.95f, 1f, 1f));
+            }
+            return _dash;
+        }
+    }
+
+    /// <summary>데미갓 (왕관).</summary>
+    public static Sprite Crown
+    {
+        get
+        {
+            if (_crown == null)
+            {
+                _crown = Make(new[]
+                {
+                    "1...1...1",
+                    "1..121..1",
+                    "12.121.21",
+                    "121222121",
+                    "122222221",
+                    "123232321",
+                    "111111111",
+                }, new Color(0.6f, 0.4f, 0.05f, 1f), new Color(1f, 0.8f, 0.2f, 1f), new Color(1f, 0.3f, 0.3f, 1f));
+            }
+            return _crown;
+        }
+    }
+
+    /// <summary>치명타 (반짝이는 별).</summary>
+    public static Sprite Star
+    {
+        get
+        {
+            if (_star == null)
+            {
+                _star = Make(new[]
+                {
+                    "...1...",
+                    "...1...",
+                    "..121..",
+                    "1122211",
+                    "..121..",
+                    "...1...",
+                    "...1...",
+                }, new Color(1f, 0.8f, 0.2f, 1f), new Color(1f, 1f, 1f, 1f));
+            }
+            return _star;
+        }
+    }
+
+    /// <summary>강강약약 (위로 솟는 화살).</summary>
+    public static Sprite Up
+    {
+        get
+        {
+            if (_up == null)
+            {
+                _up = Make(new[]
+                {
+                    "...1...",
+                    "..121..",
+                    ".12.21.",
+                    "12.1.21",
+                    "..121..",
+                    ".12.21.",
+                    "12...21",
+                }, new Color(0.45f, 0.65f, 1f, 1f), new Color(1f, 1f, 1f, 1f));
+            }
+            return _up;
         }
     }
     #endregion

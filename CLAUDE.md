@@ -57,18 +57,20 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
   - `Data/` — `GameBalance`(공식·상수), `RunData`(한 판의 상태), `ItemInfo`(아이템 번호), `EnemyDataSO`,
     `Quests`(의뢰), `CaveEvents`(이벤트 칸의 글과 선택지)
   - `Player/`, `Enemy/`, `UI/`, `Sound/` — 게임 본체. `GameManager`, `Setting`, `SpecialTiles`, `RandomGacha`는 `Script/` 바로 아래
-  - `Effect/` — 코드로 만드는 연출. `Fx`(도형·파티클), `BattleFx`(전투 이펙트 묶음), `FloatingText`(떠오르는 글자),
-    `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛)
+  - `Effect/` — 연출. `Fx`(픽셀 이펙트: 클립·아이콘·조각), `BattleFx`(전투 이펙트 묶음), `PixelArt`(글자로 그린 아이콘),
+    `FloatingText`(떠오르는 글자), `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛)
   - `System/` — 편의 기능 (일시정지, 화면 옵션, 전투 속도, 저장·이어하기)
   - `Util/` — `Waits`, `Pace`, `Josa`(을/를 붙이기)
   - `Rendering/` — URP 용 후처리 (`MengueBloom`, `MengueVignette`, `MenguePostFeature`)
-  - `Editor/` — `MengueSetup` (에디터 메뉴 "Mengue")
+  - `Editor/` — `MengueSetup` (에디터 메뉴 "Mengue"), `PixelFxImport` (픽셀 이펙트 그림의 들여오기 설정)
 - `Assets/So/` — 플레이어·적의 처음 값과 성장 값 (ScriptableObject)
 - `Assets/Scenes/` — Start, MainGame, END
 - `Assets/Settings/` — URP 에셋(`Mengue_URP`), 렌더러(`Mengue_URP_Renderer`), 후처리 프로필(`Mengue_PostProcess`)
 - `Assets/Shader/` — Built-in 때와 같은 화면을 내기 위한 전용 셰이더
 - `Assets/Prefab/`, `Assets/Mat/`, `Assets/Font/`, `Assets/Sound/`, `Assets/Image/` — 직접 만든 에셋
+- `Assets/Resources/PixelFx/` — 픽셀 이펙트의 프레임 띠 14장 + `NOTICE.txt` (출처와 MIT 라이선스 글. **게임을 배포할 때 함께 나가야 한다**)
 - `Tools/balance_sim.py` — 밸런스 시뮬레이터 (Unity와 무관한 파이썬 스크립트)
+- `Tools/pixelfx_build.py`, `pixelfx_clips.py` — 받은 이펙트 그림을 게임용 띠로 깎는 도구 (Pillow 필요. 쓰는 법은 파일 머리말)
 - 수정 금지(에셋 스토어 원본): `48 Particle Effect Pack`, `DavePixel`, `DinV`, `Hovl Studio`, `SimpleFX`,
   `Travis Game Assets`, `TextMesh Pro`, `Plugins/Demigiant`
 
@@ -155,7 +157,19 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - 전투 진행은 `SkillUI`의 코루틴 한 줄기다 (플레이어 행동 → 적 차례 → 다음 턴). 턴 여부는 `SkillUI`가 들고 있다.
   적의 차례에는 `ParryUI`(고리)가 입력을 받고 결과(Perfect/Good/Miss)에 따라 피해와 반격이 정해진다
 - 전투 연출: 플레이어 공격은 칼 없이 제자리 점프 → 내려찍기(`BattleActor.JumpSlam`) + `BattleFx` 의 이펙트
-  (기본·치명타·아이템 효과마다 다르다). 이펙트는 전부 코드로 만든 도형과 파티클이다 (`Fx`. 외부 에셋 없음)
+  (기본·치명타·아이템 효과마다 다르다)
+- **픽셀 이펙트 (`Fx`)**: 조잡한 옛날 게임의 느낌. 규칙 네 가지 — 굵은 픽셀(흐리게 늘리지 않는다), 서서히 사라지지 않는다,
+  크기는 계단처럼 바뀐다, 움직이는 그림은 1초에 12장. 화소 하나의 굵기는 `Fx.Pixel`(0.075) 로 맞춘다. 재료는 세 가지다
+  - 클립 `Fx.Play(Fx.Clip.X, 위치, 색, 배율, 각도, 바닥에 눕힘)`: `Resources/PixelFx` 의 띠(정사각형 칸이 가로로 늘어선 그림)를 한 번 튼다.
+    띠는 밝기 3단계의 단색이고 색은 부를 때 입힌다. 원본은 pixelfx.io 10종 + 00gamedevs.com 4종 (둘 다 MIT. `NOTICE.txt`)
+  - 아이콘 `Fx.Icon(PixelArt.X, 위치, 배율)`: 무슨 일인지 알려 주는 작은 그림이 톡 튀어나온다. 어느 카메라에서든 화면에서 같은 크기다
+  - 조각 `Fx.Chips / Floaters / Bolt / Ring / Stars / Pluses / Dust`: 네모난 픽셀 몇 개, 픽셀 고리·별·십자
+  - `BattleFx` 의 이펙트 하나는 **클립 한 장 + 아이콘 + 조각 몇 개**로만 만든다 (고리·불똥·번쩍임을 겹겹이 쌓지 않는다).
+    클립은 몸에 가려지지 않게 카메라 쪽으로 당겨 놓고(`Front`), 아이콘은 적의 것은 화면 오른쪽·내 것은 왼쪽에 둔다(`Beside`. 머리 위는 숫자 자리)
+  - 클립을 늘리려면: 띠를 만들어 `Resources/PixelFx` 에 넣고(`Tools/pixelfx_build.py`) → `Fx.Clip` 과 `Fx.ClipFiles` 에 같은 순서로 추가 → `NOTICE.txt` 에 출처.
+    그 폴더의 그림은 `PixelFxImport` 가 설정을 맞춘다 (Point, 압축 없음, 밉맵 없음, 크기 그대로. 이 중 하나라도 어긋나면 프레임이 뭉개지거나 밀린다)
+  - `Fx.Shape` 의 Dot·Ring·Star·Slash·Plus 도 굵은 픽셀이다 (패링의 고리와 가운데 빛 `ParryUI` 가 이 그림을 쓴다. Dot 은 한 칸 걸러 칠한 원).
+    Square·Frame 은 바닥 칸의 빛이라 부드러운 그대로다
 - `BattleCamera`: 각도는 `Shot`(Wide 어깨 너머 / High 위 / Side 옆 / EnemyFocus / PlayerFocus / Clash 적의 차례) 으로 고른다 (`Cut`, `Blend`).
   전투 화면은 위(적의 체력)와 아래(대사·스킬 창)가 UI 로 덮여서, 바라보는 곳이 화면 한가운데가 아니라 **남은 부분(무대)의 가운데**에 오도록
   카메라를 돌린다 (`StageCenterX/Y`). 둘을 함께 보는 각도는 정해 둔 자리에서 `WideDistance` 배만큼 물러나 있다 (캐릭터가 작게, 맵이 넓게).

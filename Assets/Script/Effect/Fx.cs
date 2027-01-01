@@ -1,38 +1,64 @@
-﻿using TMPro;
+﻿using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// 코드로만 만드는 이펙트. 그림(점, 고리, 별, 네모, 초승달, 십자)도 재질도 파티클도 실행 중에 만들기 때문에
-/// 에셋 파일이 없다. 모양은 전부 이 게임에서 직접 그린 것이라 저작권 걱정 없이 쓸 수 있다.
+/// 픽셀 이펙트. 조잡한 옛날 게임처럼 보이게 하는 규칙 네 가지를 지킨다.
+///   1. 그림은 굵은 픽셀 (흐리게 늘리지 않는다)
+///   2. 서서히 사라지지 않는다 (있다가 없어진다)
+///   3. 크기는 계단처럼 뚝뚝 바뀐다
+///   4. 움직이는 그림은 1초에 12장
 ///
-/// 쓰는 법: Fx.Sparks(위치, 색, 개수, 속도) 처럼 한 번 부르면 그 자리에 튀고 사라진다.
-/// 파티클은 종류마다 하나씩 만들어 둔 것에 Emit 으로 끼워 넣으므로, 부를 때마다 오브젝트가 생기지 않는다.
+/// 세 가지로 이루어진다.
+///   - 클립(Play): 프레임 여러 장이 이어지는 그림. Assets/Resources/PixelFx 의 띠(한 줄에 프레임이 늘어선 그림)를 읽는다.
+///     밝기 3단계의 단색이고, 색은 부를 때 입힌다. 출처와 라이선스는 그 폴더의 NOTICE.txt
+///   - 아이콘(Icon): 무슨 일이 일어났는지 알려 주는 작은 그림 (PixelArt). 화면에서 늘 같은 크기로 톡 튀어나온다
+///   - 조각(Chips 등): 네모난 픽셀 몇 개
 /// 전투에 쓰는 묶음(타격, 회복, 패링...)은 BattleFx 에 있다.
 /// </summary>
 public static class Fx
 {
     public enum Shape { Dot, Ring, Star, Square, Frame, Slash, Plus }
 
-    private const int TextureSize = 64;
+    /// <summary>프레임이 이어지는 그림. 순서는 ClipFiles 와 같다.</summary>
+    public enum Clip { Slash, Cross, Claw, Thrust, Spark, Parry, Guard, Poof, Pickup, Land, Burst, Sparkle, Bolt, Dust }
+
+    /// <summary>이펙트의 화소 하나가 월드에서 차지하는 크기 (배율 1일 때). 클립·아이콘·조각이 같은 굵기로 보이게 한다.</summary>
+    public const float Pixel = 0.075f;
+
+    private const float ClipFps = 12f;
     private const int ShapeCount = 7;
+
+    private static readonly string[] ClipFiles =
+    {
+        "slash", "cross", "claw", "thrust", "spark", "parry", "guard", "poof", "pickup", "land", "burst", "sparkle", "bolt", "dust",
+    };
 
     private static Texture2D[] _textures;
     private static Sprite[] _sprites;
     private static Material[] _additive;
     private static Material[] _blended;
+    private static Texture2D _chipTexture;
+    private static Material _chipMaterial;
     private static TMP_FontAsset _font;
 
+    private static Texture2D[] _clipTextures;
+    private static int[] _clipCells;            // 한 프레임의 한 변 (화소)
+    private static int[] _clipFrames;
+    private static bool[] _clipMissing;
+
     private static Transform _root;
-    private static ParticleSystem _sparks;      // 속도 방향으로 늘어나는 불똥
-    private static ParticleSystem _dots;        // 둥근 빛 알갱이
-    private static ParticleSystem _stars;       // 반짝이는 별
-    private static ParticleSystem _rings;       // 카메라를 보는 고리 (퍼지는 충격파)
+    private static ParticleSystem[] _clipSystems;                   // [클립 x 2 + (바닥에 눕힘 ? 1 : 0)]
+    private static Dictionary<Texture, ParticleSystem> _iconSystems;
+    private static ParticleSystem _chips;       // 튀는 네모 조각
+    private static ParticleSystem _floaters;    // 천천히 떠오르는 네모 조각
+    private static ParticleSystem _stars;       // 픽셀 별
+    private static ParticleSystem _rings;       // 카메라를 보는 고리
     private static ParticleSystem _groundRings; // 바닥에 누운 고리
-    private static ParticleSystem _flashes;     // 순간 번쩍임
+    private static ParticleSystem _flashes;     // 한순간 번쩍이는 원
     private static ParticleSystem _slashes;     // 베는 자국
-    private static ParticleSystem _pluses;      // 회복 십자
-    private static ParticleSystem _dust;        // 먼지 (더하지 않고 섞는다)
-    private static ParticleSystem _bolts;       // 한 곳에서 다른 곳으로 날아가는 빛줄기
+    private static ParticleSystem _pluses;      // 떠오르는 십자
+    private static ParticleSystem _bolts;       // 한 곳에서 다른 곳으로 날아가는 조각
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -41,8 +67,13 @@ public static class Fx
         _sprites = null;
         _additive = null;
         _blended = null;
+        _chipTexture = null;
+        _chipMaterial = null;
         _font = null;
+        _clipTextures = null;
         _root = null;
+        _clipSystems = null;
+        _iconSystems = null;
     }
 
     #region 그림, 재질, 글꼴
@@ -59,26 +90,27 @@ public static class Fx
         int i = (int)shape;
         if (_sprites[i] == null)
         {
-            _sprites[i] = UnityEngine.Sprite.Create(_textures[i], new Rect(0, 0, TextureSize, TextureSize), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            int size = _textures[i].width;
+            _sprites[i] = UnityEngine.Sprite.Create(_textures[i], new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
         }
         return _sprites[i];
     }
 
-    /// <summary>빛을 더하는 재질 (밝은 이펙트). 여러 곳이 함께 쓰므로 값을 바꾸지 말 것. 색은 정점 색이나 MaterialPropertyBlock 으로.</summary>
+    /// <summary>빛을 더하는 재질 (바닥 칸의 빛). 여러 곳이 함께 쓰므로 값을 바꾸지 말 것. 색은 정점 색이나 MaterialPropertyBlock 으로.</summary>
     public static Material Additive(Shape shape)
     {
         EnsureAssets();
         return _additive[(int)shape];
     }
 
-    /// <summary>반투명으로 섞는 재질 (먼지, 바닥 표시).</summary>
+    /// <summary>그림 그대로 덮어 그리는 재질 (픽셀 이펙트, 바닥 표시).</summary>
     public static Material Blended(Shape shape)
     {
         EnsureAssets();
         return _blended[(int)shape];
     }
 
-    /// <summary>그림 하나를 반투명으로 그리는 재질을 새로 만든다 (바닥에 놓는 아이콘).</summary>
+    /// <summary>그림 하나를 덮어 그리는 재질을 새로 만든다 (바닥에 놓는 아이콘, 클립).</summary>
     public static Material NewBlended(Texture2D texture, string name)
     {
         Shader blended = Shader.Find("Mengue/Particles/Alpha Blended");
@@ -98,7 +130,7 @@ public static class Fx
 
     private static void EnsureAssets()
     {
-        if (_textures != null && _textures[0] != null && _additive[0] != null) return;
+        if (_textures != null && _textures[0] != null && _additive[0] != null && _chipMaterial != null) return;
 
         _textures = new Texture2D[ShapeCount];
         _sprites = new Sprite[ShapeCount];
@@ -116,6 +148,15 @@ public static class Fx
             _additive[i] = NewMaterial(additive, _textures[i], "Fx_" + (Shape)i + "_Add");
             _blended[i] = NewMaterial(blended, _textures[i], "Fx_" + (Shape)i + "_Blend");
         }
+
+        // 네모 조각: 흰 화소 하나
+        _chipTexture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        _chipTexture.name = "Fx_Chip";
+        _chipTexture.hideFlags = HideFlags.DontSave;
+        _chipTexture.filterMode = FilterMode.Point;
+        _chipTexture.SetPixel(0, 0, Color.white);
+        _chipTexture.Apply(false, true);
+        _chipMaterial = NewMaterial(blended, _chipTexture, "Fx_Chip");
     }
 
     private static Material NewMaterial(Shader shader, Texture2D texture, string name)
@@ -132,24 +173,48 @@ public static class Fx
         return material;
     }
 
+    // 바닥 칸 표시(네모, 테두리)는 부드러운 빛 그대로 두고, 나머지는 굵은 픽셀로 그린다
+    private static bool IsSmooth(Shape shape)
+    {
+        return shape == Shape.Square || shape == Shape.Frame;
+    }
+
+    private static int Resolution(Shape shape)
+    {
+        switch (shape)
+        {
+            case Shape.Dot: return 20;
+            case Shape.Ring: return 40;
+            case Shape.Star: return 7;
+            case Shape.Slash: return 24;
+            case Shape.Plus: return 7;
+        }
+        return 64;
+    }
+
     private static Texture2D Draw(Shape shape)
     {
-        Texture2D texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false);
+        int size = Resolution(shape);
+        bool smooth = IsSmooth(shape);
+
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
         texture.name = "Fx_" + shape;
         texture.hideFlags = HideFlags.DontSave;
         texture.wrapMode = TextureWrapMode.Clamp;
-        texture.filterMode = FilterMode.Bilinear;
+        texture.filterMode = smooth ? FilterMode.Bilinear : FilterMode.Point;
 
-        Color32[] pixels = new Color32[TextureSize * TextureSize];
-        for (int py = 0; py < TextureSize; py++)
+        Color32[] pixels = new Color32[size * size];
+        for (int py = 0; py < size; py++)
         {
-            for (int px = 0; px < TextureSize; px++)
+            for (int px = 0; px < size; px++)
             {
                 // 가운데가 (0, 0), 가장자리가 ±1
-                float x = (px + 0.5f) / TextureSize * 2f - 1f;
-                float y = (py + 0.5f) / TextureSize * 2f - 1f;
-                byte alpha = (byte)Mathf.RoundToInt(Mathf.Clamp01(Alpha(shape, x, y)) * 255f);
-                pixels[py * TextureSize + px] = new Color32(255, 255, 255, alpha);
+                float x = (px + 0.5f) / size * 2f - 1f;
+                float y = (py + 0.5f) / size * 2f - 1f;
+                byte alpha = smooth
+                    ? (byte)Mathf.RoundToInt(Mathf.Clamp01(Alpha(shape, x, y)) * 255f)
+                    : (byte)(Solid(shape, x, y, px, py) ? 255 : 0);
+                pixels[py * size + px] = alpha == 0 && !smooth ? new Color32(0, 0, 0, 0) : new Color32(255, 255, 255, alpha);
             }
         }
         texture.SetPixels32(pixels);
@@ -157,52 +222,46 @@ public static class Fx
         return texture;
     }
 
+    // 부드러운 모양 (바닥 칸)
     private static float Alpha(Shape shape, float x, float y)
+    {
+        float box = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
+        if (shape == Shape.Square)
+        {
+            // 가장자리가 더 밝은 네모
+            float edge = Mathf.Clamp01((0.96f - box) / 0.08f);
+            return edge * Mathf.Lerp(0.38f, 1f, box * box);
+        }
+        return Mathf.Clamp01(1f - Mathf.Abs(box - 0.84f) / 0.09f);
+    }
+
+    // 픽셀 모양: 그 화소를 칠할지 말지
+    private static bool Solid(Shape shape, float x, float y, int px, int py)
     {
         float r = Mathf.Sqrt(x * x + y * y);
         float ax = Mathf.Abs(x);
         float ay = Mathf.Abs(y);
-        float box = Mathf.Max(ax, ay);
 
         switch (shape)
         {
             case Shape.Dot:
-            {
-                float a = Mathf.Clamp01(1f - r);
-                return a * a;
-            }
+                // 한 칸 걸러 한 칸만 칠한 원 (옛날 게임의 반투명). 패링의 가운데 빛과 번쩍임에 쓴다
+                return r <= 0.94f && ((px + py) & 1) == 0;
             case Shape.Ring:
-                return Mathf.Clamp01(1f - Mathf.Abs(r - 0.8f) / 0.13f) * Mathf.Clamp01((1f - r) / 0.06f);
+                return Mathf.Abs(r - 0.82f) <= 0.1f;
             case Shape.Star:
-            {
-                // 가로세로로 뾰족한 네 갈래 별 + 가운데 빛
-                float arms = Mathf.Clamp01(1f - 26f * ax * ay - 0.9f * r);
-                float core = Mathf.Clamp01(1f - r * 2.6f);
-                return Mathf.Max(arms, core * core) * Mathf.Clamp01((1f - box) / 0.1f);
-            }
-            case Shape.Square:
-            {
-                // 가장자리가 더 밝은 네모 (바닥 칸 표시)
-                float edge = Mathf.Clamp01((0.96f - box) / 0.08f);
-                return edge * Mathf.Lerp(0.38f, 1f, box * box);
-            }
-            case Shape.Frame:
-                return Mathf.Clamp01(1f - Mathf.Abs(box - 0.84f) / 0.09f);
+                // 가운데 마름모 + 가로세로로 뻗은 한 줄
+                return ax + ay <= 0.6f || (Mathf.Min(ax, ay) < 0.12f && Mathf.Max(ax, ay) <= 1f);
             case Shape.Slash:
             {
-                // 큰 원에서 오른쪽으로 밀린 원을 뺀 초승달. 양 끝으로 갈수록 가늘고 흐려진다
-                float outer = Mathf.Clamp01((0.95f - r) / 0.05f);
+                // 큰 원에서 오른쪽으로 밀린 원을 뺀 초승달
                 float dx = x - 0.3f;
-                float inner = Mathf.Clamp01((Mathf.Sqrt(dx * dx + y * y) - 0.82f) / 0.12f);
-                return outer * inner * Mathf.Clamp01(1.15f - ay * 1.1f);
+                return r <= 0.95f && Mathf.Sqrt(dx * dx + y * y) >= 0.88f && ay <= 0.86f;
             }
             case Shape.Plus:
-            {
-                float bar = Mathf.Min(ax, ay);
-                return Mathf.Clamp01((0.24f - bar) / 0.06f) * Mathf.Clamp01((0.82f - box) / 0.06f);
-            }
+                return Mathf.Min(ax, ay) < 0.3f && Mathf.Max(ax, ay) <= 1f;
         }
-        return 0f;
+        return false;
     }
     #endregion
 
@@ -213,21 +272,41 @@ public static class Fx
 
         EnsureAssets();
         _root = new GameObject("__Fx").transform;
+        _clipSystems = new ParticleSystem[ClipFiles.Length * 2];
+        _iconSystems = new Dictionary<Texture, ParticleSystem>();
 
-        _sparks = NewSystem("Sparks", Additive(Shape.Dot), ParticleSystemRenderMode.Stretch, 1.6f, 0.1f, true);
-        _dots = NewSystem("Dots", Additive(Shape.Dot), ParticleSystemRenderMode.Billboard, 0f, 0.08f, true);
-        _stars = NewSystem("Stars", Additive(Shape.Star), ParticleSystemRenderMode.Billboard, 0f, 0.06f, true);
-        _rings = NewSystem("Rings", Additive(Shape.Ring), ParticleSystemRenderMode.Billboard, 0f, 0f, false);
-        _groundRings = NewSystem("GroundRings", Additive(Shape.Ring), ParticleSystemRenderMode.HorizontalBillboard, 0f, 0f, false);
-        _flashes = NewSystem("Flashes", Additive(Shape.Dot), ParticleSystemRenderMode.Billboard, 0f, 0f, true);
-        _slashes = NewSystem("Slashes", Additive(Shape.Slash), ParticleSystemRenderMode.Billboard, 0f, 0f, false);
-        _pluses = NewSystem("Pluses", Additive(Shape.Plus), ParticleSystemRenderMode.Billboard, -0.25f, 0.03f, true);
-        _dust = NewSystem("Dust", Blended(Shape.Dot), ParticleSystemRenderMode.Billboard, -0.05f, 0.1f, false);
-        _bolts = NewSystem("Bolts", Additive(Shape.Dot), ParticleSystemRenderMode.Stretch, 0f, 0f, true);
+        // 크기가 계단처럼 바뀐다: 조각은 작아지다 사라지고, 고리는 세 번에 걸쳐 커진다
+        AnimationCurve shrink = Steps(1f, 1f, 1f, 0.5f);
+        AnimationCurve grow = Steps(0.4f, 0.7f, 1f);
+        AnimationCurve hold = Steps(1f);
+
+        _chips = NewSystem("Chips", _chipMaterial, ParticleSystemRenderMode.Billboard, 1.6f, 0.1f, shrink);
+        _floaters = NewSystem("Floaters", _chipMaterial, ParticleSystemRenderMode.Billboard, -0.12f, 0.06f, shrink);
+        _stars = NewSystem("Stars", Blended(Shape.Star), ParticleSystemRenderMode.Billboard, 0f, 0.08f, shrink);
+        _rings = NewSystem("Rings", Blended(Shape.Ring), ParticleSystemRenderMode.Billboard, 0f, 0f, grow);
+        _groundRings = NewSystem("GroundRings", Blended(Shape.Ring), ParticleSystemRenderMode.HorizontalBillboard, 0f, 0f, grow);
+        _flashes = NewSystem("Flashes", Additive(Shape.Dot), ParticleSystemRenderMode.Billboard, 0f, 0f, hold);
+        _slashes = NewSystem("Slashes", Blended(Shape.Slash), ParticleSystemRenderMode.Billboard, 0f, 0f, hold);
+        _pluses = NewSystem("Pluses", Blended(Shape.Plus), ParticleSystemRenderMode.Billboard, -0.25f, 0.03f, shrink);
+        _bolts = NewSystem("Bolts", _chipMaterial, ParticleSystemRenderMode.Billboard, 0f, 0f, hold);
     }
 
-    /// <param name="shrink">true: 사라지면서 작아진다. false: 사라지면서 커진다 (고리, 먼지, 베는 자국)</param>
-    private static ParticleSystem NewSystem(string name, Material material, ParticleSystemRenderMode mode, float gravity, float dampen, bool shrink)
+    // 같은 길이의 계단. 값이 바뀌는 순간만 아주 짧게 이어 붙인다
+    private static AnimationCurve Steps(params float[] values)
+    {
+        const float Edge = 0.004f;
+        List<Keyframe> keys = new List<Keyframe>();
+        for (int i = 0; i < values.Length; i++)
+        {
+            float start = (float)i / values.Length;
+            float end = (float)(i + 1) / values.Length;
+            keys.Add(new Keyframe(start, values[i], 0f, 0f));
+            keys.Add(new Keyframe(i == values.Length - 1 ? 1f : end - Edge, values[i], 0f, 0f));
+        }
+        return new AnimationCurve(keys.ToArray());
+    }
+
+    private static ParticleSystem NewSystem(string name, Material material, ParticleSystemRenderMode mode, float gravity, float dampen, AnimationCurve size)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(_root, false);
@@ -242,7 +321,7 @@ public static class Fx
         main.startLifetime = 0.5f;
         main.startSpeed = 0f;
         main.startSize = 0.2f;
-        main.maxParticles = 800;
+        main.maxParticles = 300;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.gravityModifier = gravity;
 
@@ -252,20 +331,13 @@ public static class Fx
         ParticleSystem.ShapeModule shape = system.shape;
         shape.enabled = false;
 
-        ParticleSystem.ColorOverLifetimeModule color = system.colorOverLifetime;
-        color.enabled = true;
-        Gradient gradient = new Gradient();
-        gradient.SetKeys(
-            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(shrink ? 0.9f : 0.55f, 0.45f), new GradientAlphaKey(0f, 1f) });
-        color.color = new ParticleSystem.MinMaxGradient(gradient);
-
-        ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
-        size.enabled = true;
-        AnimationCurve curve = shrink
-            ? new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.35f, 0.85f), new Keyframe(1f, 0f))
-            : new AnimationCurve(new Keyframe(0f, 0.25f, 0f, 3.2f), new Keyframe(0.4f, 0.82f), new Keyframe(1f, 1f, 0.15f, 0f));
-        size.size = new ParticleSystem.MinMaxCurve(1f, curve);
+        // 서서히 사라지지 않는다 (색은 처음 그대로). 크기만 계단처럼 바뀐다
+        if (size != null)
+        {
+            ParticleSystem.SizeOverLifetimeModule sizeOverLifetime = system.sizeOverLifetime;
+            sizeOverLifetime.enabled = true;
+            sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, size);
+        }
 
         if (dampen > 0f)
         {
@@ -281,11 +353,6 @@ public static class Fx
         renderer.renderMode = mode;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
-        if (mode == ParticleSystemRenderMode.Stretch)
-        {
-            renderer.velocityScale = 0.09f;
-            renderer.lengthScale = 1.4f;
-        }
 
         system.Play(true);
         return system;
@@ -309,46 +376,196 @@ public static class Fx
         if (direction == Vector3.zero) return Random.onUnitSphere;
         return Quaternion.AngleAxis(Random.Range(0f, spread), Random.onUnitSphere) * direction.normalized;
     }
+
+    // 크기를 화소 굵기의 배수로 맞춘다 (어중간한 크기의 네모가 섞이지 않게)
+    private static float Snap(float size)
+    {
+        return Mathf.Max(1f, Mathf.Round(size / Pixel)) * Pixel;
+    }
+
+    // 한 변이 texels 화소인 그림의 크기: 그림의 화소 하나가 Pixel 의 배수가 되게 한다
+    private static float Texels(int texels, float size)
+    {
+        return texels * Pixel * Mathf.Max(1f, Mathf.Round(size / (texels * Pixel)));
+    }
     #endregion
 
-    #region 이펙트 하나씩
-    /// <summary>불똥이 튄다. direction 을 주면 그 방향을 중심으로 spread 도 안에서 튄다.</summary>
-    public static void Sparks(Vector3 position, Color color, int count, float speed, float size = 0.14f, float life = 0.4f, Vector3 direction = default, float spread = 60f)
+    #region 클립
+    /// <summary>
+    /// 프레임이 이어지는 그림을 한 번 튼다. scale 1이면 그림의 화소 하나가 Pixel 만큼이다.
+    /// angle 은 화면에서 돌리는 각도(시계 방향), ground 가 true 면 바닥에 눕힌다.
+    /// </summary>
+    public static void Play(Clip clip, Vector3 position, Color color, float scale = 1f, float angle = 0f, bool ground = false)
+    {
+        ParticleSystem system = ClipSystem(clip, ground);
+        if (system == null) return;
+
+        int i = (int)clip;
+        Emit(system, position, Vector3.zero, color, _clipCells[i] * Pixel * scale, _clipFrames[i] / ClipFps, angle);
+    }
+
+    /// <summary>화면에서 from 이 to 를 바라보는 각도. 방향이 있는 클립(Thrust)을 돌릴 때 쓴다.</summary>
+    public static float ScreenAngle(Vector3 from, Vector3 to)
+    {
+        Camera view = FloatingText.ViewCamera;
+        if (view == null) return 0f;
+
+        Vector3 a = view.WorldToScreenPoint(from);
+        Vector3 b = view.WorldToScreenPoint(to);
+        return -Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
+    }
+
+    private static ParticleSystem ClipSystem(Clip clip, bool ground)
     {
         EnsureSystems();
+
+        int i = (int)clip;
+        int slot = i * 2 + (ground ? 1 : 0);
+        if (_clipSystems[slot] != null) return _clipSystems[slot];
+        if (!LoadClip(i)) return null;
+
+        ParticleSystem system = NewSystem("Clip_" + ClipFiles[i] + (ground ? "_Ground" : ""), NewBlended(_clipTextures[i], "Fx_Clip_" + ClipFiles[i]),
+            ground ? ParticleSystemRenderMode.HorizontalBillboard : ParticleSystemRenderMode.Billboard, 0f, 0f, null);
+
+        // 살아 있는 동안 프레임을 처음부터 끝까지 한 번 넘긴다
+        ParticleSystem.TextureSheetAnimationModule sheet = system.textureSheetAnimation;
+        sheet.enabled = true;
+        sheet.mode = ParticleSystemAnimationMode.Grid;
+        sheet.numTilesX = _clipFrames[i];
+        sheet.numTilesY = 1;
+        sheet.animation = ParticleSystemAnimationType.WholeSheet;
+        sheet.timeMode = ParticleSystemAnimationTimeMode.Lifetime;
+        sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+        sheet.startFrame = 0f;
+        sheet.cycleCount = 1;
+
+        // 방향이 없는 그림은 절반을 좌우로 뒤집어서 매번 똑같아 보이지 않게 한다
+        if (clip == Clip.Slash || clip == Clip.Claw || clip == Clip.Cross || clip == Clip.Poof || clip == Clip.Land)
+        {
+            system.GetComponent<ParticleSystemRenderer>().flip = new Vector3(0.5f, 0f, 0f);
+        }
+
+        _clipSystems[slot] = system;
+        return system;
+    }
+
+    private static bool LoadClip(int i)
+    {
+        if (_clipTextures == null)
+        {
+            _clipTextures = new Texture2D[ClipFiles.Length];
+            _clipCells = new int[ClipFiles.Length];
+            _clipFrames = new int[ClipFiles.Length];
+            _clipMissing = new bool[ClipFiles.Length];
+        }
+        if (_clipTextures[i] != null) return true;
+        if (_clipMissing[i]) return false;
+
+        Texture2D texture = Resources.Load<Texture2D>("PixelFx/" + ClipFiles[i]);
+        if (texture == null || texture.height <= 0 || texture.width % texture.height != 0)
+        {
+            // 띠는 정사각형 칸이 가로로 늘어선 그림이어야 한다 (들여올 때 크기가 바뀌면 여기서 걸린다)
+            _clipMissing[i] = true;
+            Debug.LogWarning("픽셀 이펙트 그림이 없거나 크기가 맞지 않습니다: Resources/PixelFx/" + ClipFiles[i]);
+            return false;
+        }
+
+        texture.filterMode = FilterMode.Point;
+        texture.wrapMode = TextureWrapMode.Clamp;
+        _clipTextures[i] = texture;
+        _clipCells[i] = texture.height;
+        _clipFrames[i] = texture.width / texture.height;
+        return true;
+    }
+    #endregion
+
+    #region 아이콘
+    /// <summary>
+    /// 작은 그림(PixelArt)이 그 자리에서 톡 튀어나와 잠깐 떠 있다가 사라진다.
+    /// 어느 카메라에서 보든 화면에서 같은 크기다 (scale 1이면 그림의 화소 하나가 필드에서 Pixel 만큼).
+    /// </summary>
+    public static void Icon(Sprite sprite, Vector3 position, float scale = 1f, float life = 0.7f)
+    {
+        if (sprite == null) return;
+        EnsureSystems();
+
+        Texture2D texture = sprite.texture;
+        if (!_iconSystems.TryGetValue(texture, out ParticleSystem system) || system == null)
+        {
+            // 튀어나올 때 잠깐 크고, 끝나기 직전에 작아진다
+            system = NewSystem("Icon_" + _iconSystems.Count, NewBlended(texture, "Fx_Icon"), ParticleSystemRenderMode.Billboard, 0f, 0.12f,
+                Steps(1.35f, 1f, 1f, 1f, 1f, 1f, 1f, 0.6f));
+            ParticleSystem.MainModule main = system.main;
+            main.startSize3D = true;
+            _iconSystems[texture] = system;
+        }
+
+        float unit = Pixel * scale * FloatingText.ViewScale(FloatingText.ViewCamera, position);
+
+        ParticleSystem.EmitParams emit = new ParticleSystem.EmitParams();
+        emit.position = position;
+        emit.velocity = Vector3.up * (1.6f * unit / Pixel);
+        emit.startColor = Color.white;
+        emit.startSize3D = new Vector3(texture.width * unit, texture.height * unit, 1f);
+        emit.startLifetime = life;
+        system.Emit(emit, 1);
+    }
+    #endregion
+
+    #region 조각
+    /// <summary>네모 조각이 튄다. direction 을 주면 그 방향을 중심으로 spread 도 안에서 튄다.</summary>
+    public static void Chips(Vector3 position, Color color, int count, float speed, float size = 0.15f, float life = 0.4f, Vector3 direction = default, float spread = 60f)
+    {
+        EnsureSystems();
+        color.a = 1f;
         for (int i = 0; i < count; i++)
         {
             Vector3 velocity = Scatter(direction, spread) * speed * Random.Range(0.45f, 1f);
-            Emit(_sparks, position, velocity, color, size * Random.Range(0.6f, 1f), life * Random.Range(0.6f, 1f), 0f);
+            Emit(_chips, position, velocity, color, Snap(size * Random.Range(0.6f, 1.1f)), life * Random.Range(0.6f, 1f), 0f);
         }
     }
 
-    /// <summary>빛 알갱이가 흩어진다.</summary>
-    public static void Dots(Vector3 position, Color color, int count, float speed, float size = 0.2f, float life = 0.5f, Vector3 direction = default, float spread = 60f)
+    /// <summary>네모 조각이 천천히 떠오른다 (독, 연기).</summary>
+    public static void Floaters(Vector3 position, Color color, int count, float radius, float size = 0.15f, float life = 0.8f)
     {
         EnsureSystems();
+        color.a = 1f;
         for (int i = 0; i < count; i++)
         {
-            Vector3 velocity = Scatter(direction, spread) * speed * Random.Range(0.3f, 1f);
-            Emit(_dots, position, velocity, color, size * Random.Range(0.5f, 1f), life * Random.Range(0.6f, 1f), 0f);
+            Vector3 offset = new Vector3(Random.Range(-radius, radius), Random.Range(-0.2f, 0.3f), Random.Range(-radius, radius));
+            Emit(_floaters, position + offset, Vector3.up * Random.Range(0.3f, 0.8f), color, Snap(size * Random.Range(0.6f, 1.1f)), life * Random.Range(0.7f, 1f), 0f);
         }
     }
 
-    /// <summary>별이 반짝이며 흩어진다.</summary>
+    /// <summary>불똥 대신 네모 조각이 튄다.</summary>
+    public static void Sparks(Vector3 position, Color color, int count, float speed, float size = 0.14f, float life = 0.4f, Vector3 direction = default, float spread = 60f)
+    {
+        Chips(position, color, count, speed, size, life, direction, spread);
+    }
+
+    /// <summary>빛 알갱이 대신 네모 조각이 흩어진다.</summary>
+    public static void Dots(Vector3 position, Color color, int count, float speed, float size = 0.2f, float life = 0.5f, Vector3 direction = default, float spread = 60f)
+    {
+        Chips(position, color, count, speed, size * 0.8f, life, direction, spread);
+    }
+
+    /// <summary>픽셀 별이 흩어진다.</summary>
     public static void Stars(Vector3 position, Color color, int count, float speed, float size = 0.3f, float life = 0.5f, float radius = 0f)
     {
         EnsureSystems();
+        color.a = 1f;
         for (int i = 0; i < count; i++)
         {
             Vector3 offset = radius > 0f ? Random.insideUnitSphere * radius : Vector3.zero;
-            Emit(_stars, position + offset, Random.onUnitSphere * speed * Random.Range(0.2f, 1f), color, size * Random.Range(0.5f, 1f), life * Random.Range(0.6f, 1f), Random.Range(0f, 90f));
+            Emit(_stars, position + offset, Random.onUnitSphere * speed * Random.Range(0.2f, 1f), color, Texels(7, size), life * Random.Range(0.6f, 1f), 0f);
         }
     }
 
-    /// <summary>고리가 퍼진다. ground 가 true 면 바닥에 눕는다.</summary>
+    /// <summary>고리가 세 번에 걸쳐 커진다. ground 가 true 면 바닥에 눕는다.</summary>
     public static void Ring(Vector3 position, Color color, float size, float life = 0.35f, bool ground = false)
     {
         EnsureSystems();
+        color.a = 1f;
         Emit(ground ? _groundRings : _rings, position, Vector3.zero, color, size, life, 0f);
     }
 
@@ -356,27 +573,30 @@ public static class Fx
     public static void Flash(Vector3 position, Color color, float size, float life = 0.12f)
     {
         EnsureSystems();
-        Emit(_flashes, position, Vector3.zero, color, size, life, 0f);
+        Emit(_flashes, position, Vector3.zero, color, size, Mathf.Min(life, 0.09f), 0f);
     }
 
-    /// <summary>베는 자국. angle 은 화면에서 돌리는 각도.</summary>
+    /// <summary>베는 자국 한 장. angle 은 화면에서 돌리는 각도. (프레임이 있는 쪽은 Play(Clip.Slash))</summary>
     public static void Slash(Vector3 position, Color color, float size, float angle, float life = 0.18f)
     {
         EnsureSystems();
+        color.a = 1f;
         Emit(_slashes, position, Vector3.zero, color, size, life, angle);
     }
 
-    /// <summary>빛줄기가 from 에서 to 로 time 초 만에 날아간다.</summary>
+    /// <summary>네모 조각이 줄지어 from 에서 to 로 time 초 만에 날아간다.</summary>
     public static void Bolt(Vector3 from, Vector3 to, Color color, int count, float time, float size = 0.22f, float scatter = 0.25f)
     {
         EnsureSystems();
         if (time <= 0f) return;
 
+        color.a = 1f;
         for (int i = 0; i < count; i++)
         {
+            // 뒤따르는 조각은 조금 늦게 닿는다 (점선처럼 보인다)
             Vector3 start = from + Random.insideUnitSphere * scatter;
-            float life = time * Random.Range(0.8f, 1f);
-            Emit(_bolts, start, (to - start) / life, color, size * Random.Range(0.6f, 1f), life, 0f);
+            float life = time * (1f + 0.12f * i);
+            Emit(_bolts, start, (to - start) / life, color, Snap(size * (i == 0 ? 1f : 0.7f)), life, 0f);
         }
     }
 
@@ -384,22 +604,26 @@ public static class Fx
     public static void Pluses(Vector3 position, Color color, int count, float radius, float size = 0.28f, float life = 0.9f)
     {
         EnsureSystems();
+        color.a = 1f;
         for (int i = 0; i < count; i++)
         {
             Vector3 offset = new Vector3(Random.Range(-radius, radius), Random.Range(-0.2f, 0.4f), Random.Range(-radius, radius));
-            Emit(_pluses, position + offset, Vector3.up * Random.Range(0.4f, 1.1f), color, size * Random.Range(0.6f, 1f), life * Random.Range(0.7f, 1f), 0f);
+            Emit(_pluses, position + offset, Vector3.up * Random.Range(0.4f, 1.1f), color, Texels(7, size), life * Random.Range(0.7f, 1f), 0f);
         }
     }
 
-    /// <summary>먼지가 옆으로 퍼진다.</summary>
+    /// <summary>먼지 조각이 옆으로 퍼진다.</summary>
     public static void Dust(Vector3 position, Color color, int count, float speed, float size = 0.35f, float life = 0.45f)
     {
         EnsureSystems();
+        // 반투명 대신 어두운 색으로 (서서히 사라지는 것이 없다)
+        float shade = Mathf.Lerp(0.45f, 1f, color.a);
+        color = new Color(color.r * shade, color.g * shade, color.b * shade, 1f);
         for (int i = 0; i < count; i++)
         {
             Vector2 circle = Random.insideUnitCircle.normalized;
             Vector3 velocity = new Vector3(circle.x, Random.Range(0.05f, 0.3f), circle.y) * speed * Random.Range(0.4f, 1f);
-            Emit(_dust, position, velocity, color, size * Random.Range(0.6f, 1f), life * Random.Range(0.7f, 1f), 0f);
+            Emit(_floaters, position, velocity, color, Snap(size * 0.4f * Random.Range(0.6f, 1.1f)), life * Random.Range(0.7f, 1f), 0f);
         }
     }
     #endregion
