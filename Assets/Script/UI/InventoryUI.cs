@@ -136,6 +136,7 @@ public class InventoryUI : MonoBehaviour
         close.raycastTarget = true;
         Button closeButton = close.gameObject.AddComponent<Button>();
         closeButton.targetGraphic = close;
+        UiJuice.Attach(closeButton);
         closeButton.onClick.AddListener(() =>
         {
             SoundClips.instance.EffectSound(1);
@@ -208,6 +209,7 @@ public class InventoryUI : MonoBehaviour
         Button button = background.gameObject.AddComponent<Button>();
         button.targetGraphic = background;
         button.onClick.AddListener(onClick);
+        UiJuice.Attach(button);
 
         EventTrigger trigger = background.gameObject.AddComponent<EventTrigger>();
 

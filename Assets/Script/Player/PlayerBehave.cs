@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -7,8 +6,9 @@ using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 플레이어. 칸 단위 이동, 밟은 칸의 처리(코인·상점·계단·설정), 전투 들어가기/나오기를 맡는다.
+/// 플레이어. 칸 단위 이동, 밟은 칸의 처리(코인, 특수 칸 안내와 E 상호작용), 적과 마주치는 연출, 전투 들어가기/나오기를 맡는다.
 /// 능력치는 여기 없다. GameManager(Run, Attack, MaxHealth...)를 쓴다.
+/// 몸짓은 애니메이터 대신 코드(DOTween, BattleActor)로 만든다.
 /// </summary>
 public class PlayerBehave : MonoBehaviour
 {
@@ -61,22 +61,26 @@ public class PlayerBehave : MonoBehaviour
     public int GridX { get; private set; }
     public int GridZ { get; private set; }
 
+    /// <summary>플레이어를 나타내는 색 (지나간 칸의 빛, 이펙트).</summary>
+    public static readonly Color ThemeColor = new Color(1f, 0.78f, 0.15f, 1f);
+
     private TextMeshPro exclamationMark;
     private float _defaultCameraSize;
     private Enemy _battleEnemy;
+    private Vector3 _fieldScale;
 
-    #region 애니메이터 파라미터
-    private static readonly int _battleHash = Animator.StringToHash("Battle");
-    private static readonly int _noBattleHash = Animator.StringToHash("NoBattle");
-    private static readonly int _getHitHash = Animator.StringToHash("GetHit");
-    private static readonly int _attackHash = Animator.StringToHash("Attack");
-    private static readonly int _healHash = Animator.StringToHash("Heal");
-    private readonly HashSet<int> _animatorTriggers = new HashSet<int>();
-    #endregion
+    private CameraMoving _fieldCamera;
+    private TileTrail _trail;
+    private InteractPrompt _prompt;
+    private BattleActor _actor;
+    private Canvas _effectCanvas;      // VS 연출이 그려지는 캔버스
 
-    #region 전투 진입 연출 건너뛰기
+    #region 전투 진입 연출
+    private enum Intro { None, Field, Battle }   // Field: 필드에서 마주친 순간, Battle: 화면 전환 ~ 전투 카메라 소개
+
     private Coroutine _battleIntro;
-    private int _skippableBattleIntro = -1;   // 0: 적, 1: 보스의 VS 연출이 나오는 중. -1: 건너뛸 것이 없음
+    private Intro _intro = Intro.None;
+    private bool _enemyFirst;
     #endregion
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -102,15 +106,32 @@ public class PlayerBehave : MonoBehaviour
 
         exclamationMark = transform.Find("ExclamationMark").GetComponent<TextMeshPro>();
         _passiveData = transform.Find("PassiveData").GetComponent<PassiveData>();
-        ani = GetComponent<Animator>();
         _defaultCameraSize = maincam.orthographicSize;
+        _fieldScale = transform.localScale;
 
         // 위치는 칸으로 직접 옮긴다. 물리가 밀거나 떨어뜨리지 않게 한다
         Rigidbody body = GetComponent<Rigidbody>();
         if (body != null) body.isKinematic = true;
 
-        AnimatorControllerParameter[] parameters = ani.parameters;
-        for (int i = 0; i < parameters.Length; i++) _animatorTriggers.Add(parameters[i].nameHash);
+        // 몸짓은 코드로 만든다. 2022년의 애니메이터(칼 휘두르기 등)는 쓰지 않는다.
+        // 켜 두면 위치·회전을 애니메이터가 덮어써서 코드로 만든 움직임과 싸운다
+        ani = GetComponent<Animator>();
+        if (ani != null) ani.enabled = false;
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            Transform child = transform.GetChild(i);
+            if (child.name.StartsWith("MoonSword")) child.gameObject.SetActive(false);
+        }
+
+        _actor = BattleActor.Get(gameObject);
+        _fieldCamera = maincam.GetComponent<CameraMoving>();
+        _trail = TileTrail.Create();
+        _prompt = InteractPrompt.Create();
+
+        if (_battleEffect != null && _battleEffect._battleEffectPanel != null && _battleEffect._battleEffectPanel.Length > 0)
+        {
+            _effectCanvas = _battleEffect._battleEffectPanel[0].GetComponentInParent<Canvas>(true);
+        }
     }
 
     private void OnEnable()
@@ -120,7 +141,9 @@ public class PlayerBehave : MonoBehaviour
         GridZ = 0;
         transform.DOKill();
         transform.position = Vector3.zero;
+        transform.localScale = _fieldScale;
         currentDelay = moveDelay;
+        if (_trail != null) _trail.Clear();
     }
 
     private void Start()
@@ -151,7 +174,7 @@ public class PlayerBehave : MonoBehaviour
                 if (!_storeUI.CloseInventory()) ExitStoreButton();
             }
         }
-        else if (_skippableBattleIntro >= 0 && GameInput.TakeEscape())
+        else if (_intro != Intro.None && GameInput.TakeEscape())
         {
             SkipBattleIntro();
         }
@@ -160,6 +183,10 @@ public class PlayerBehave : MonoBehaviour
     #region 이동
     private void InputPlayerMovingKey()
     {
+        if (_setting != null && _setting.IsTransitioning) return;
+
+        if (Input.GetKeyDown(KeyCode.E) && Interact()) return;
+
         if (currentDelay > 0)
         {
             currentDelay -= Time.deltaTime;
@@ -189,27 +216,41 @@ public class PlayerBehave : MonoBehaviour
         int nextX = GridX + horizontal;
         int nextZ = GridZ + vertical;
 
-        if (!_isCave)
+        bool blocked;
+        if (!_isCave) blocked = nextX >= Setting.MaxX || nextX <= Setting.MinX || nextZ >= Setting.MaxZ || nextZ <= Setting.MinZ;
+        else blocked = nextX >= Setting.CaveMaxX || nextX <= Setting.CaveMinX || nextZ >= Setting.CaveMaxZ || nextZ <= Setting.CaveMinZ;
+
+        transform.DOKill();
+        transform.localScale = _fieldScale;
+
+        if (blocked)
         {
-            if (nextX >= Setting.MaxX || nextX <= Setting.MinX || nextZ >= Setting.MaxZ || nextZ <= Setting.MinZ) return false;
-        }
-        else
-        {
-            if (nextX >= Setting.CaveMaxX || nextX <= Setting.CaveMinX || nextZ >= Setting.CaveMaxZ || nextZ <= Setting.CaveMinZ) return false;
+            // 벽에 부딪혔다: 제자리에서 움찔한다
+            transform.position = new Vector3(GridX, 0, GridZ);
+            transform.DOPunchPosition(new Vector3(horizontal, 0, vertical) * 0.14f, 0.16f, 6, 0.4f).SetLink(gameObject);
+            return false;
         }
 
+        int fromX = GridX;
+        int fromZ = GridZ;
         GridX = nextX;
         GridZ = nextZ;
 
-        transform.DOKill();
-        transform.DOMove(new Vector3(GridX, 0, GridZ), Mathf.Min(0.08f, moveDelay * 0.7f)).SetEase(Ease.OutQuad).SetLink(gameObject);
+        // 가는 방향으로 길쭉해졌다가 통 하고 돌아온다 (판의 z축이 바라보는 방향)
+        float duration = Mathf.Min(0.1f, moveDelay * 0.85f);
+        transform.DOMove(new Vector3(GridX, 0, GridZ), duration).SetEase(Ease.OutQuad).SetLink(gameObject);
+        transform.DOPunchScale(new Vector3(-0.16f * _fieldScale.x, 0f, 0.26f * _fieldScale.z), duration + 0.12f, 7, 0.55f).SetLink(gameObject);
         SoundClips.instance.MoveSound();
+
+        // 떠난 칸이 잠깐 빛난다
+        _trail.Light(fromX, fromZ, ThemeColor);
+        Fx.Dust(new Vector3(fromX, 0.15f, fromZ), new Color(1f, 1f, 1f, 0.22f), 2, 0.9f, 0.3f, 0.3f);
 
         OnStepped();
         return true;
     }
 
-    // 새 칸에 들어선 뒤: 코인 → 특수 블록 → 적의 차례 → 적의 시야
+    // 새 칸에 들어선 뒤: 코인 → 특수 칸 안내 → 맞닿은 적
     private void OnStepped()
     {
         if (_isCave && _setting.TryPickCoin(GridX, GridZ))
@@ -218,6 +259,11 @@ public class PlayerBehave : MonoBehaviour
             GameManager.AddMoney(GameManager.CoinValue);
             _stateUI.UpdateStateText();
 
+            Vector3 coin = new Vector3(GridX, 0.4f, GridZ);
+            Fx.Stars(coin, ThemeColor, 5, 2.2f, 0.32f, 0.4f);
+            Fx.Ring(coin, ThemeColor, 1.3f, 0.3f, true);
+            FloatingText.Spawn(coin + new Vector3(0f, 0.6f, 0.5f), $"+${GameManager.CoinValue}", ThemeColor, 3.6f, 0.7f, 0.7f);
+
             if (GameManager.ReachedGoal)
             {
                 PlayerWin();
@@ -225,48 +271,66 @@ public class PlayerBehave : MonoBehaviour
             }
         }
 
-        BlockInformation block = GameManager.instance.FindBlock(GridX, GridZ);
-        if (block != null)
-        {
-            if (block.isStore)
-            {
-                PlayerInStore();
-                return;
-            }
-            if (block.is_Setting)
-            {
-                SnapToGrid();
-                _stateUI.OnClickSettingButton();
-                return;
-            }
-            if (block.is_Stair)
-            {
-                SnapToGrid();
-                if (_PlayerMove.GetPersistentEventCount() > 0) _PlayerMove.Invoke();
-                else _setting.IsPlayerInCave();
-                return;
-            }
-        }
+        _prompt.OnPlayerMoved(GridX, GridZ);
 
         if (_isCave)
         {
-            _setting.StepEnemies();
-
-            Enemy enemy = _setting.FindEnemySeeing(GridX, GridZ);
-            if (enemy != null) SetBattle(enemy);
+            Enemy enemy = _setting.FindEnemyTouching(GridX, GridZ);
+            if (enemy != null) BeginEncounter(enemy);
         }
+    }
+
+    /// <summary>서 있는 칸을 쓴다 (E). 상점에 들어가고, 설정을 열고, 계단을 오르내린다. 쓸 것이 있었으면 true.</summary>
+    public bool Interact()
+    {
+        if (_playerState != PlayerState.IDLE) return false;
+
+        BlockInformation block = GameManager.instance.FindBlock(GridX, GridZ);
+        if (block == null) return false;
+
+        if (block.isStore)
+        {
+            PlayerInStore();
+            return true;
+        }
+        if (block.is_Setting)
+        {
+            SnapToGrid();
+            _stateUI.OnClickSettingButton();
+            return true;
+        }
+        if (block.is_Stair)
+        {
+            SnapToGrid();
+            _trail.Clear();
+            _prompt.SetVisible(false);
+            if (_PlayerMove.GetPersistentEventCount() > 0) _PlayerMove.Invoke();
+            else _setting.IsPlayerInCave();
+            return true;
+        }
+        return false;
     }
 
     private void SnapToGrid()
     {
         transform.DOKill();
         transform.position = new Vector3(GridX, 0, GridZ);
+        transform.localScale = _fieldScale;
+    }
+
+    private float FieldCameraSize
+    {
+        get { return GameManager.passive_EagleEye ? GameBalance.EagleEyeCameraSize : _defaultCameraSize; }
     }
 
     /// <summary>집이나 동굴에 도착했을 때 (Setting 이 부른다).</summary>
     public void OnArrived(bool cave)
     {
         PassiveApply();
+
+        _prompt.Rebuild(cave);
+        _prompt.SetVisible(true);
+        _prompt.OnPlayerMoved(GridX, GridZ);
 
         if (cave)
         {
@@ -312,9 +376,10 @@ public class PlayerBehave : MonoBehaviour
     {
         GameManager.Recalculate();
 
-        if (maincam != null && _defaultCameraSize > 0f)
+        // 적과 마주쳐 화면을 당기는 중에는 카메라 크기를 건드리지 않는다
+        if (maincam != null && _defaultCameraSize > 0f && (_fieldCamera == null || !_fieldCamera.IsFocusing))
         {
-            maincam.orthographicSize = GameManager.passive_EagleEye ? GameBalance.EagleEyeCameraSize : _defaultCameraSize;
+            maincam.orthographicSize = FieldCameraSize;
         }
 
         if (_stateUI != null) _stateUI.UpdateStateText();
@@ -323,100 +388,193 @@ public class PlayerBehave : MonoBehaviour
     #endregion
 
     #region 전투
-    void SetBattle(Enemy enemy)
+    /// <summary>
+    /// 적과 맞닿았다. 적이 이미 알아챈 상태였으면 "들켰다"(적이 먼저 공격), 몰랐으면 "기습"(내가 먼저)이다.
+    /// 필드에서 서로 마주 보고 화면이 당겨진 뒤, 띠가 화면을 덮는 사이에 전투 화면으로 바뀐다.
+    /// </summary>
+    public void BeginEncounter(Enemy enemy)
     {
+        if (_playerState != PlayerState.IDLE || enemy == null) return;
+
         SnapToGrid();
         _playerState = PlayerState.BATTLE;
         _battleEnemy = enemy;
+        _enemyFirst = enemy.IsAware;
         _setting.StopCoinSpawn();
+        _setting.ShowEnemySights(false);
+        _prompt.SetVisible(false);
 
-        int i = enemy.IsBoss ? 1 : 0;
-        _skillUI.SetEnemy(enemy);
-        enemy.StartBattle(gameObject);
+        _skillUI.SetEnemy(enemy, _enemyFirst);
+        enemy.OnEncounter(this, _enemyFirst);
         _PlayerBattle.Invoke();
-        _battleIntro = StartCoroutine(PlayerFindEnemyToBattle(i));
+
+        _intro = Intro.Field;
+        _battleIntro = StartCoroutine(EncounterIntro(enemy));
     }
 
-    IEnumerator PlayerFindEnemyToBattle(int i)
+    private IEnumerator EncounterIntro(Enemy enemy)
     {
-        exclamationMark.gameObject.SetActive(true);
+        Vector3 me = new Vector3(GridX, 0f, GridZ);
+        Vector3 foe = new Vector3(enemy.GridX, 0f, enemy.GridZ);
+        Vector3 toFoe = foe - me;
+
+        // 서로 마주 본다
+        if (toFoe.sqrMagnitude > 0.01f) transform.DORotateQuaternion(Quaternion.LookRotation(toFoe), 0.1f).SetLink(gameObject);
+        transform.DOPunchScale(new Vector3(0.3f * _fieldScale.x, 0f, 0.3f * _fieldScale.z), 0.35f, 6, 0.6f).SetLink(gameObject);
+
+        // 글자는 상대가 없는 쪽에 띄운다 (필드 화면에서 위가 +z). 상대가 위에 있으면 아래로, 아니면 위로
+        float markSide = toFoe.z > 0.5f ? -1f : 1f;
+        Vector3 markPoint = new Vector3(0f, 1.2f, 1.05f * markSide);
+        Vector3 wordPoint = new Vector3(0f, 1.2f, (markSide > 0f ? 2.1f : -2.0f));
+
+        if (_enemyFirst)
+        {
+            // 들켰다: 내 머리 위에 느낌표
+            Color red = new Color(1f, 0.25f, 0.25f, 1f);
+            FloatingText.Spawn(me + markPoint, "!", red, 13f, 0.4f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, "들켰다!", red, 6f, 0.25f, 0.9f);
+            Fx.Ring(me + Vector3.up * 0.3f, red, 3.2f, 0.45f, true);
+            Fx.Sparks(me + Vector3.up * 0.3f, red, 10, 5f, 0.16f, 0.35f);
+        }
+        else
+        {
+            // 기습: 적이 놀란다
+            // (적의 글자는 내가 없는 쪽: 내가 적의 위에 있으면 아래로)
+            float foeSide = toFoe.z < -0.5f ? -1f : 1f;
+            FloatingText.Spawn(foe + new Vector3(0f, 1.2f, (1.05f + enemy.BodyRadius) * foeSide), "?!", Color.white, 12f, 0.4f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, "기습!", ThemeColor, 6f, 0.25f, 0.9f);
+            Fx.Ring(foe + Vector3.up * 0.3f, ThemeColor, 3.2f + enemy.BodyRadius * 2f, 0.45f, true);
+            Fx.Stars(foe + Vector3.up * 0.5f, ThemeColor, 8, 3f, 0.4f, 0.5f);
+        }
+
         SoundClips.instance.EffectSound(6);
+        if (_fieldCamera != null)
+        {
+            _fieldCamera.Focus((me + foe) * 0.5f, Mathf.Min(FieldCameraSize, 3.1f + enemy.BodyRadius), 0.4f);
+            _fieldCamera.Shake(0.16f, 0.28f);
+        }
 
-        yield return Waits.Seconds(1f);
+        yield return Waits.Seconds(0.75f);
 
-        _battleEffect.SetProfile(i);
-        if (i == 0) SoundClips.instance.PlayBattleBgm();
-        else SoundClips.instance.PlayBossBattleBgm();
-
-        // VS 연출이 나오는 동안에는 Esc로 건너뛸 수 있다
-        _skippableBattleIntro = i;
-        yield return Waits.Seconds(5f);
-
-        EnterBattleView(i);
+        StartTransition(enemy);
     }
 
-    /// <summary>전투에 들어가는 VS 연출을 끝내고 바로 전투 화면으로 넘어간다. 건너뛸 것이 없으면 false.</summary>
+    // 띠가 화면을 덮고, 덮인 사이에 전투 화면으로 바뀐다
+    private void StartTransition(Enemy enemy)
+    {
+        _intro = Intro.Battle;
+
+        if (enemy.IsBoss) SoundClips.instance.PlayBossBattleBgm();
+        else SoundClips.instance.PlayBattleBgm();
+
+        _battleEffect.Play(enemy.IsBoss ? 1 : 0, EnterBattleView, RestoreEffectCanvas);
+    }
+
+    /// <summary>전투에 들어가는 연출을 끝내고 바로 내(또는 적의) 차례로 넘어간다. 건너뛸 것이 없으면 false.</summary>
     public bool SkipBattleIntro()
     {
-        if (_skippableBattleIntro < 0) return false;
+        if (_intro == Intro.None || _battleEnemy == null) return false;
 
-        int i = _skippableBattleIntro;
-        StopCoroutine(_battleIntro);
+        if (_intro == Intro.Field)
+        {
+            StopCoroutine(_battleIntro);
+            StartTransition(_battleEnemy);
+        }
+
         _battleEffect.Skip();
-        EnterBattleView(i);
+        _battleCamera.SkipIntro();
+        _skillUI.SkipIntro();
+        _intro = Intro.None;
         return true;
     }
 
-    private void EnterBattleView(int i)
+    /// <summary>전투 카메라의 소개가 끝나 첫 차례가 시작됐다 (SkillUI 가 알려 준다).</summary>
+    public void OnBattleIntroDone()
     {
-        _skippableBattleIntro = -1;
+        _intro = Intro.None;
+    }
+
+    // 화면이 띠로 덮인 순간: 두 캐릭터를 전투 자리에 세우고 전투 카메라로 바꾼다
+    private void EnterBattleView()
+    {
+        Enemy enemy = _battleEnemy;
 
         exclamationMark.gameObject.SetActive(false);
-        _battleCamera.SetBackdrop(i == 1);
+        _trail.Clear();
+        SnapToGrid();
+
+        Vector3 playerPosition, enemyPosition;
+        PlaceBattle(enemy, out playerPosition, out enemyPosition);
+
+        Vector3 axis = enemyPosition - playerPosition;
+        _actor.Begin(playerPosition + Vector3.up * GameBalance.PlayerBattleHeight, Quaternion.LookRotation(axis) * Quaternion.Euler(GameBalance.PlayerBattleTilt, 0f, 0f));
+        enemy.EnterBattle(enemyPosition + Vector3.up * enemy.BattleHeight, playerPosition);
+
+        _battleCamera.SetBackdrop(enemy.IsBoss);
+        _battleCamera.Setup(_actor.BasePosition, enemy.Actor.BasePosition, enemy.IsBoss);
         _battleCamera.gameObject.SetActive(true);
         SetBattleCanvasCamera();
-        StartBattle(i);
-        SetTrigger(_battleHash);
-        _skillUI.ViewSkillUI();
+        if (_effectCanvas != null) _effectCanvas.worldCamera = _battleCam;   // 띠가 전투 화면 위에서 걷히도록
+        if (_fieldCamera != null) _fieldCamera.Release(FieldCameraSize, 0f);
+
+        float intro = _battleCamera.PlayIntro(BattleEffect.CoveredTime);
+        _skillUI.ViewSkillUI(intro);
     }
 
-    private void StartBattle(int i)
+    private void RestoreEffectCanvas()
     {
-        transform.position += new Vector3(0, 0.5f, 0);
-        Quaternion quaternion = Quaternion.Euler(new Vector3(75f, 0f, 0f));
-        if (i == 0) transform.LookAt(_battleEnemy.transform);
-        else transform.LookAt(_battleEnemy.transform.position - new Vector3(0, 0.8f, 0f));
-        transform.rotation *= quaternion;
+        if (_effectCanvas != null) _effectCanvas.worldCamera = maincam;
     }
 
-    public void PlayAttack()
+    // 전투에서 서는 자리. 적이 있던 쪽으로 BattleDistance 만큼 떨어져 마주 선다. 벽에 박히면 둘 다 안쪽으로 당긴다
+    private void PlaceBattle(Enemy enemy, out Vector3 playerPosition, out Vector3 enemyPosition)
     {
-        SetTrigger(_attackHash);
+        Vector3 me = new Vector3(GridX, 0f, GridZ);
+        float dx = enemy.GridX - GridX;
+        float dz = enemy.GridZ - GridZ;
+
+        Vector3 axis;
+        if (Mathf.Abs(dx) >= Mathf.Abs(dz)) axis = new Vector3(dx >= 0f ? 1f : -1f, 0f, 0f);
+        else axis = new Vector3(0f, 0f, dz >= 0f ? 1f : -1f);
+
+        float limitX = Setting.CaveMaxX - 1 - enemy.BodyRadius;
+        float limitZ = Setting.CaveMaxZ - 1 - enemy.BodyRadius;
+
+        enemyPosition = me + axis * enemy.BattleDistance;
+        enemyPosition.x = Mathf.Clamp(enemyPosition.x, -limitX, limitX);
+        enemyPosition.z = Mathf.Clamp(enemyPosition.z, -limitZ, limitZ);
+        playerPosition = enemyPosition - axis * enemy.BattleDistance;
     }
 
+    /// <summary>전투에서의 몸짓 (점프, 밀려남, 번쩍임).</summary>
+    public BattleActor Actor
+    {
+        get { return _actor; }
+    }
+
+    /// <summary>회복 스킬: 두 번 깡충 뛰고 초록 십자가 떠오른다.</summary>
     public void PlayHeal()
     {
-        SetTrigger(_healHash);
-        GameObject effect = Instantiate(_healEffect);
-        effect.transform.position = transform.position;
-        Destroy(effect, 5f);
+        _actor.HopTwice(0.45f);
+        BattleFx.Heal(_actor.BasePosition);
+
+        if (_healEffect != null)
+        {
+            GameObject effect = Instantiate(_healEffect);
+            effect.transform.position = _actor.BasePosition;
+            Destroy(effect, 5f);
+        }
     }
 
-    /// <summary>적에게 맞았을 때. 이펙트와 피격 애니메이션을 낸다.</summary>
+    /// <summary>적의 공격을 그대로 맞았을 때. 크게 터지는 이펙트를 내고 뒤로 밀린다.</summary>
     public void PlayGetHit(bool byBoss)
     {
         int index = byBoss ? 1 : 0;
         if (_hitEffect != null && index < _hitEffect.Length && _hitEffect[index] != null)
         {
-            GameObject effect = Instantiate(_hitEffect[index], transform.position, Quaternion.identity);
+            GameObject effect = Instantiate(_hitEffect[index], _actor.BasePosition, Quaternion.identity);
             Destroy(effect, 5f);
         }
-        SetTrigger(_getHitHash);
-    }
-
-    private void SetTrigger(int hash)
-    {
-        if (_animatorTriggers.Contains(hash)) ani.SetTrigger(hash);
     }
 
     /// <summary>전투가 끝났다(이겼거나 도망쳤다). 필드로 돌아간다.</summary>
@@ -428,21 +586,32 @@ public class PlayerBehave : MonoBehaviour
     IEnumerator EndBattleSettting()
     {
         _skillUI.HideSkillUI();
-        yield return Waits.Seconds(1.8f);
+        _battleCamera.SetIdle(false);
+        yield return Waits.Seconds(1.3f);
+
         _battleCamera.gameObject.SetActive(false);
         SetMainCanvasCamera();
-        if (_animatorTriggers.Contains(_battleHash)) ani.ResetTrigger(_battleHash);
-        SetTrigger(_noBattleHash);
-        SoundClips.instance.PlayFieldBgm();
+        RestoreEffectCanvas();
 
-        yield return Waits.Seconds(0.9f);
+        // 싸운 적은 없어지고 같은 종류의 새 적이 다른 곳에 나타난다. 나머지 적은 나를 잊고 순찰로 돌아간다
+        _actor.End();
         transform.position = new Vector3(GridX, 0, GridZ);
         transform.rotation = Quaternion.Euler(new Vector3(0f, 180f, 0f));
+        transform.localScale = _fieldScale;
 
+        _setting.ReplaceEnemy(_battleEnemy);
         _battleEnemy = null;
+        _setting.CalmEnemies(GridX, GridZ);
+        _setting.ShowEnemySights(true);
+        _prompt.SetVisible(true);
+        SoundClips.instance.PlayFieldBgm();
+
+        yield return Waits.Seconds(0.45f);
+
         BattleSpeed.Apply(false);
         _playerState = PlayerState.IDLE;
         currentDelay = moveDelay;
+        _setting.StartGrace();
         _setting.RestartCoinSpawn();
         _stateUI.UpdateStateText();
         SaveGame.Save();
@@ -453,6 +622,7 @@ public class PlayerBehave : MonoBehaviour
         // 죽으면 모든 것을 잃는다. 씬을 다시 부르면 GameManager 가 새 판을 만든다
         SaveGame.Delete();
         SaveGame.Suspended = true;
+        BattleSpeed.Apply(false);
 
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
@@ -473,6 +643,7 @@ public class PlayerBehave : MonoBehaviour
         _playerState = PlayerState.NONE;
         SaveGame.Delete();
         SaveGame.Suspended = true;
+        BattleSpeed.Apply(false);
 
         SceneManager.LoadScene("END");
     }

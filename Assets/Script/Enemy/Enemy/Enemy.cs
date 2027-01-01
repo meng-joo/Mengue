@@ -1,16 +1,19 @@
-﻿using System.Collections;
-using DG.Tweening;
+﻿using DG.Tweening;
 using UnityEngine;
 
 /// <summary>
 /// 동굴을 돌아다니는 적의 공통 부분. (일반 적 CommonEnemy, 보스 Boss)
-/// 위치는 칸(GridX, GridZ)으로 관리하고, 플레이어가 시야 표시(enemyView) 안으로 들어오면 전투가 시작된다.
-/// 전투의 계산과 진행은 SkillUI 가 하고, 여기는 능력치와 화면 연출만 맡는다.
+///
+/// 필드에서는 스스로 움직인다: 순찰 → (시야에 플레이어가 들어오면) 발견 → 추격 → (놓치면) 두리번 → 순찰.
+/// 위치는 칸(GridX, GridZ)이고 바라보는 방향이 있다. 시야는 바라보는 쪽으로 퍼지는 칸들이며 EnemySight 가 바닥에 그린다.
+/// 플레이어와 맞닿으면 전투가 시작된다. 적이 알아챈 상태였으면 적이 먼저 공격하고, 몰랐으면 플레이어가 먼저다.
+/// 전투의 계산과 진행은 SkillUI 가 하고, 여기는 능력치와 필드에서의 행동만 맡는다.
 /// </summary>
 public abstract class Enemy : MonoBehaviour
 {
     #region 프리팹에 연결된 값 (이름을 바꾸지 말 것)
     public bool _canEnemyMove = true;
+    /// <summary>2022년의 시야 표시(바닥의 네모). 지금은 쓰지 않고 꺼 둔다. 시야는 EnemySight 가 그린다.</summary>
     public GameObject enemyView;
     public PlayerBehave pPos;
     public ParticleSystem[] _particleSystem;
@@ -30,28 +33,46 @@ public abstract class Enemy : MonoBehaviour
     public int GridZ { get; private set; }
 
     public abstract bool IsBoss { get; }
-    /// <summary>전투에서 플레이어 옆에 설 때의 높이.</summary>
-    protected abstract float BattleHeight { get; }
-    /// <summary>전투에서 카메라 쪽으로 기울이는 각도.</summary>
-    protected abstract float BattleTilt { get; }
+    /// <summary>몸이 차지하는 칸. 0이면 한 칸, 1이면 가운데 칸과 그 둘레(3x3).</summary>
+    public abstract int BodyRadius { get; }
+    /// <summary>전투에서 서 있는 높이.</summary>
+    public abstract float BattleHeight { get; }
+    /// <summary>전투에서 판을 세우는 각도.</summary>
+    public abstract float BattleTilt { get; }
+    /// <summary>전투에서 플레이어와 떨어져 서는 거리.</summary>
+    public abstract float BattleDistance { get; }
+    /// <summary>이펙트와 시야 표시에 쓰는 대표 색.</summary>
+    public abstract Color ThemeColor { get; }
 
     public string Name
     {
         get { return Data.displayName; }
     }
 
-    private Setting _setting;
-    private Vector3 _fieldOffset;     // 칸 좌표에서 실제 위치까지의 차이 (프리팹에 들어 있는 위치)
-    private float _viewHalfX = 1.5f;  // 시야 표시의 절반 크기
-    private float _viewHalfZ = 1.5f;
-    private int _stepCount;
+    private enum Mind { Patrol, Alert, Chase, Lost }
 
-    public void Setup(EnemyDataSO data, int level, int x, int z, Vector3 fieldOffset, Setting setting)
+    private Setting _setting;
+    private float _fieldHeight;       // 필드에서의 높이 (프리팹에 들어 있는 값)
+    private Vector3 _fieldScale;
+    private EnemySight _sight;
+    private BattleActor _actor;
+
+    private Mind _mind;
+    private float _timer;             // 다음 행동까지 남은 시간
+    private float _chaseLeft;         // 추격을 포기하기까지 남은 시간
+    private int _faceX;
+    private int _faceZ = -1;
+    private int _straight;            // 같은 방향으로 이어서 걸은 칸 수
+    private int _straightGoal;
+    private bool _inBattle;
+
+    public void Setup(EnemyDataSO data, int level, int x, int z, float fieldHeight, Setting setting)
     {
         Data = data;
         Level = level;
         _setting = setting;
-        _fieldOffset = fieldOffset;
+        _fieldHeight = fieldHeight;
+        _fieldScale = transform.localScale;
 
         MaxHealth = data.Health(level);
         Health = MaxHealth;
@@ -63,78 +84,355 @@ public abstract class Enemy : MonoBehaviour
         GridZ = z;
         tempVec = transform.position;
         pPos = PlayerBehave.instance;
-        _stepCount = Random.Range(0, data.MoveInterval);   // 적들이 한꺼번에 움직이지 않게
 
-        if (enemyView != null)
+        if (enemyView != null) enemyView.SetActive(false);
+
+        // 아무 방향이나 보고 시작한다. 적들이 한꺼번에 움직이지 않게 첫 걸음도 엇갈린다
+        int[] directions = { 1, 0, -1, 0, 0, 1, 0, -1 };
+        int pick = Random.Range(0, 4);
+        _faceX = directions[pick * 2];
+        _faceZ = directions[pick * 2 + 1];
+        transform.position = FieldPosition();
+        transform.rotation = FaceRotation();
+
+        _mind = Mind.Patrol;
+        _timer = Random.Range(0.2f, GameBalance.EnemyPatrolInterval(IsBoss));
+        _straightGoal = Random.Range(2, 6);
+
+        _sight = EnemySight.Create(this, ThemeColor, setting.transform);
+    }
+
+    private void OnDestroy()
+    {
+        if (_sight != null) Destroy(_sight.gameObject);
+    }
+
+    #region 시야, 맞닿음
+    public int SightRange
+    {
+        get { return GameBalance.EnemySightRange(IsBoss); }
+    }
+
+    /// <summary>
+    /// 그 칸이 시야 안이면 적의 몸에서 떨어진 거리(1부터), 아니면 0.
+    /// 바라보는 쪽으로 한 칸 멀어질 때마다 양옆으로 한 칸씩 넓어진다 (양옆 최대 2칸).
+    /// </summary>
+    public int SightDistance(int x, int z)
+    {
+        int relX = x - GridX;
+        int relZ = z - GridZ;
+        int forward = relX * _faceX + relZ * _faceZ - BodyRadius;
+        if (forward < 1 || forward > SightRange) return 0;
+
+        int side = Mathf.Abs(relX * _faceZ - relZ * _faceX);
+        int halfWidth = Mathf.Min(forward - 1, 2) + BodyRadius;
+        return side <= halfWidth ? forward : 0;
+    }
+
+    /// <summary>그 칸이 이 적의 몸과 (옆으로) 맞닿아 있거나 겹치는지.</summary>
+    public bool Touches(int x, int z)
+    {
+        int dx = Mathf.Abs(x - GridX);
+        int dz = Mathf.Abs(z - GridZ);
+        return Mathf.Max(dx, dz) <= BodyRadius + 1 && Mathf.Min(dx, dz) <= BodyRadius;
+    }
+
+    /// <summary>플레이어를 알아챈 상태인지 (발견했거나 쫓는 중).</summary>
+    public bool IsAware
+    {
+        get { return _mind == Mind.Alert || _mind == Mind.Chase; }
+    }
+    #endregion
+
+    #region 필드에서의 행동
+    private void Update()
+    {
+        if (_inBattle || _setting == null || !_canEnemyMove) return;
+        if (PauseMenu.IsOpen || _setting.IsTransitioning) return;
+        if (PlayerBehave._playerState != PlayerBehave.PlayerState.IDLE) return;
+
+        PlayerBehave player = PlayerBehave.instance;
+        if (player == null) return;
+
+        _timer -= Time.deltaTime;
+        bool sees = !_setting.InGrace && SightDistance(player.GridX, player.GridZ) > 0;
+
+        switch (_mind)
         {
-            Renderer view = enemyView.GetComponent<Renderer>();
-            if (view != null)
-            {
-                _viewHalfX = view.bounds.extents.x;
-                _viewHalfZ = view.bounds.extents.z;
-            }
+            case Mind.Patrol:
+                if (sees)
+                {
+                    Notice(player);
+                }
+                else if (_timer <= 0f)
+                {
+                    _timer = GameBalance.EnemyPatrolInterval(IsBoss);
+                    PatrolStep();
+                }
+                break;
+
+            case Mind.Alert:
+                if (_timer <= 0f)
+                {
+                    _mind = Mind.Chase;
+                    _chaseLeft = GameBalance.EnemyChaseTime;
+                    _timer = 0f;
+                }
+                break;
+
+            case Mind.Chase:
+                _chaseLeft -= Time.deltaTime;
+                if (sees) _chaseLeft = GameBalance.EnemyChaseTime;   // 계속 보이면 계속 쫓는다
+
+                if (_chaseLeft <= 0f || Distance(player) > GameBalance.EnemyLoseDistance)
+                {
+                    GiveUp();
+                }
+                else if (_timer <= 0f)
+                {
+                    _timer = GameBalance.EnemyChaseInterval(IsBoss);
+                    ChaseStep(player);
+                }
+                break;
+
+            case Mind.Lost:
+                if (sees)
+                {
+                    Notice(player);
+                }
+                else if (_timer <= 0f)
+                {
+                    _mind = Mind.Patrol;
+                    _timer = GameBalance.EnemyPatrolInterval(IsBoss);
+                    _sight.HideMark();
+                }
+                break;
         }
+
+        // 맞닿으면 전투. (전투 직후 등 봐주는 시간에는 적 쪽에서 먼저 걸지 않는다)
+        if (!_inBattle && !_setting.InGrace && Touches(player.GridX, player.GridZ)) player.BeginEncounter(this);
     }
 
-    #region 시야, 이동
-    /// <summary>그 칸이 이 적의 시야 표시 안인지.</summary>
-    public bool Sees(int x, int z)
+    /// <summary>전투가 끝난 뒤: 플레이어를 잊고 순찰로 돌아간다. 자리가 바뀌었으면 그곳으로 옮긴다.</summary>
+    public void Calm(int x, int z)
     {
-        float centerX = GridX + _fieldOffset.x;
-        float centerZ = GridZ + _fieldOffset.z;
-        return Mathf.Abs(x - centerX) < _viewHalfX - 0.05f && Mathf.Abs(z - centerZ) < _viewHalfZ - 0.05f;
-    }
+        if (_inBattle) return;
 
-    /// <summary>플레이어가 한 걸음 걸을 때마다 불린다. 정해진 걸음 수마다 아무 방향으로 한 칸 움직인다.</summary>
-    public void OnPlayerStepped()
-    {
-        _stepCount++;
-        if (_stepCount < Data.MoveInterval) return;
-        _stepCount = 0;
+        _mind = Mind.Patrol;
+        _timer = Random.Range(0.3f, GameBalance.EnemyPatrolInterval(IsBoss));
+        _straight = 0;
 
-        int x = Random.Range(-1, 2);
-        int z = Random.Range(-1, 2);
-        if (x != 0) z = 0;
-        if (x == 0 && z == 0) return;
-
-        int nextX = GridX + x;
-        int nextZ = GridZ + z;
-        if (!_setting.CanEnemyEnter(this, nextX, nextZ)) return;
-
-        GridX = nextX;
-        GridZ = nextZ;
+        GridX = x;
+        GridZ = z;
         transform.DOKill();
-        transform.DOMove(FieldPosition(), 0.13f).SetLink(gameObject);
+        transform.position = FieldPosition();
+        transform.rotation = FaceRotation();
+        transform.localScale = _fieldScale;
+
+        _sight.SetAlarmed(false);
+        _sight.HideMark();
+        _sight.Follow();
+        _sight.Rebuild();
+    }
+
+    private int Distance(PlayerBehave player)
+    {
+        return Mathf.Max(Mathf.Abs(player.GridX - GridX), Mathf.Abs(player.GridZ - GridZ));
+    }
+
+    // 플레이어를 발견했다: 느낌표를 띄우고 잠깐 움찔한 뒤 쫓기 시작한다
+    private void Notice(PlayerBehave player)
+    {
+        _mind = Mind.Alert;
+        _timer = GameBalance.EnemyAlertTime;
+        FaceToward(player.GridX, player.GridZ);
+        ShowFacing(0.1f);
+        _sight.Rebuild();
+        _sight.SetAlarmed(true);
+        _sight.ShowMark("!", new Color(1f, 0.85f, 0.2f, 1f));
+
+        Hop(0.35f, 0.3f);
+        SoundClips.instance.EnemyNoticeSound();
+    }
+
+    private void GiveUp()
+    {
+        _mind = Mind.Lost;
+        _timer = GameBalance.EnemyLostTime;
+        _sight.SetAlarmed(false);
+        _sight.ShowMark("?", new Color(0.85f, 0.85f, 0.85f, 1f));
+    }
+
+    // 보던 방향으로 한 칸. 막혔거나 충분히 걸었으면 이번에는 방향만 바꾼다 (돌아서는 것이 보이도록)
+    private void PatrolStep()
+    {
+        int nextX = GridX + _faceX;
+        int nextZ = GridZ + _faceZ;
+
+        if (_straight >= _straightGoal || !_setting.CanEnemyEnter(this, nextX, nextZ, false))
+        {
+            TurnSomewhere();
+            return;
+        }
+
+        _straight++;
+        StepTo(nextX, nextZ, 0.24f);
+    }
+
+    private void TurnSomewhere()
+    {
+        _straight = 0;
+        _straightGoal = Random.Range(2, 6);
+
+        // 왼쪽과 오른쪽 중 갈 수 있는 쪽으로. 둘 다 막혔으면 뒤로 돈다
+        int leftX = -_faceZ, leftZ = _faceX;
+        bool left = _setting.CanEnemyEnter(this, GridX + leftX, GridZ + leftZ, false);
+        bool right = _setting.CanEnemyEnter(this, GridX - leftX, GridZ - leftZ, false);
+
+        if (left && right)
+        {
+            if (Random.value < 0.5f) left = false;
+            else right = false;
+        }
+
+        if (left) { _faceX = leftX; _faceZ = leftZ; }
+        else if (right) { _faceX = -leftX; _faceZ = -leftZ; }
+        else { _faceX = -_faceX; _faceZ = -_faceZ; }
+
+        ShowFacing(0.18f);
+        _sight.Rebuild();
+    }
+
+    // 플레이어 쪽으로 한 칸. 더 멀리 떨어진 축을 먼저 줄이고, 그쪽이 막혔으면 다른 축으로 간다
+    private void ChaseStep(PlayerBehave player)
+    {
+        int dx = player.GridX - GridX;
+        int dz = player.GridZ - GridZ;
+        int stepX = dx > 0 ? 1 : (dx < 0 ? -1 : 0);
+        int stepZ = dz > 0 ? 1 : (dz < 0 ? -1 : 0);
+        bool xFirst = Mathf.Abs(dx) >= Mathf.Abs(dz);
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            bool useX = attempt == 0 ? xFirst : !xFirst;
+            int sx = useX ? stepX : 0;
+            int sz = useX ? 0 : stepZ;
+            if (sx == 0 && sz == 0) continue;
+            if (!_setting.CanEnemyEnter(this, GridX + sx, GridZ + sz, true)) continue;
+
+            _faceX = sx;
+            _faceZ = sz;
+            StepTo(GridX + sx, GridZ + sz, Mathf.Min(0.16f, GameBalance.EnemyChaseInterval(IsBoss) * 0.9f));
+            return;
+        }
+
+        // 갈 수 없는 곳(계단 근처)에 있으면 노려보기만 한다
+        FaceToward(player.GridX, player.GridZ);
+        ShowFacing(0.1f);
+        _sight.Rebuild();
+    }
+
+    private void StepTo(int x, int z, float duration)
+    {
+        GridX = x;
+        GridZ = z;
+
+        transform.DOKill();
+        transform.localScale = _fieldScale;
+        transform.DOJump(FieldPosition(), IsBoss ? 0.12f : 0.18f, 1, duration).SetEase(Ease.OutQuad).SetLink(gameObject);
+        transform.DORotateQuaternion(FaceRotation(), Mathf.Min(0.12f, duration)).SetLink(gameObject);
+        transform.DOPunchScale(new Vector3(-0.1f, 0.06f, -0.1f), duration + 0.06f, 5, 0.5f).SetLink(gameObject);
+
+        _sight.Follow();
+        _sight.Rebuild();
+    }
+
+    private void FaceToward(int x, int z)
+    {
+        int dx = x - GridX;
+        int dz = z - GridZ;
+        if (dx == 0 && dz == 0) return;
+
+        if (Mathf.Abs(dx) >= Mathf.Abs(dz)) { _faceX = dx > 0 ? 1 : -1; _faceZ = 0; }
+        else { _faceX = 0; _faceZ = dz > 0 ? 1 : -1; }
+    }
+
+    private void ShowFacing(float duration)
+    {
+        transform.DOKill();
+        transform.position = FieldPosition();
+        transform.localScale = _fieldScale;
+        transform.DORotateQuaternion(FaceRotation(), duration).SetLink(gameObject);
+    }
+
+    private void Hop(float height, float duration)
+    {
+        transform.DOJump(FieldPosition(), height, 1, duration).SetLink(gameObject);
+    }
+
+    private Quaternion FaceRotation()
+    {
+        return Quaternion.LookRotation(new Vector3(_faceX, 0f, _faceZ));
     }
 
     private Vector3 FieldPosition()
     {
-        return new Vector3(GridX + _fieldOffset.x, _fieldOffset.y, GridZ + _fieldOffset.z);
+        return new Vector3(GridX, _fieldHeight, GridZ);
     }
     #endregion
 
-    #region 전투 연출
-    /// <summary>전투가 시작될 때: 시야 표시를 끄고 플레이어 옆으로 온다.</summary>
-    public void StartBattle(GameObject player)
+    #region 전투
+    /// <summary>플레이어와 맞닿은 순간: 멈춰 서서 플레이어를 돌아본다.</summary>
+    public void OnEncounter(PlayerBehave player, bool caughtPlayer)
     {
-        StartCoroutine(BattleEnemy(player));
+        _inBattle = true;
+
+        FaceToward(player.GridX, player.GridZ);
+        ShowFacing(0.1f);
+        _sight.gameObject.SetActive(false);
+        _sight.HideMark();
+
+        // 들킨 쪽이 놀란다: 적이 잡았으면 으스대듯 크게, 기습당했으면 화들짝
+        Hop(caughtPlayer ? 0.25f : 0.6f, caughtPlayer ? 0.25f : 0.35f);
     }
 
-    private IEnumerator BattleEnemy(GameObject player)
+    /// <summary>전투 자리에 선다. position 은 서 있을 곳, opponent 는 마주 볼 상대의 자리.</summary>
+    public void EnterBattle(Vector3 position, Vector3 opponent)
     {
-        if (enemyView != null) enemyView.SetActive(false);
-        yield return Waits.Seconds(0.2f);
+        _inBattle = true;
+        if (_sight != null) _sight.gameObject.SetActive(false);
+
+        Vector3 look = opponent - position;
+        look.y = 0f;
+        Quaternion rotation = Quaternion.LookRotation(look) * Quaternion.Euler(BattleTilt, 0f, 0f);
 
         transform.DOKill();
-        transform.position = player.transform.position + new Vector3(1f, BattleHeight, 1f);
-        transform.LookAt(player.transform);
-        transform.rotation *= Quaternion.Euler(BattleTilt, 0f, 0f);
+        transform.localScale = _fieldScale;
+        Actor.Begin(position, rotation);
     }
 
-    /// <summary>맞았을 때의 이펙트.</summary>
+    /// <summary>전투에서의 몸짓.</summary>
+    public BattleActor Actor
+    {
+        get
+        {
+            if (_actor == null) _actor = BattleActor.Get(gameObject);
+            return _actor;
+        }
+    }
+
+    /// <summary>다른 적이 싸우는 동안 시야 표시를 숨긴다 / 다시 보여 준다.</summary>
+    public void ShowSight(bool show)
+    {
+        if (_sight == null || _inBattle) return;
+        _sight.gameObject.SetActive(show);
+        if (!show) _sight.HideMark();
+    }
+
+    /// <summary>맞았을 때의 이펙트 (프리팹에 연결된 에셋 이펙트. 큰 한 방에만 쓴다).</summary>
     public void PlayHitParticle()
     {
-        SpawnParticle(0, transform.position + Vector3.forward);
+        SpawnParticle(0, transform.position);
     }
 
     /// <summary>몇 번째 이펙트를 그 위치에 낸다. 프리팹에 그 번호가 없으면 아무것도 하지 않는다.</summary>

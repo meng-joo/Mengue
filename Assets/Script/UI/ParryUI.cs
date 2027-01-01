@@ -1,0 +1,276 @@
+﻿using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// 타이밍 맞춰 누르기 (패링, 반격). 큰 고리가 줄어들어 가운데 고리와 겹치는 순간에 클릭하거나 Space 를 누른다.
+///   - 겹치는 순간에 맞추면 Perfect, 조금 이르면 Good, 너무 이르거나 못 누르면 Miss
+///   - 한 번만 누를 수 있다 (마구 누르면 실패)
+/// 씬에는 없고 처음 쓸 때 화면 위에 만들어진다. 전투 진행(SkillUI)이 Begin 으로 시작하고 Finished 가 될 때까지 기다린다.
+/// </summary>
+public class ParryUI : MonoBehaviour
+{
+    public enum Result { None, Miss, Good, Perfect }
+
+    private const float StartScale = 3.4f;
+    /// <summary>시작하자마자 누른 것은 무시한다 (대사를 넘기려던 클릭이 실패로 이어지지 않게).</summary>
+    private const float IgnoreTime = 0.22f;
+    private const float TargetSize = 150f;
+
+    private static ParryUI _instance;
+
+    private RectTransform _group;
+    private Image _target;
+    private Image _ring;
+    private Image _core;
+    private TextMeshProUGUI _label;
+    private TextMeshProUGUI _hint;
+
+    private Func<Vector3> _worldPoint;
+    private Color _color;
+    private float _duration;
+    private float _time;
+    private float _perfectBefore;
+    private float _goodBefore;
+    private float _late;
+    private bool _pressed;
+    private float _resultShown;     // 결과를 보여 준 뒤 지난 시간
+
+    /// <summary>진행 중인지.</summary>
+    public bool Running { get; private set; }
+    public Result Outcome { get; private set; }
+
+    /// <summary>고리가 겹칠 때까지 남은 시간. 지났으면 음수.</summary>
+    public float Remaining
+    {
+        get { return _duration - _time; }
+    }
+
+    /// <summary>결과가 정해졌는지. (눌렀으면 고리가 겹치는 순간, 안 눌렀으면 늦게 누를 수 있는 시간까지 지난 뒤)</summary>
+    public bool Finished
+    {
+        get { return !Running || _time >= _duration + (_pressed ? 0f : _late); }
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        _instance = null;
+    }
+
+    public static ParryUI Instance
+    {
+        get
+        {
+            if (_instance == null) _instance = Create();
+            return _instance;
+        }
+    }
+
+    private static ParryUI Create()
+    {
+        GameObject go = new GameObject("__ParryUI", typeof(RectTransform));
+        go.layer = LayerMask.NameToLayer("UI");
+
+        Canvas canvas = go.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 500;      // 게임 UI 위, 일시정지 메뉴(30000) 아래
+
+        CanvasScaler scaler = go.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        ParryUI ui = go.AddComponent<ParryUI>();
+        ui.Build();
+        return ui;
+    }
+
+    private void Build()
+    {
+        GameObject group = new GameObject("Group", typeof(RectTransform));
+        group.layer = gameObject.layer;
+        group.transform.SetParent(transform, false);
+        _group = (RectTransform)group.transform;
+        _group.sizeDelta = Vector2.zero;
+
+        _core = NewImage("Core", Fx.Shape.Dot, TargetSize * 1.5f);
+        _target = NewImage("Target", Fx.Shape.Ring, TargetSize);
+        _ring = NewImage("Ring", Fx.Shape.Ring, TargetSize);
+
+        _label = NewText("Label", 58f, new Vector2(0f, TargetSize * 0.5f + 70f));
+        _hint = NewText("Hint", 30f, new Vector2(0f, -TargetSize * 0.5f - 52f));
+
+        _group.gameObject.SetActive(false);
+    }
+
+    private Image NewImage(string name, Fx.Shape shape, float size)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.layer = gameObject.layer;
+        go.transform.SetParent(_group, false);
+        Image image = go.AddComponent<Image>();
+        image.sprite = Fx.Sprite(shape);
+        image.raycastTarget = false;
+        image.rectTransform.sizeDelta = new Vector2(size, size);
+        return image;
+    }
+
+    private TextMeshProUGUI NewText(string name, float size, Vector2 position)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.layer = gameObject.layer;
+        go.transform.SetParent(_group, false);
+        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+        if (Fx.Font != null) text.font = Fx.Font;
+        text.fontSize = size;
+        text.fontStyle = FontStyles.Bold;
+        text.alignment = TextAlignmentOptions.Center;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.raycastTarget = false;
+        text.outlineWidth = 0.22f;
+        text.outlineColor = new Color32(0, 0, 0, 220);
+        text.rectTransform.sizeDelta = new Vector2(700f, 90f);
+        text.rectTransform.anchoredPosition = position;
+        return text;
+    }
+
+    /// <summary>
+    /// 시작한다. duration 초 뒤에 고리가 겹친다.
+    /// 겹치기 perfectBefore 초 전부터 late 초 뒤까지 누르면 Perfect, goodBefore 초 전부터면 Good, 그보다 이르면 Miss.
+    /// worldPoint: 고리를 띄울 월드 위치 (매 프레임 다시 읽는다).
+    /// </summary>
+    public void Begin(float duration, Func<Vector3> worldPoint, float perfectBefore, float goodBefore, float late, Color color, string label)
+    {
+        _duration = duration;
+        _worldPoint = worldPoint;
+        _perfectBefore = perfectBefore;
+        _goodBefore = Mathf.Max(goodBefore, perfectBefore);
+        _late = late;
+        _color = color;
+        _time = 0f;
+        _pressed = false;
+        _resultShown = 0f;
+        Outcome = Result.None;
+        Running = true;
+
+        _label.text = label;
+        _label.color = color;
+        _hint.text = "클릭 / Space";
+        _hint.color = new Color(1f, 1f, 1f, 0.85f);
+        _group.localScale = Vector3.one;
+        _group.gameObject.SetActive(true);
+        Apply();
+    }
+
+    /// <summary>바로 끝낸다 (전투가 끝났을 때).</summary>
+    public void Cancel()
+    {
+        Running = false;
+        if (_group != null) _group.gameObject.SetActive(false);
+    }
+
+    private void Update()
+    {
+        if (PauseMenu.IsOpen) return;
+
+        if (!Running)
+        {
+            // 결과를 잠깐 보여 준 뒤 사라진다
+            if (_group.gameObject.activeSelf)
+            {
+                _resultShown += Time.unscaledDeltaTime;
+                _group.localScale = Vector3.one * (1f + _resultShown * 0.8f);
+                SetAlpha(Mathf.Clamp01(1f - _resultShown / 0.35f));
+                if (_resultShown >= 0.35f) _group.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        _time += Time.deltaTime;
+
+        if (_time >= IgnoreTime && (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space))) Press();
+
+        Apply();
+
+        if (Finished)
+        {
+            if (Outcome == Result.None) Outcome = Result.Miss;
+            Running = false;
+            _resultShown = 0f;
+            _hint.text = "";
+        }
+    }
+
+    /// <summary>지금 눌렀다고 판정한다 (한 번뿐이다. 두 번째부터는 아무 일도 없다).</summary>
+    public void Press()
+    {
+        if (!Running || _pressed) return;
+
+        _pressed = true;
+        float remaining = Remaining;
+
+        if (remaining <= _perfectBefore && remaining >= -_late) Outcome = Result.Perfect;
+        else if (remaining <= _goodBefore && remaining > 0f) Outcome = Result.Good;
+        else Outcome = Result.Miss;
+
+        if (Outcome == Result.Miss)
+        {
+            _label.text = remaining > 0f ? "너무 빨랐다!" : "늦었다!";
+            _label.color = new Color(0.75f, 0.75f, 0.75f, 1f);
+        }
+    }
+
+    private void Apply()
+    {
+        Camera view = FloatingText.ViewCamera;
+        if (view != null && _worldPoint != null)
+        {
+            Vector3 screen = view.WorldToScreenPoint(_worldPoint());
+            _group.position = new Vector3(screen.x, screen.y, 0f);
+        }
+
+        float remaining = Mathf.Max(0f, Remaining);
+        float scale = Mathf.Lerp(1f, StartScale, remaining / Mathf.Max(0.01f, _duration));
+        _ring.rectTransform.localScale = Vector3.one * scale;
+
+        bool locked = _pressed && Outcome == Result.Miss;
+        bool perfectNow = remaining <= _perfectBefore;
+        bool goodNow = remaining <= _goodBefore;
+
+        Color ring = locked ? new Color(0.5f, 0.5f, 0.5f, 0.6f) : (perfectNow ? Color.white : (goodNow ? _color : new Color(_color.r, _color.g, _color.b, 0.75f)));
+        _ring.color = ring;
+        _target.color = locked ? new Color(0.5f, 0.5f, 0.5f, 0.5f) : new Color(1f, 1f, 1f, 0.9f);
+
+        // 눌러야 할 순간에는 가운데가 환해진다
+        float glow = locked ? 0f : (perfectNow ? 0.85f : (goodNow ? 0.35f : 0.12f));
+        _core.color = new Color(_color.r, _color.g, _color.b, glow);
+    }
+
+    private void SetAlpha(float alpha)
+    {
+        SetAlpha(_ring, alpha);
+        SetAlpha(_target, alpha);
+        SetAlpha(_core, alpha * 0.5f);
+        Color color = _label.color;
+        color.a = alpha;
+        _label.color = color;
+    }
+
+    private static void SetAlpha(Graphic graphic, float alpha)
+    {
+        Color color = graphic.color;
+        color.a = Mathf.Min(color.a, alpha);
+        graphic.color = color;
+    }
+
+    /// <summary>결과에 맞는 글자로 바꾼다 (결과를 보여 주며 사라질 때 함께 보인다).</summary>
+    public void ShowResult(string text, Color color)
+    {
+        _label.text = text;
+        _label.color = color;
+        _resultShown = 0f;
+        _group.gameObject.SetActive(true);
+    }
+}

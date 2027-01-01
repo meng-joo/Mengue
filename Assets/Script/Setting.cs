@@ -59,6 +59,25 @@ public class Setting : MonoBehaviour
     private bool[] _coinOn;                                     // 동굴 칸마다 코인이 놓여 있는지
     private readonly List<Enemy> _enemies = new List<Enemy>();
     private bool _inCave;
+    private float _graceUntil;
+
+    /// <summary>동굴에 막 들어왔거나 전투가 막 끝나서, 적이 아직 플레이어를 알아채지 못하는 때인지.</summary>
+    public bool InGrace
+    {
+        get { return Time.time < _graceUntil; }
+    }
+
+    /// <summary>지금부터 잠깐 동안 적이 플레이어를 알아채지 못하게 한다.</summary>
+    public void StartGrace()
+    {
+        _graceUntil = Time.time + GameBalance.EnemyGraceTime;
+    }
+
+    /// <summary>동굴에서 걸어 다닐 수 있는 칸인지 (벽 안쪽).</summary>
+    public static bool IsCaveFloor(int x, int z)
+    {
+        return x > CaveMinX && x < CaveMaxX && z > CaveMinZ && z < CaveMaxZ;
+    }
 
     /// <summary>집과 동굴을 바꾸는 중인지 (블록이 깔리는 동안).</summary>
     public bool IsTransitioning { get; private set; }
@@ -227,6 +246,7 @@ public class Setting : MonoBehaviour
         Player.SetActive(true);
         PlayerBehave.instance._isCave = true;
         SetEnemy();
+        StartGrace();
 
         PlayerBehave._playerState = PlayerBehave.PlayerState.IDLE;
         IsTransitioning = false;
@@ -395,27 +415,39 @@ public class Setting : MonoBehaviour
         GameObject prefab = boss ? bossPrefab : enemyPrefab;
         if (prefab == null) return null;
 
+        int radius = prefab.GetComponent<Enemy>().BodyRadius;
+        int x, z;
+        if (!FindEnemySpot(null, radius, out x, out z)) return null;
+
+        // 프리팹에 들어 있는 높이만 쓴다. 가로 위치는 칸 한가운데에 맞춘다
+        float height = prefab.transform.position.y;
+        GameObject created = Instantiate(prefab, new Vector3(x, height, z), Quaternion.Euler(0, 180, 0), transform);
+        Enemy enemy = created.GetComponent<Enemy>();
+        enemy.Setup(boss ? GameManager.instance.bossEnemyData : GameManager.instance.commonEnemyData, GameManager.EnemyLevel, x, z, height, this);
+        _enemies.Add(enemy);
+        return enemy;
+    }
+
+    // 플레이어에게서 멀고, 적이 들어갈 수 있는 자리 하나
+    private bool FindEnemySpot(Enemy self, int radius, out int x, out int z)
+    {
         PlayerBehave player = PlayerBehave.instance;
         int playerX = player != null ? player.GridX : 0;
         int playerZ = player != null ? player.GridZ : 0;
 
-        for (int attempt = 0; attempt < 80; attempt++)
+        for (int attempt = 0; attempt < 120; attempt++)
         {
-            int x = Random.Range(CaveMinX + 2, CaveMaxX - 2);
-            int z = Random.Range(CaveMinZ + 2, CaveMaxZ - 2);
+            x = Random.Range(CaveMinX + 1 + radius, CaveMaxX - radius);
+            z = Random.Range(CaveMinZ + 1 + radius, CaveMaxZ - radius);
 
-            if (Distance(x, z, playerX, playerZ) < 5) continue;
-            if (!CanEnemyEnter(null, x, z)) continue;
-
-            Vector3 offset = prefab.transform.position;
-            GameObject created = Instantiate(prefab, new Vector3(x + offset.x, offset.y, z + offset.z), Quaternion.Euler(0, 180, 0), transform);
-            Enemy enemy = created.GetComponent<Enemy>();
-            enemy.Setup(boss ? GameManager.instance.bossEnemyData : GameManager.instance.commonEnemyData, GameManager.EnemyLevel, x, z, offset, this);
-            _enemies.Add(enemy);
-            return enemy;
+            if (Distance(x, z, playerX, playerZ) < GameBalance.EnemySpawnDistance + radius) continue;
+            if (!CanEnemyEnter(self, radius, x, z, false)) continue;
+            return true;
         }
 
-        return null;
+        x = 0;
+        z = 0;
+        return false;
     }
 
     /// <summary>전투가 끝난 적을 없애고, 같은 종류의 새 적을 다른 곳에 놓는다.</summary>
@@ -439,38 +471,71 @@ public class Setting : MonoBehaviour
         _enemies.Clear();
     }
 
-    /// <summary>적이 그 칸으로 가도 되는지. (벽·계단·다른 적과 너무 가깝지 않아야 한다)</summary>
-    public bool CanEnemyEnter(Enemy self, int x, int z)
+    /// <summary>적이 그 칸으로 가도 되는지. (벽·계단·다른 적과 너무 가깝지 않아야 한다. 쫓는 중에는 다른 적에게 더 붙을 수 있다)</summary>
+    public bool CanEnemyEnter(Enemy self, int x, int z, bool chasing)
     {
-        if (x < CaveMinX + 2 || x > CaveMaxX - 3 || z < CaveMinZ + 2 || z > CaveMaxZ - 3) return false;
-        if (Distance(x, z, CaveStairX, CaveStairZ) < 4) return false;
+        return CanEnemyEnter(self, self.BodyRadius, x, z, chasing);
+    }
 
+    private bool CanEnemyEnter(Enemy self, int radius, int x, int z, bool chasing)
+    {
+        if (x <= CaveMinX + radius || x >= CaveMaxX - radius || z <= CaveMinZ + radius || z >= CaveMaxZ - radius) return false;
+        if (Distance(x, z, CaveStairX, CaveStairZ) < GameBalance.EnemyStairDistance + radius) return false;
+
+        int spacing = chasing ? GameBalance.EnemySpacingChasing : GameBalance.EnemySpacing;
         for (int i = 0; i < _enemies.Count; i++)
         {
             Enemy other = _enemies[i];
             if (other == null || other == self) continue;
-            if (Distance(x, z, other.GridX, other.GridZ) < 5) return false;
+            if (Distance(x, z, other.GridX, other.GridZ) < spacing + radius + other.BodyRadius) return false;
         }
         return true;
     }
 
-    /// <summary>플레이어가 한 걸음 걸은 뒤: 적들을 움직인다.</summary>
-    public void StepEnemies()
+    /// <summary>그 칸과 맞닿아 있는 적. 없으면 null.</summary>
+    public Enemy FindEnemyTouching(int x, int z)
     {
         for (int i = 0; i < _enemies.Count; i++)
         {
-            if (_enemies[i] != null) _enemies[i].OnPlayerStepped();
+            if (_enemies[i] != null && _enemies[i].Touches(x, z)) return _enemies[i];
+        }
+        return null;
+    }
+
+    /// <summary>전투 중에는 다른 적들의 시야 표시를 숨긴다.</summary>
+    public void ShowEnemySights(bool show)
+    {
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            if (_enemies[i] != null) _enemies[i].ShowSight(show);
         }
     }
 
-    /// <summary>그 칸을 보고 있는 적. 없으면 null.</summary>
-    public Enemy FindEnemySeeing(int x, int z)
+    /// <summary>
+    /// 전투가 끝난 뒤: 적들이 플레이어를 잊고 순찰로 돌아간다. 바로 옆에 붙어 있던 적은 다른 곳으로 옮긴다
+    /// (전투가 끝나자마자 또 전투가 되지 않게).
+    /// </summary>
+    public void CalmEnemies(int playerX, int playerZ)
     {
         for (int i = 0; i < _enemies.Count; i++)
         {
-            if (_enemies[i] != null && _enemies[i].Sees(x, z)) return _enemies[i];
+            Enemy enemy = _enemies[i];
+            if (enemy == null) continue;
+
+            int x = enemy.GridX, z = enemy.GridZ;
+            bool tooClose = Distance(x, z, playerX, playerZ) <= 3 + enemy.BodyRadius;
+            if (tooClose)
+            {
+                int newX, newZ;
+                if (FindEnemySpot(enemy, enemy.BodyRadius, out newX, out newZ))
+                {
+                    x = newX;
+                    z = newZ;
+                }
+            }
+            enemy.Calm(x, z);
         }
-        return null;
+        StartGrace();
     }
 
     private static int Distance(int x1, int z1, int x2, int z2)

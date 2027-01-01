@@ -143,6 +143,83 @@ public static class GameBalance
     public const float BossHealBelow = 1f / 3f;
     #endregion
 
+    #region 전투 화면의 자세
+    /// <summary>전투에서 플레이어가 서 있는 높이와 판을 세우는 각도. (적은 종류마다 다르다: Enemy.BattleHeight, BattleTilt)</summary>
+    public const float PlayerBattleHeight = 0.5f;
+    public const float PlayerBattleTilt = 75f;
+    #endregion
+
+    #region 패링, 반격 (적의 차례에 타이밍 맞춰 누르기)
+    /// <summary>고리가 줄어드는 시간(초). 이 범위에서 매번 다르게 뽑아 박자를 외울 수 없게 한다.</summary>
+    public const float ParryRingTimeMin = 0.8f;
+    public const float ParryRingTimeMax = 1.35f;
+    /// <summary>보스의 고리는 이만큼 더 빨리 줄어든다.</summary>
+    public const float ParryBossSpeed = 1.15f;
+    /// <summary>공격이 닿기 이만큼 전부터 누르면 완벽한 패링 (피해 0, 반격 기회).</summary>
+    public const float ParryPerfectWindow = 0.09f;
+    /// <summary>공격이 닿기 이만큼 전부터 누르면 막기 (피해가 줄어든다). 이보다 일찍 누르면 실패.</summary>
+    public const float ParryGoodWindow = 0.24f;
+    /// <summary>공격이 닿은 뒤에도 이만큼은 늦게 눌러도 받아 준다.</summary>
+    public const float ParryLateGrace = 0.035f;
+    /// <summary>막기에 성공했을 때 받는 피해의 비율.</summary>
+    public const float ParryGoodDamageRatio = 0.5f;
+
+    /// <summary>완벽한 패링 뒤, 반격 표시가 겹칠 때까지의 시간(초).</summary>
+    public const float CounterRingTime = 0.6f;
+    /// <summary>반격 표시가 겹치는 순간 앞뒤로 이만큼 안에 누르면 반격 성공.</summary>
+    public const float CounterWindow = 0.13f;
+    /// <summary>반격 피해 = 내 기본 공격 피해 x 이 값. 스킬은 쓰지 않는다.</summary>
+    public const float CounterDamageRatio = 0.6f;
+
+    public static int ParryDamage(int damage)
+    {
+        return Mathf.Max(1, Mathf.RoundToInt(damage * ParryGoodDamageRatio));
+    }
+
+    public static int CounterDamage(int playerHit)
+    {
+        return Mathf.Max(1, Mathf.RoundToInt(playerHit * CounterDamageRatio));
+    }
+    #endregion
+
+    #region 필드의 적 (순찰, 시야, 추격)
+    /// <summary>순찰할 때 한 칸 움직이는 간격(초).</summary>
+    public static float EnemyPatrolInterval(bool boss)
+    {
+        return boss ? 0.85f : 0.6f;
+    }
+
+    /// <summary>쫓아올 때 한 칸 움직이는 간격(초). 플레이어는 한 칸에 약 0.12초라 곧게 달리면 따돌릴 수 있다.</summary>
+    public static float EnemyChaseInterval(bool boss)
+    {
+        return boss ? 0.26f : 0.17f;
+    }
+
+    /// <summary>바라보는 쪽으로 몇 칸까지 보는지.</summary>
+    public static int EnemySightRange(bool boss)
+    {
+        return boss ? 5 : 4;
+    }
+
+    /// <summary>발견하고 나서 쫓기 시작할 때까지 움찔하는 시간(초).</summary>
+    public const float EnemyAlertTime = 0.5f;
+    /// <summary>플레이어가 시야에서 벗어난 뒤에도 쫓는 시간(초).</summary>
+    public const float EnemyChaseTime = 3f;
+    /// <summary>이만큼 멀어지면 바로 포기한다(칸).</summary>
+    public const int EnemyLoseDistance = 9;
+    /// <summary>놓친 뒤 두리번거리는 시간(초).</summary>
+    public const float EnemyLostTime = 1.3f;
+    /// <summary>동굴에 들어온 직후·전투가 끝난 직후 이 시간 동안은 들키지 않는다(초).</summary>
+    public const float EnemyGraceTime = 1.6f;
+    /// <summary>적은 플레이어에게서 이만큼 떨어진 곳에만 새로 나타난다(칸).</summary>
+    public const int EnemySpawnDistance = 7;
+    /// <summary>적끼리 유지하는 거리(칸). 쫓는 중에는 더 붙을 수 있다.</summary>
+    public const int EnemySpacing = 4;
+    public const int EnemySpacingChasing = 2;
+    /// <summary>계단에서 이 거리 안으로는 적이 들어오지 않는다(칸). 계단 근처는 안전하다.</summary>
+    public const int EnemyStairDistance = 4;
+    #endregion
+
     #region 아이템 수치
     public const float DaggerAttack = 0.15f;
     public const float FateBonus = 0.2f;

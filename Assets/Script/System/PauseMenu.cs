@@ -22,7 +22,6 @@ public class PauseMenu : MonoBehaviour
     private TextMeshProUGUI _vSyncValue;
     private TextMeshProUGUI _battleSpeedValue;
 
-    private float _previousTimeScale = 1f;
     private GameObject _previousSelected;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -58,8 +57,7 @@ public class PauseMenu : MonoBehaviour
         if (IsOpen) return;
         IsOpen = true;
 
-        _previousTimeScale = Time.timeScale;
-        Time.timeScale = 0f;
+        BattleSpeed.Refresh();
         AudioListener.pause = true;
 
         if (_root == null) Build();
@@ -80,7 +78,7 @@ public class PauseMenu : MonoBehaviour
         if (!IsOpen) return;
         IsOpen = false;
 
-        Time.timeScale = _previousTimeScale;
+        BattleSpeed.Refresh();
         AudioListener.pause = false;
         if (_root != null) _root.SetActive(false);
 
@@ -191,9 +189,8 @@ public class PauseMenu : MonoBehaviour
         NewRowLabel(parent, "전투 속도", -150f);
         Button battleSpeed = NewButton("BattleSpeedButton", parent, "", new Vector2(170f, -150f), new Vector2(320f, 70f), () =>
         {
+            // 전투 중에 바꿨으면 메뉴를 닫을 때 새 속도로 돌아간다 (시간 배율은 BattleSpeed 가 정한다)
             BattleSpeed.Step();
-            // 전투 중에 바꿨으면 메뉴를 닫을 때 새 속도로 돌아가게 한다
-            if (BattleSpeed.Active) _previousTimeScale = BattleSpeed.Current;
             Refresh();
         }, out _battleSpeedValue);
 
@@ -213,8 +210,8 @@ public class PauseMenu : MonoBehaviour
         Link(quit, battleSpeed, _resumeButton, null, null);
     }
 
-    // 게임이 쓰는 한글 폰트를 찾아 쓴다 (씬을 수정하지 않으려고 이미 불러와진 에셋에서 찾는다)
-    private static TMP_FontAsset FindFont()
+    /// <summary>게임이 쓰는 한글 폰트를 찾아 쓴다 (씬을 수정하지 않으려고 이미 불러와진 에셋에서 찾는다). 코드로 글자를 만드는 다른 곳도 함께 쓴다.</summary>
+    public static TMP_FontAsset FindFont()
     {
         TMP_FontAsset[] loaded = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
         TMP_FontAsset best = null;
@@ -295,6 +292,7 @@ public class PauseMenu : MonoBehaviour
         button.colors = colors;
         button.targetGraphic = image;
         button.onClick.AddListener(onClick);
+        UiJuice.Attach(button);
 
         labelText = NewText("Label", image.transform, label, 40f, TextAlignmentOptions.Center);
         labelText.rectTransform.anchorMin = Vector2.zero;

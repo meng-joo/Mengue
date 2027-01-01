@@ -1,8 +1,14 @@
-﻿using DG.Tweening;
+﻿using System;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// 전투에 들어갈 때의 화면 전환. 띠 두 개가 양쪽에서 들어와 화면을 덮고, 그 위에 두 얼굴과 VS 가 부딪힌 뒤 걷힌다.
+/// 화면이 다 덮인 순간(onCovered)에 필드 화면을 전투 화면으로 바꾸므로 바뀌는 순간이 보이지 않는다.
+/// 2022년의 5초짜리 VS 연출을 같은 그림으로 1.2초 남짓으로 줄인 것이다.
+/// </summary>
 public class BattleEffect : MonoBehaviour
 {
     public GameObject[] _battleEffectPanel;
@@ -10,68 +16,110 @@ public class BattleEffect : MonoBehaviour
     public Image[] _profileImage;
     public Sprite[] _enemyprofile;
 
+    private const float CoverTime = 0.24f;      // 띠가 들어와 화면을 덮는 시간
+    private const float SlamTime = 0.18f;       // 얼굴과 VS 가 들어오는 시간
+    private const float HoldTime = 0.4f;       // 부딪힌 뒤 머무는 시간
+    private const float LeaveTime = 0.25f;      // 걷히는 시간
+
+    /// <summary>화면이 덮인 뒤 띠가 걷히기 시작할 때까지의 시간. 전투 카메라가 이만큼 기다렸다가 움직이기 시작한다.</summary>
+    public const float CoveredTime = SlamTime + HoldTime;
+
     private Sequence _sequence;
     private bool _skipping;
 
-    public void SetProfile(int i)
+    private Vector3[] _panelHome;
+    private Vector3[] _profileHome;
+    private Vector3[] _vsHome;
+
+    private void Awake()
     {
-        _profileImage[1].sprite = _enemyprofile[i];
-        SetBattleAni();
+        RememberHome();
     }
 
-    void SetBattleAni()
+    // 씬에 놓인 자리(화면 밖)를 기억해 두고, 연출이 끝나면 그 자리로 돌려놓는다
+    private void RememberHome()
     {
-        _battleEffectPanel[0].SetActive(true);
-        _battleEffectPanel[1].SetActive(true);
-        _profileImage[0].gameObject.SetActive(true);
-        _profileImage[1].gameObject.SetActive(true);
+        if (_panelHome != null) return;
+
+        _panelHome = new Vector3[_battleEffectPanel.Length];
+        _profileHome = new Vector3[_profileImage.Length];
+        _vsHome = new Vector3[_vs.Length];
+        for (int i = 0; i < _battleEffectPanel.Length; i++) _panelHome[i] = _battleEffectPanel[i].transform.localPosition;
+        for (int i = 0; i < _profileImage.Length; i++) _profileHome[i] = _profileImage[i].transform.localPosition;
+        for (int i = 0; i < _vs.Length; i++) _vsHome[i] = _vs[i].transform.localPosition;
+    }
+
+    /// <summary>
+    /// 전환을 시작한다. i: 0 일반 적, 1 보스 (얼굴 그림).
+    /// onCovered: 화면이 다 덮였을 때 한 번. onDone: 띠가 다 걷혔을 때 한 번. 건너뛰어도(Skip) 둘 다 불린다.
+    /// </summary>
+    public void Play(int i, Action onCovered, Action onDone)
+    {
+        RememberHome();
+        if (_sequence != null && _sequence.IsActive()) _sequence.Kill();
+
+        if (_enemyprofile != null && i < _enemyprofile.Length) _profileImage[1].sprite = _enemyprofile[i];
+        ResetToHome();
+        SetShown(true);
+
+        Transform left = _battleEffectPanel[0].transform;
+        Transform right = _battleEffectPanel[1].transform;
+        Transform me = _profileImage[0].transform;
+        Transform foe = _profileImage[1].transform;
+        Transform v = _vs[0].transform;
+        Transform s = _vs[1].transform;
 
         Sequence seq = DOTween.Sequence().SetLink(gameObject);
         _sequence = seq;
 
-        seq.Append(_battleEffectPanel[0].transform.DOLocalMoveX(120, 0.4f));
-        seq.Append(_battleEffectPanel[1].transform.DOLocalMoveX(120, 0.4f));
-        seq.Append(_profileImage[0].transform.DOLocalMoveX(-638, 0.4f));
-        seq.Join(_profileImage[1].transform.DOLocalMoveX(638, 0.4f));
+        // 띠가 양쪽에서 들어와 화면을 덮는다
+        seq.Append(left.DOLocalMoveX(120f, CoverTime).SetEase(Ease.OutCubic));
+        seq.Join(right.DOLocalMoveX(120f, CoverTime).SetEase(Ease.OutCubic));
+        seq.AppendCallback(() => { if (onCovered != null) onCovered(); });
 
-        seq.Append(_profileImage[0].transform.DOShakePosition(0.2f, 50f, 100));
-        seq.Join(_profileImage[1].transform.DOShakePosition(0.2f, 50f, 100));
-        seq.InsertCallback(1f, () => { if (!_skipping) SoundClips.instance.EffectSound(5); });
+        // 두 얼굴과 VS 가 부딪힌다
+        seq.Append(me.DOLocalMoveX(-638f, SlamTime).SetEase(Ease.OutBack));
+        seq.Join(foe.DOLocalMoveX(638f, SlamTime).SetEase(Ease.OutBack));
+        seq.Join(v.DOLocalMoveX(-50f, SlamTime).SetEase(Ease.OutBack));
+        seq.Join(s.DOLocalMoveX(73f, SlamTime).SetEase(Ease.OutBack));
+        seq.AppendCallback(() => { if (!_skipping) SoundClips.instance.EffectSound(5); });
+        seq.Append(me.DOShakePosition(0.18f, 40f, 60));
+        seq.Join(foe.DOShakePosition(0.18f, 40f, 60));
+        seq.Join(v.DOShakePosition(0.18f, 60f, 60));
+        seq.Join(s.DOShakePosition(0.18f, 60f, 60));
+        seq.AppendInterval(HoldTime - 0.18f);
 
-
-        seq.Append(_vs[0].transform.DOLocalMoveX(-50, 0.4f));
-        seq.Append(_vs[0].transform.DOShakePosition(0.3f, 80f, 70));
-        seq.Join(_vs[1].transform.DOLocalMoveX(73, 0.4f));
-        seq.Append(_vs[1].transform.DOShakePosition(0.3f, 80f, 70));
-        seq.InsertCallback(1f, () => { if (!_skipping) SoundClips.instance.EffectSound(5); });
-
-        seq.AppendInterval(1.1f);
-
-        seq.Append(_profileImage[0].transform.DOLocalMoveX(1300, 0.2f));
-        seq.Join(_profileImage[1].transform.DOLocalMoveX(-1300, 0.2f));
-
-
-        seq.Append(_battleEffectPanel[0].transform.DOLocalMoveX(2643.6f, 0.2f).SetEase(Ease.InQuart));
-        seq.Append(_battleEffectPanel[1].transform.DOLocalMoveX(-2643.6f, 0.2f).SetEase(Ease.InQuart));
-        seq.Append(_vs[0].transform.DOLocalMoveX(-1300, 0.2f));
-        seq.Join(_vs[1].transform.DOLocalMoveX(1300, 0.2f));
+        // 걷힌다
+        seq.Append(left.DOLocalMoveX(2643.6f, LeaveTime).SetEase(Ease.InQuart));
+        seq.Join(right.DOLocalMoveX(-2643.6f, LeaveTime).SetEase(Ease.InQuart));
+        seq.Join(me.DOLocalMoveX(-1700f, LeaveTime).SetEase(Ease.InQuad));
+        seq.Join(foe.DOLocalMoveX(1700f, LeaveTime).SetEase(Ease.InQuad));
+        seq.Join(v.DOLocalMoveX(-1700f, LeaveTime).SetEase(Ease.InQuad));
+        seq.Join(s.DOLocalMoveX(1700f, LeaveTime).SetEase(Ease.InQuad));
 
         seq.AppendCallback(() =>
         {
-            _battleEffectPanel[0].transform.position = new Vector3(-40f, _battleEffectPanel[0].transform.position.y, _battleEffectPanel[0].transform.position.z);
-            _battleEffectPanel[1].transform.position = new Vector3(50f, _battleEffectPanel[1].transform.position.y, _battleEffectPanel[1].transform.position.z);
-            _profileImage[0].transform.position = new Vector3(-18f, _profileImage[0].transform.position.y, _profileImage[0].transform.position.z);
-            _profileImage[1].transform.position = new Vector3(30f, _profileImage[1].transform.position.y, _profileImage[1].transform.position.z);
-
-            _battleEffectPanel[0].SetActive(false);
-            _battleEffectPanel[1].SetActive(false);
-            _profileImage[0].gameObject.SetActive(false);
-            _profileImage[1].gameObject.SetActive(false);
+            ResetToHome();
+            SetShown(false);
+            if (onDone != null) onDone();
         });
     }
 
+    private void ResetToHome()
+    {
+        for (int i = 0; i < _battleEffectPanel.Length; i++) _battleEffectPanel[i].transform.localPosition = _panelHome[i];
+        for (int i = 0; i < _profileImage.Length; i++) _profileImage[i].transform.localPosition = _profileHome[i];
+        for (int i = 0; i < _vs.Length; i++) _vs[i].transform.localPosition = _vsHome[i];
+    }
+
+    private void SetShown(bool shown)
+    {
+        for (int i = 0; i < _battleEffectPanel.Length; i++) _battleEffectPanel[i].SetActive(shown);
+        for (int i = 0; i < _profileImage.Length; i++) _profileImage[i].gameObject.SetActive(shown);
+    }
+
     /// <summary>
-    /// 재생 중인 VS 연출을 끝 상태로 넘긴다. 패널·프로필 정리(마지막 콜백)는 그대로 실행되고,
+    /// 재생 중인 전환을 끝 상태로 넘긴다. 아직 불리지 않은 onCovered·onDone 은 그대로 불리고,
     /// 아직 나지 않은 효과음만 내지 않는다.
     /// </summary>
     public void Skip()

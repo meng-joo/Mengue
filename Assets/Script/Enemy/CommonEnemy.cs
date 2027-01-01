@@ -1,4 +1,6 @@
-﻿/// <summary>일반 적 (흐헹헹). Enemy 프리팹에 붙어 있다.</summary>
+﻿using UnityEngine;
+
+/// <summary>일반 적 (흐헹헹). Enemy 프리팹에 붙어 있다.</summary>
 public class CommonEnemy : Enemy
 {
     public override bool IsBoss
@@ -6,13 +8,28 @@ public class CommonEnemy : Enemy
         get { return false; }
     }
 
-    protected override float BattleHeight
+    public override int BodyRadius
+    {
+        get { return 0; }
+    }
+
+    public override float BattleHeight
     {
         get { return 0.5f; }
     }
 
-    protected override float BattleTilt
+    public override float BattleTilt
     {
         get { return 75f; }
+    }
+
+    public override float BattleDistance
+    {
+        get { return 2.2f; }
+    }
+
+    public override Color ThemeColor
+    {
+        get { return new Color(1f, 0.27f, 0.3f, 1f); }
     }
 }

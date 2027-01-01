@@ -1,4 +1,6 @@
-﻿/// <summary>보스 (뽀스). Boss 프리팹에 붙어 있다. 체력이 줄어들면 회복한다.</summary>
+﻿using UnityEngine;
+
+/// <summary>보스 (뽀스). Boss 프리팹에 붙어 있다. 몸이 3x3 칸이고, 체력이 줄어들면 회복한다.</summary>
 public class Boss : Enemy
 {
     /// <summary>이번 전투에서 회복한 횟수.</summary>
@@ -9,14 +11,29 @@ public class Boss : Enemy
         get { return true; }
     }
 
-    protected override float BattleHeight
+    public override int BodyRadius
+    {
+        get { return 1; }
+    }
+
+    public override float BattleHeight
     {
         get { return 1.5f; }
     }
 
-    protected override float BattleTilt
+    public override float BattleTilt
     {
         get { return 60f; }
+    }
+
+    public override float BattleDistance
+    {
+        get { return 3.6f; }
+    }
+
+    public override Color ThemeColor
+    {
+        get { return new Color(0.68f, 0.32f, 1f, 1f); }
     }
 
     /// <summary>지금 회복할 차례인지.</summary>
@@ -29,7 +46,7 @@ public class Boss : Enemy
     public int HealSelf()
     {
         int before = Health;
-        Health = UnityEngine.Mathf.Min(MaxHealth, Health + UnityEngine.Mathf.RoundToInt(MaxHealth * GameBalance.BossHealRatio));
+        Health = Mathf.Min(MaxHealth, Health + Mathf.RoundToInt(MaxHealth * GameBalance.BossHealRatio));
         healCount++;
         return Health - before;
     }

@@ -8,6 +8,7 @@
 #   python Tools/balance_sim.py VERBOSE=1        한 판의 진행 과정 출력
 #   python Tools/balance_sim.py TABLE=1          단계별 수치표
 #   python Tools/balance_sim.py GACHA_GROW=1.4   class B 의 값을 바꿔서 실험
+#   python Tools/balance_sim.py PERFECT=0 GUARD=0 패링을 전혀 못 하는 플레이어 (PERFECT/GUARD/COUNTER/CAUGHT 는 플레이어의 솜씨)
 #
 # class B 의 값은 Assets/Script/Data/GameBalance.cs 와 MengueSetup.ApplyDefaultBalance() 와 같아야 한다.
 # 반올림 방식이 달라 0.5 경계에서 게임과 1 차이가 날 수 있다 (게임 쪽이 기준).
@@ -20,12 +21,12 @@ class B:  # GameBalance.cs / 데이터 에셋과 같은 값이어야 한다
     P_ATK, P_HP, P_DEF = 3, 20, 3
     UP_BASE, UP_GROW, UP_MAX = [10, 10, 20, 10, 15], [1.24, 1.24, 1.5, 1.24, 1.24], [60, 60, 30, 60, 60]
     ATK_PER, HP_PER, DEF_PER, MV_PER = 2, 10, 1, 1
-    E_HP, E_HP_PER = 8, 5.0
-    E_ATK, E_ATK_PER = 4, 2.0
+    E_HP, E_HP_PER = 10, 6.5
+    E_ATK, E_ATK_PER = 5, 2.4
     E_DEF, E_DEF_PER = 0, 0.75
     E_MONEY, E_MONEY_GROW = 10, 1.22
-    BO_HP, BO_HP_PER = 20, 7.5
-    BO_ATK, BO_ATK_PER = 6, 2.3
+    BO_HP, BO_HP_PER = 26, 9.5
+    BO_ATK, BO_ATK_PER = 7, 2.8
     BO_DEF, BO_DEF_PER = 2, 0.75
     BO_MONEY_MUL = 8
     BO_HEALS, BO_HEAL_RATIO = 2, 0.15
@@ -38,8 +39,18 @@ class B:  # GameBalance.cs / 데이터 에셋과 같은 값이어야 한다
     # 아이템
     DAGGER, FATE, CRIT_P, CRIT_M, HPUP, SHIELD = 0.15, 0.2, 0.25, 2.0, 0.2, 0.15
     MIDAS_FULL, POISON_P, POISON_M, REFLECT, DODGE, GIANT, STEAL, TRINITY = 100000, 0.4, 0.5, 0.25, 0.35, 2.0, 0.25, 0.4
+    # 패링·반격 (GameBalance 의 "패링, 반격")
+    PARRY_GOOD_RATIO, COUNTER_RATIO = 0.5, 0.6
+    PARRY_RING = (0.8 + 1.35) / 2.0   # 고리가 줄어드는 시간의 평균(초). 전투 속도와 상관없다
+    PARRY_BOSS_SPEED, COUNTER_RING = 1.15, 0.6
 
 SPEED = 1.0       # 전투 속도 옵션
+# 플레이어의 솜씨 (게임 수치가 아니다)
+PERFECT = 0.3     # 적의 공격 중 완벽하게 패링하는 비율 (피해 0 + 반격 기회)
+GUARD = 0.4       # 조금 일러서 절반만 막는 비율. 나머지는 그대로 맞는다
+COUNTER = 0.7     # 완벽한 패링 뒤 반격을 성공시키는 비율
+CAUGHT = 0.3      # 적에게 들켜서 전투가 시작되는 비율 (적이 먼저 공격한다)
+TRUST = 0.5       # 강화를 고르거나 싸울지 정할 때 자기 패링 솜씨를 얼마나 믿는지 (0: 전혀 안 믿고 다 맞는다고 본다)
 ITEMS = 1         # 0: 뽑기를 하지 않는 플레이어
 BOSS = 1          # 0: 보스를 피하는 플레이어
 MV_PAYBACK = 8
@@ -115,74 +126,95 @@ def expect(p, L, boss, lv=None):
     dmg = sum(e_hit(e_power(eatk, r / 10.0, boss), df, boss) for r in range(11)) / 11.0
     if p.has(13): dmg *= 1 - B.DODGE
     if p.has(10): dmg *= 1 - B.POISON_P * (1 - B.POISON_M)
+    dmg *= 1 - TRUST * (PERFECT + GUARD * (1 - B.PARRY_GOOD_RATIO))
     return hits, dmg
 
 # 연출 시간(초): 코드의 대기 시간 + 사람이 버튼을 누르는 시간
-T_INPUT, T_INTRO, T_UI = 0.7, 3.0, 1.5
+# T_INTRO: 필드에서 마주친 순간(0.75) + 화면이 덮이는 시간(0.24). T_UI: 전투 카메라의 소개(띠가 걷히는 시간 포함)
+T_INPUT, T_INTRO, T_UI = 0.7, 1.0, 3.5
+T_WIN = 0.45 + 1.0 + 2.1 + 1.75      # 쓰러짐 → 보상 → 필드로
+T_RUN = 1.75
 def fight(p, boss, rng):
     L = p.L
     hp = b_hp(L) if boss else e_hp(L); maxhp = hp; heals = 0
     edf = b_def(L) if boss else e_def(L); eatk = b_atk(L) if boss else e_atk(L)
     bubble = p.has(7); demigod = p.has(18)
     bt = T_UI
+    fixed = [0.0]    # 전투 속도와 상관없이 걸리는 시간 (패링·반격 고리)
+    ring = B.PARRY_RING / (B.PARRY_BOSS_SPEED if boss else 1.0)
+    enemy_first = rng.random() < CAUGHT
     def done(result):
-        p.t += T_INTRO + bt / SPEED; p.bt += T_INTRO + bt / SPEED
+        p.t += T_INTRO + fixed[0] + bt / SPEED; p.bt += T_INTRO + fixed[0] + bt / SPEED
         return result
+    def win():
+        gain = (b_money(L) if boss else e_money(L)) * p.mv
+        p.money += gain
+        if boss: p.bkills += 1
+        else: p.kills += 1
     while True:
-        _, d = expect(p, L, boss)
-        bt += T_INPUT
-        maxhit = e_hit(e_power(eatk, 1.0, boss), p.df, boss)
-        kill_now = p_hit(p.atk, edf) >= hp
-        danger = p.hp <= maxhit and not kill_now and not (bubble or demigod)
-        if danger and p.sk[1] > 0 and p.hp < p.maxhp * 0.9:
-            p.sk[1] -= 1; p.hp = min(p.maxhp, p.hp + round(p.maxhp * B.HEAL_RATIO)); bt += 2.0
-        elif danger and CAUTIOUS:
-            p.money -= p.money // (12 if p.has(4) else B.RUN_DIV); p.ranaway += 1; bt += 2.7
-            return done('run')
-        elif p.sk[0] > 0:
-            p.sk[0] -= 1
-            dmg = p_hit(p.atk, edf)
-            if p.has(14) and hp > p.hp: dmg = round(dmg * B.GIANT)
-            if p.has(2) and rng.random() < B.CRIT_P: dmg = round(dmg * B.CRIT_M)
-            if p.has(9): dmg += round(dmg * math.sqrt(min(1.0, p.money / B.MIDAS_FULL)))
-            hp -= dmg; bt += 0.8
-            if p.has(15):
-                before = p.hp; p.hp = min(p.maxhp, p.hp + max(1, round(dmg * B.STEAL)))
-                if p.hp > before: bt += 1.4
-            if hp <= 0:
-                gain = (b_money(L) if boss else e_money(L)) * p.mv
-                p.money += gain
-                if boss: p.bkills += 1
-                else: p.kills += 1
-                bt += 1.6 + 2.6 + 2.7
-                return done('win')
-            bt += 1.6
-        else:
-            p.money -= p.money // (12 if p.has(4) else B.RUN_DIV); p.ranaway += 1; bt += 2.7
-            return done('run')
-        # 적 차례
-        if boss and hp < maxhp / 3 and heals < B.BO_HEALS:
-            heals += 1; hp = min(maxhp, hp + round(maxhp * B.BO_HEAL_RATIO)); bt += 3.2; continue
-        if p.has(13) and rng.random() < B.DODGE: bt += 2.0; continue
-        if bubble: bubble = False; bt += 2.8; continue
-        dmg = e_hit(e_power(eatk, rng.random(), boss), p.df, boss)
-        if p.has(10) and rng.random() < B.POISON_P: dmg = max(1, round(dmg * B.POISON_M))
-        p.hp -= dmg; bt += 2.2 + 1.2
-        if p.hp <= 0:
-            if demigod: demigod = False; p.hp = 1; bt += 1.6
+      if enemy_first: enemy_first = False
+      else:
+            _, d = expect(p, L, boss)
+            bt += T_INPUT
+            maxhit = e_hit(e_power(eatk, 1.0, boss), p.df, boss)
+            kill_now = p_hit(p.atk, edf) >= hp
+            danger = p.hp <= maxhit and not kill_now and not (bubble or demigod)
+            if danger and p.sk[1] > 0 and p.hp < p.maxhp * 0.9:
+                p.sk[1] -= 1; p.hp = min(p.maxhp, p.hp + round(p.maxhp * B.HEAL_RATIO)); bt += 1.7
+            elif danger and CAUTIOUS:
+                p.money -= p.money // (12 if p.has(4) else B.RUN_DIV); p.ranaway += 1; bt += T_RUN
+                return done('run')
+            elif p.sk[0] > 0:
+                p.sk[0] -= 1
+                dmg = p_hit(p.atk, edf)
+                if p.has(14) and hp > p.hp: dmg = round(dmg * B.GIANT)
+                if p.has(2) and rng.random() < B.CRIT_P: dmg = round(dmg * B.CRIT_M)
+                if p.has(9): dmg += round(dmg * math.sqrt(min(1.0, p.money / B.MIDAS_FULL)))
+                hp -= dmg; bt += 0.53 + 0.1 + 0.9      # 점프 → 충격이 닿음 → 결과
+                if p.has(15):
+                    before = p.hp; p.hp = min(p.maxhp, p.hp + max(1, round(dmg * B.STEAL)))
+                    if p.hp > before: bt += 1.2
+                if hp <= 0:
+                    win(); bt += T_WIN
+                    return done('win')
+                bt += 0.5
             else:
-                p.deaths += 1; DEATHS['boss' if boss else 'common'] += 1
-                return done('dead')
-        if p.has(11):
-            hp -= max(1, round(dmg * B.REFLECT)); bt += 1.6
-            if hp <= 0:
-                gain = (b_money(L) if boss else e_money(L)) * p.mv
-                p.money += gain
-                if boss: p.bkills += 1
-                else: p.kills += 1
-                bt += 1.6 + 2.6 + 2.7
-                return done('win')
-        bt += 1.6
+                p.money -= p.money // (12 if p.has(4) else B.RUN_DIV); p.ranaway += 1; bt += T_RUN
+                return done('run')
+      # 적 차례
+      if boss and hp < maxhp / 3 and heals < B.BO_HEALS:
+          heals += 1; hp = min(maxhp, hp + round(maxhp * B.BO_HEAL_RATIO)); bt += 2.4; continue
+      fixed[0] += ring
+      if p.has(13) and rng.random() < B.DODGE: bt += 1.5 + 0.45; continue
+      if bubble: bubble = False; bt += 2.0 + 0.45; continue
+      dmg = e_hit(e_power(eatk, rng.random(), boss), p.df, boss)
+      if p.has(10) and rng.random() < B.POISON_P: dmg = max(1, round(dmg * B.POISON_M))
+      roll = rng.random()
+      if roll < PERFECT:
+          # 완벽한 패링: 피해 없음. 반격 기회
+          fixed[0] += B.COUNTER_RING; bt += 0.4
+          if rng.random() < COUNTER:
+              hp -= max(1, round(p_hit(p.atk, edf) * B.COUNTER_RATIO)); bt += 0.08
+              if hp <= 0:
+                  win(); bt += 0.4 + T_WIN
+                  return done('win')
+              bt += 1.3
+          else: bt += 1.0
+          bt += 0.45
+          continue
+      if roll < PERFECT + GUARD: dmg = max(1, round(dmg * B.PARRY_GOOD_RATIO))
+      p.hp -= dmg; bt += 0.6
+      if p.hp <= 0:
+          if demigod: demigod = False; p.hp = 1; bt += 1.2
+          else:
+              p.deaths += 1; DEATHS['boss' if boss else 'common'] += 1
+              return done('dead')
+      if p.has(11):
+          hp -= max(1, round(dmg * B.REFLECT)); bt += 1.15
+          if hp <= 0:
+              win(); bt += T_WIN
+              return done('win')
+      bt += 1.2 + 0.45
 
 def can_farm(p, L, lv=None, boss=False):
     lv = lv or p.lv
@@ -196,7 +228,7 @@ def rate(p, lv):
     L = lv[4]
     hits, d = expect(p, L, False, lv)
     maxhp = p.stats(lv)[1]
-    per_fight = T_INTRO + T_UI + hits * (T_INPUT + 2.4) + (hits - 1) * 5.0 + 6.9 + 6
+    per_fight = T_INTRO + T_UI + hits * (T_INPUT + 2.0) + (hits - 1) * 3.4 + T_WIN + 6
     by_skill = max(0.0, p.limit / float(hits))
     by_hp = (maxhp * (1 + 3 * B.HEAL_RATIO)) / max(0.5, (hits - 1) * d)
     fights = min(by_skill, by_hp)
@@ -260,8 +292,8 @@ def run(seed=1):
             L = p.L
             hits, d = expect(p, L, False)
             bh, bd = expect(p, L, True)
-            # 한 방에 죽을 수 있는 체력인데 회복 스킬도 없으면 싸우지 않고 집으로 간다
-            if p.sk[1] == 0 and p.hp <= e_hit(e_power(e_atk(L), 1.0, False), p.df, False): break
+            # 한 방에 죽을 수 있는 체력이면 싸우지 않고 집으로 간다 (들키면 적이 먼저 때리므로 회복 스킬이 있어도 위험하다)
+            if p.hp <= e_hit(e_power(e_atk(L), 1.0, False), p.df, False) and (p.sk[1] == 0 or CAUGHT > 0): break
             if BOSS and p.sk[0] >= bh + 1 and can_farm(p, L, boss=True) and p.hp > p.maxhp * 0.8 and p.sk[1] >= 3:
                 r = fight(p, True, rng)
             elif p.sk[0] >= hits and (p.hp > (hits - 1) * d * 1.3 or p.sk[1] > 0):
@@ -281,7 +313,7 @@ def run(seed=1):
 if __name__ == '__main__':
     for a in sys.argv[1:]:
         k, v = a.split('=')
-        if k in ('SPEED', 'ITEMS', 'BOSS', 'MV_PAYBACK', 'HITS', 'VERBOSE', 'TABLE', 'CAUTIOUS', 'N'): globals()[k] = float(v) if k in ('SPEED', 'MV_PAYBACK') else int(v)
+        if k in ('SPEED', 'ITEMS', 'BOSS', 'MV_PAYBACK', 'HITS', 'VERBOSE', 'TABLE', 'CAUTIOUS', 'N', 'PERFECT', 'GUARD', 'COUNTER', 'CAUGHT', 'TRUST'): globals()[k] = float(v) if k in ('SPEED', 'MV_PAYBACK', 'PERFECT', 'GUARD', 'COUNTER', 'CAUGHT', 'TRUST') else int(v)
         else: setattr(B, k, eval(v))
     N = globals().get('N', 40)
     res = []

@@ -51,11 +51,19 @@ public class GameSystem : MonoBehaviour
         // 씬이 바뀌는 순간에는 일시정지가 열려 있을 수 없다 (시간이 멈춘 채로 다음 씬이 시작되지 않게)
         _pauseMenu.Close();
         if (scene.name != "MainGame") BattleSpeed.Apply(false);
+
+        // 씬의 모든 버튼에 손맛(올리면 커지고 누르면 튕긴다)을 붙인다
+        UiJuice.AttachAll();
     }
 
     private void OnQuitting()
     {
         SaveGame.Save();
+    }
+
+    private void Update()
+    {
+        BattleSpeed.Tick();
     }
 
     private void LateUpdate()
