@@ -43,6 +43,7 @@ public class SpecialTiles : MonoBehaviour
 
     /// <summary>블록 윗면(0.05)보다 살짝 위. 지나간 칸의 빛(TileTrail)보다도 위다.</summary>
     private const float PlateHeight = 0.066f;
+    private const float IconGlow = 0.3f;        // 아이콘이 그림보다 얼마나 더 밝은가
     private const float IconHeight = 0.078f;
     private const float IconSize = 0.62f;
     /// <summary>보스의 몸은 3x3 칸이다. 보스 칸은 벽에서 이만큼 떨어진 곳에 놓여야 보스가 설 자리가 있다.</summary>
@@ -272,7 +273,13 @@ public class SpecialTiles : MonoBehaviour
     private Material IconMaterial(Kind kind)
     {
         int i = (int)kind;
-        if (_iconMaterials[i] == null) _iconMaterials[i] = Fx.NewBlended(IconOf(kind).texture, "Tile_" + kind);
+        if (_iconMaterials[i] == null)
+        {
+            _iconMaterials[i] = Fx.NewBlended(IconOf(kind).texture, "Tile_" + kind);
+            // 집의 상점·설정·계단 칸(재질의 "은은한 빛")처럼 아이콘도 조금 빛난다. 틴트 0.5 가 그림 그대로의 밝기다
+            float tint = 0.5f * (1f + IconGlow);
+            _iconMaterials[i].SetColor(_tintId, new Color(tint, tint, tint, 0.5f));
+        }
         return _iconMaterials[i];
     }
 

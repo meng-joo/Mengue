@@ -10,6 +10,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 이 브랜치는 Built-in Render Pipeline 으로 만든 리메이크(커밋 `3697bb9`, 예전 `remake/home-cave` 브랜치)를 URP 로 옮긴 것이다. 게임 코드는 같고 렌더링 설정만 다르다.
 **화면은 Built-in 때와 같게 나와야 한다** — 아래 "렌더링 (URP)"의 전용 셰이더·후처리가 그 역할을 한다.
 사용자가 일부러 바꾼 값은 셋이다 (2027-01): 렌즈 왜곡 0.2 → 0.07, 색수차 0.11 → 0.04, MainGame 의 Directional Light 3 → 2. 되돌리지 말 것.
+그리고 바닥과 벽을 뺀 것(주인공·적·코인·특별한 칸)은 은은하게 빛난다 (2027-01 사용자의 요청. 아래 "은은한 빛"). 이것도 되돌리지 말 것.
 
 ## 게임 흐름
 - 시작 화면: 옛날 PC 가 켜진다 (부팅 글자 → 로고 → 바탕화면). 바탕화면의 MENGUE.exe 를 두 번 누르거나 Enter → 새 게임 / 이어하기 / 끝내기
@@ -82,6 +83,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
   - `Util/` — `Waits`, `Pace`, `Josa`(을/를 붙이기)
   - `Rendering/` — URP 용 후처리 (`MengueBloom`, `MengueVignette`, `MenguePostFeature`)
   - `Editor/` — `MengueSetup` (에디터 메뉴 "Mengue"), `PixelFxImport` (픽셀 이펙트 그림의 들여오기 설정),
+    `MengueStandardGUI` (Mengue/Standard 재질의 인스펙터. "은은한 빛" 막대 + 유니티의 Standard 인스펙터 그대로),
     `InspectorGuard` (씬의 Volume 을 고른 채 씬이 바뀌면 콘솔에 뜨던 `MissingReferenceException ... VolumeEditor.cs` 를 막는다. 에디터의 문제라 게임과는 상관없다)
 - `Assets/So/` — 플레이어·적의 처음 값과 성장 값 (ScriptableObject)
 - `Assets/Scenes/` — Start, MainGame, END
@@ -105,6 +107,11 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - `Mengue/Standard (Built-in Look)` (`MengueStandard.shader`): Built-in `Standard` 와 같은 밝기. 속성 이름도 같다
   (`_Color`, `_MainTex`, `_EmissionColor` ...) → `material.color`, `SetColor("_EmissionColor")` 가 그대로 동작한다.
   `Assets/Mat` 의 재질과 `Hovl Studio/MoonSword` 재질이 쓴다. **새 재질을 만들 때도 이 셰이더를 쓴다** (URP/Lit 을 쓰면 혼자 밝기가 다르다)
+- **은은한 빛 (`_SelfGlow`, 인스펙터의 맨 위 막대 "은은한 빛 (에미션)")**: Standard 에 없던 값을 하나 더했다. 그림(`_MainTex` x `_Color`)이 제 색 그대로 스스로 빛난다. 0 이면 Standard 와 똑같다.
+  주인공 `Player2` 0.2, `Enemy` 0.3, `Boss` 0.4, `Coin` 0.3, `Stair` 0.5, `StoreBlock` 0.35, `Setting` 0.25 (원래 그림이 어두운 것일수록 크게 주어 눈에 보이는 밝기를 맞췄다).
+  **바닥(`GroundBlock`)과 벽(`Wall`)은 0 이다.** 더 올리면 빨강·노랑이 먼저 꽉 차서 색이 달라진다 (노란 선은 레몬색, 돌맹과 검은 맹그는 흰색이 된다)
+  - `_EmissionColor` 를 쓰지 않은 까닭: 그 값은 맞았을 때의 번쩍임(`BattleActor`)과 나타날 때의 번쩍임(`ActiveEffect`)이 덮어쓴다. 얼굴 그림도 캐릭터마다 바뀌어서 그림을 따로 넣을 수 없다
+  - 상자·행운·이벤트·보스·의뢰 칸은 재질이 아니라 코드로 만든다. 판과 테두리는 원래 빛나고, 아이콘의 빛은 `SpecialTiles.IconGlow` 다
 - `Mengue/Particles/Additive`, `Alpha Blended`, `Additive (Soft)`: Built-in `Legacy Shaders/Particles/...` 와 같은 계산 (`_TintColor`, 소프트 파티클)
 - 소프트 파티클이 깊이를 읽으려면 렌더러의 Depth Texture Mode 가 **After Opaques** 여야 한다 (기본값 After Transparents 로는 안 된다)
 - 후처리 프로필 `Mengue_PostProcess` 에는 여섯 가지가 들어 있다
@@ -255,6 +262,9 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - **문자열 코루틴에 의존하는 곳**: `"WriteText"`(SkillUI), `"ShowStoreBehave"`(StoreUI), `"SpawnCoin"`(Setting).
   `StopCoroutine("이름")`으로 멈추는 것이 로직의 일부이므로 메서드 이름을 바꾸지 않는다
 - 배경음은 `SoundClips.PlayFieldBgm()` / `PlayStoreBgm()` / `PlayBattleBgm()` / `PlayBossBattleBgm()`으로만 바꾼다.
+  **집과 동굴은 음악이 다르다**: 씬의 `SoundClips` 에 있는 `_homeSound`(집)와 `_caveSound`(동굴). 여러 곡을 넣으면 한 곡씩 골라 튼다 (같은 곡이 잇달아 나오지 않는다).
+  `PlayFieldBgm` 은 지금 있는 곳의 음악을 튼다 (전투가 끝났을 때, 상점에서 나올 때). 계단을 쓰면 `FadeOutBgm` 으로 잦아들고, 도착하면 `EnterField(동굴인가)` 가 새 음악을 튼다.
+  두 칸이 비어 있으면 2022년의 음악(`_backgroundSound` 의 0·1 은 동굴, 2·3 은 집)을 쓴다
   음악은 사용자가 직접 만든다 (2027-01). 뽑기의 두구두구(`_backgroundSound[4]` 좋은 등급, `[5]` 보통)도 음악 쪽이다
 - **효과음은 `SoundClips.Play(Sfx.이름)` 으로만 낸다** (정적 메서드. 뒤의 두 값은 표의 크기·높이에 곱한다). 게임 씬이 아니거나 멈춰 있으면 아무 일도 하지 않는다.
   무슨 소리가 나는지는 코드가 아니라 효과음 표(`SfxBank`)에 있다: 클립, 크기, 높이, 높이의 흔들림, 앞을 건너뛰는 시간(타격에 맞추려고)
@@ -362,7 +372,8 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   - 지금 버전은 4 (캐릭터 추가). 3 으로 저장된 진행은 맹그로 이어받고, 2 는 의뢰도 비운 채 이어받아 시작할 때 `Quests.Fill` 이 채운다
 
 ## 에디터 메뉴 "Mengue" (`Assets/Script/Editor/MengueSetup.cs`)
-- `MainGame 씬 연결 맞추기`: 스크립트 사이의 참조, 프리팹, 전투 배경 재질 등을 씬에 연결하고 저장한다 (여러 번 실행해도 같다)
+- `MainGame 씬 연결 맞추기`: 스크립트 사이의 참조, 프리팹, 전투 배경 재질 등을 씬에 연결하고 저장한다 (여러 번 실행해도 같다).
+  집과 동굴의 음악은 비어 있을 때만 넣는다 (직접 바꾼 음악은 그대로 둔다)
 - `밸런스 수치를 기본값으로`: `Assets/So`의 세 에셋을 코드에 적힌 기본값으로 되돌린다
 - `저장된 진행 상황 지우기`: 한 판의 저장만 지운다 (캐릭터 해금·숙련은 남는다)
 - `캐릭터와 커맨드 모두 열기 (시험용)`, `캐릭터 기록 지우기`: 캐릭터 7명을 바로 시험해 볼 때 쓴다 (`Profile`. 에디터에만 있다)

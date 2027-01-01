@@ -10,6 +10,10 @@
 //   속성 이름이 Standard 와 같다 (_Color, _MainTex, _Metallic, _Glossiness, _EmissionColor ...).
 //   스크립트의 material.color, SetColor("_EmissionColor") 가 그대로 동작하고 인스펙터도 Standard 와 같다.
 //
+// 더한 것
+//   _SelfGlow: 그림(_MainTex x _Color)이 제 색 그대로 스스로 빛나는 세기. 0 이면 Standard 와 똑같다.
+//   주인공·적·코인·특별한 칸의 재질에만 준다. 바닥과 벽은 0 이다.
+//
 // 옮기지 않은 것 (이 게임에 없음): 라이트맵, 라이트 프로브 볼륨, 리플렉션 프로브 블렌딩·박스 투영.
 // 점·스폿 조명은 같은 식으로 계산하지만 감쇠 곡선은 URP 것을 따른다.
 Shader "Mengue/Standard (Built-in Look)"
@@ -42,6 +46,9 @@ Shader "Mengue/Standard (Built-in Look)"
 
         _EmissionColor("Color", Color) = (0,0,0)
         _EmissionMap("Emission", 2D) = "white" {}
+
+        // Standard 에는 없는 값. 그림이 제 색 그대로 스스로 빛난다 (Emission 은 번쩍임이 쓴다)
+        _SelfGlow("Self Glow", Range(0.0, 1.0)) = 0.0
 
         _DetailMask("Detail Mask", 2D) = "white" {}
 
@@ -86,6 +93,7 @@ Shader "Mengue/Standard (Built-in Look)"
             half _Parallax;
             half _OcclusionStrength;
             half _UVSec;
+            half _SelfGlow;
         CBUFFER_END
 
         TEXTURE2D(_MainTex);            SAMPLER(sampler_MainTex);
@@ -517,6 +525,9 @@ Shader "Mengue/Standard (Built-in Look)"
                 LIGHT_LOOP_END
             #endif
 
+                // 은은한 빛: 빛을 받지 않는 곳에서도 그림이 제 색으로 보이고, 밝은 곳은 번진다
+                color += albedo * _SelfGlow;
+
                 // Emission
             #ifdef _EMISSION
                 color += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, uv.xy).rgb * _EmissionColor.rgb;
@@ -804,5 +815,5 @@ Shader "Mengue/Standard (Built-in Look)"
         }
     }
 
-    CustomEditor "StandardShaderGUI"
+    CustomEditor "MengueStandardGUI"
 }
