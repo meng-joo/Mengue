@@ -12,6 +12,8 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 
 ## 게임 흐름
 - 시작 화면: 옛날 PC 가 켜진다 (부팅 글자 → 로고 → 바탕화면). 바탕화면의 MENGUE.exe 를 누르거나 Enter → 새 게임 / 이어하기 / 끝내기
+- **게임은 바탕화면의 MENGUE.exe 창 안에서 돌아간다.** 창의 □ 나 F11 로 화면 가득 키우고(다시 누르면 창으로) 고른 것은 다음에도 남는다.
+  창의 X 는 끝낼지 묻고, 저장한 뒤 바탕화면으로 돌아간다. 바탕화면이나 다른 창을 누르면 게임이 멈추고("일시정지"), 게임 화면을 누르면 이어진다
 - 새 게임이면 **캐릭터 선택**부터 한다. 7명이고 처음에는 맹그만 쓸 수 있다. 나머지는 도전 과제로 하나씩 풀리고, 죽어도 풀린 채로 남는다.
   고른 캐릭터는 그 판이 끝날 때까지 바꿀 수 없다
 - 집(11x11): 상점 블록(위 가운데), 설정 블록(왼쪽 위), 의뢰 게시판(오른쪽 위), 계단(아래 가운데). 적과 코인이 없다
@@ -64,7 +66,8 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
   - `Data/` — `GameBalance`(공식·상수), `RunData`(한 판의 상태), `ItemInfo`(아이템 번호), `EnemyDataSO`,
     `Quests`(의뢰), `CaveEvents`(이벤트 칸의 글과 선택지), `Characters`(캐릭터 7명의 이름·색·설명), `Combo`(콤보)
   - `Player/`, `Enemy/`, `UI/`, `Sound/` — 게임 본체. `GameManager`, `Setting`, `SpecialTiles`, `RandomGacha`는 `Script/` 바로 아래.
-    시작 화면은 `UI/RetroDesktop`, 캐릭터 선택은 `UI/CharacterSelect`, 전투의 커맨드 상자는 `UI/CommandBar`
+    바탕화면과 게임 창은 `UI/RetroDesktop` (모양은 `RetroKit`, 게임을 창 안에 그리는 것은 `GameView`, 마우스는 `DesktopRaycaster`·`CurvedInput`),
+    캐릭터 선택은 `UI/CharacterSelect`, 전투의 커맨드 상자는 `UI/CommandBar`
   - `Effect/` — 연출. `Fx`(픽셀 이펙트: 클립·아이콘·조각), `FxIcon`(튀어나온 아이콘 하나), `BattleFx`(전투 이펙트 묶음),
     `PixelArt`(글자로 그린 아이콘과 캐릭터 얼굴), `FloatingText`(떠오르는 글자), `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛)
   - `System/` — 편의 기능 (일시정지·설정, 화면 옵션, 소리 크기, 전투 속도, 저장·이어하기), `Profile`(판이 끝나도 남는 기록: 해금·숙련)
@@ -113,6 +116,14 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   예전 `PostProcessLayer` / `PostProcessVolume` 컴포넌트는 꺼진 채 남아 있다 (URP 에서는 아무 일도 하지 않는다. 옛 프로필 `Assets/Scenes/MainGame_Profiles` 도 참고용)
 - 쓰지 않는 에셋 스토어 재질은 Unity 의 자동 변환 결과 그대로다 (밝기가 Built-in 과 다를 수 있다). 게임에 쓰게 되면 위 전용 셰이더로 바꾼다
 - SRP Batcher 를 쓴다. 블록 재질은 GPU 인스턴싱 설정도 그대로 두었다
+- **창 안에서 돌 때의 그림 (`GameView`)**: 게임 씬의 카메라 전부가 화면과 같은 크기의 그림 한 장(`RenderTexture`, HDR)에 **창이 있는 바로 그 자리**(`Camera.rect`)에 그리고,
+  게임 창의 `RawImage` 가 그 그림에서 자기 자리를 오려 보여 준다. 화면의 좌표와 그림의 좌표가 같아서 게임의 캔버스·버튼·`WorldToScreenPoint` 가 고치지 않아도 맞는다.
+  화면 가득일 때는 `targetTexture` 없이 화면에 바로 그린다 (창이 없던 때와 같은 그림이다. Built-in 과 비교하는 것은 이 상태로 한다)
+  - 번진 빛·비네트·렌즈 왜곡·색수차는 창일 때 바탕화면의 카메라가 화면 전체에 한 번만 건다. 그동안 게임 쪽의 것은 끈다 (씬의 프로필 복사본을 고친다. 에셋은 그대로다).
+    이 네 가지에 해당하는 효과를 프로필에 더하면 `GameView.ShareEffects` 도 함께 고친다
+  - 바탕화면의 카메라(`__DesktopCamera`, depth 50, y −3000)와 그 후처리(13번 층)는 게임의 것(12번 `Post`)과 섞이지 않는다
+  - 게임 씬에 카메라나 Overlay 캔버스를 더할 때: 카메라는 씬이 열릴 때 있던 것만 맡는다(`GameView.Adopt`). Overlay 캔버스는 창 밖의 화면 전체에 그려지므로 쓰지 않는다
+    (`ParryUI` 만 Overlay 인데, 창일 때는 카메라 방식으로 바꾼다. `FollowView`)
 
 ## Unity 작업 규칙
 - `.meta` 파일을 직접 편집·삭제하지 않는다. 에셋을 옮기거나 지울 때는 `.meta`도 함께 처리한다 (GUID가 깨지면 씬 참조가 끊김)
@@ -218,7 +229,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   카메라를 돌린다 (`StageCenterX/Y`). 둘을 함께 보는 각도는 정해 둔 자리에서 `WideDistance` 배만큼 물러나 있다 (캐릭터가 작게, 맵이 넓게).
   한쪽을 가까이 보는 각도는 물러나면 상대가 카메라 앞을 가리므로 따로 잡는다. 각도를 새로 만들거나 UI 배치를 바꾸면 캡처로 구도를 확인한다.
   서 있는 판의 앞면에는 필드의 빛이 닿지 않아서 카메라에 전투용 빛(`BattleLight`)이 붙어 있다
-- `Time.timeScale` 은 `BattleSpeed.Refresh()` 만 바꾼다 (일시정지 0 → 타격 멈춤 → 전투 속도. 패링 고리가 도는 동안은 전투 속도를 적용하지 않는다)
+- `Time.timeScale` 은 `BattleSpeed.Refresh()` 만 바꾼다 (멈춤(`RetroDesktop.GameHeld`) 0 → 타격 멈춤 → 전투 속도. 패링 고리가 도는 동안은 전투 속도를 적용하지 않는다)
 - `FloatingText` 는 어느 카메라에서 보든 화면에서 같은 크기로 나온다 (`ViewScale`). 크기 값은 "화면 높이의 몇 %"에 가깝다
 - 게임 오브젝트에 `TextMeshPro` 를 붙이면 그 오브젝트의 `Transform` 이 `RectTransform` 으로 **바뀐다**.
   붙이기 전에 잡아 둔 `transform` 은 파괴된 것이 되므로, 붙인 뒤에 `text.transform` 을 잡는다
@@ -235,26 +246,40 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 ## 편의 기능 (`Assets/Script/System/`)
 씬 파일에는 아무것도 없다. 전부 실행 중에 코드로 만들어진다.
 
-- `GameSystem`: 게임을 켤 때 자동 생성되는 공용 오브젝트 `__GameSystem` (DontDestroyOnLoad). 일시정지 메뉴, 시작 화면 만들기, 종료 시 저장.
+- `GameSystem`: 게임을 켤 때 자동 생성되는 공용 오브젝트 `__GameSystem` (DontDestroyOnLoad). 일시정지 메뉴, 씬이 열릴 때마다 바탕화면에 알리기(`RetroDesktop.OnSceneLoaded`), 종료 시 저장.
   일시정지 메뉴 밖에서는 UI 선택을 매 프레임 풀어서 Space·Enter가 방금 누른 버튼을 다시 누르지 않게 한다
 - `GamePrefs`: PlayerPrefs 래퍼 (접두어 `Mengue.`). `PlayerPrefs`를 직접 쓰지 말고 여기에 키를 추가해서 쓴다
 - `GameInput`: Esc 한 번이 한 프레임에 두 가지 일을 하지 않게 한다.
   우선순위: 설정 닫기·인벤토리 닫기·상점 나가기 → 연출 건너뛰기(`Update`) → 일시정지(`LateUpdate`)
-- `PauseMenu`: 일시정지 메뉴이자 설정 창 (소리, 화면, 전투 속도). 시작 화면에서는 "설정" 아이콘과 시작 메뉴로도 열리고 제목이 "설정"이 된다.
-  열려 있는 동안 `Time.timeScale = 0`, `AudioListener.pause = true`. 상점·설정 창에서는 열리지 않는다.
-  판의 높이(880)는 더 키우지 않는다 (21:9 화면은 캔버스 세로가 935칸뿐이라 위아래가 잘린다)
+- `PauseMenu`: 일시정지 메뉴이자 설정 창 (소리, 게임 창 화면 가득, 모니터 전체화면·해상도, 전투 속도). **바탕화면의 다른 창과 같은 회색 창이다** (`RetroDesktop.Open` 으로 연다).
+  Esc 로도, 바탕화면의 "설정" 아이콘과 시작 메뉴로도 열린다. 게임 중에는 제목이 "일시정지", 아니면 "설정"이다. 상점·설정 창에서는 Esc 로 열리지 않는다.
+  게임이 화면을 가득 채웠을 때는 게임 위에 같은 창이 뜨고 뒤가 어두워진다. 줄의 모양은 `RetroKit` 의 것만 쓴다
+  - `PauseMenu.IsOpen` 은 "게임이 키를 받으면 안 된다"는 뜻이다: 설정 창이 떠 있거나(`IsShown`) **게임 창이 아닌 곳을 보고 있어서 게임이 멈췄을 때**(`RetroDesktop.GameHeld`) true.
+    설정 창이 키보드를 받고 있는지는 `HasFocus` 다
   "계속하기"와 "게임 종료"를 누르면 그 프레임의 `LateUpdate` 에서 닫힌다 (`RequestClose`). 버튼의 콜백은 다른 `Update` 보다 먼저 불리므로,
   그 자리에서 `Close()` 하면 방금 누른 Enter·Space 가 같은 프레임에 뒤쪽 화면까지 누른다 (캐릭터가 확정되고 예전 저장이 덮인다)
   키 입력을 읽는 `Update`를 새로 만들면 맨 위에 `if (PauseMenu.IsOpen) return;`을 넣는다
 - `BattleSpeed`: 전투 속도 x1 / x1.5 / x2 (일시정지 메뉴에서 바꾸고 저장된다). 전투 중에만 `Time.timeScale`에 적용된다
-- `DisplaySettings`: 전체화면·해상도(16:9)·수직동기화. 저장된 값이 있을 때만 적용한다
+- `DisplaySettings`: 모니터의 전체화면·해상도(16:9)·수직동기화. 저장된 값이 있을 때만 적용한다. 게임 창을 화면 가득 키우는 것(`GamePrefs.GameFull`, □·F11)과는 다른 것이다
 - `SoundSettings`: 배경음·효과음 크기. 8칸, 한 칸에 5dB, 0칸이면 완전히 끈다(-80dB). 일시정지 메뉴와 집의 설정 창(`SettingUI` 의 "설정" 탭)이
   함께 쓰고, 바꿀 때마다 저장한다. MainGame 의 소리는 믹서로(`SettingUI.Start` 가 믹서를 넘긴다), 믹서를 거치지 않는 Start 씬의 소리는 `Gain` 을 곱해서 맞춘다.
   일시정지 중에는 소리가 모두 멈춰 있어서, 바꾼 크기는 멈추지 않는 소리를 따로 내서 들려준다 (`SoundClips.PlaySample`, 시작 화면은 `RetroDesktop.PlaySample`).
   일시정지 중에 보통 소리를 `Play` 하면 메뉴를 닫는 순간 한꺼번에 난다
-- 시작 화면(`RetroDesktop`): Start 씬이 열리면 `GameSystem` 이 만든다. 씬에 있던 2022년의 시작 화면은 실행 중에만 끈다 (씬 파일은 그대로다).
+- 바탕화면(`RetroDesktop`, `__RetroDesktop`): 처음 열린 씬에서 만들어지고 **씬이 바뀌어도 사라지지 않는다** (DontDestroyOnLoad). 그래서 `RetroDesktop.Instance` 는 늘 있다.
+  게임이 돌고 있는지는 `IsRunning`, 게임이 키보드·마우스를 받는지는 `IsPlaying`, 게임이 화면을 가득 채워 바탕화면이 안 보이는지는 `IsCovered` 로 본다
+  - 씬의 흐름은 그대로다: `SceneManager.LoadScene` 으로 씬이 바뀌면 `OnSceneLoaded` 가 새 씬의 카메라를 게임 창에 잇는다 (`EnterGame`), Start 로 돌아오면 바탕화면으로 (`EnterStart`)
+  - 게임을 끝내는 길은 `LeaveGame()` 하나다 (창의 X, 화면 가득일 때 2022년 제목 줄의 X = `GoHome`). 물어보고 저장한 뒤 바탕화면으로 간다. 엔딩에서는 묻지 않고 시작 메뉴로 간다
+  - 멈추기: 게임 창이 아닌 곳에 초점이 가면 그 자리에서 멈추고(`Hold`), 다시 돌리는 것은 `LateUpdate` 에서만 한다 (창을 닫은 Enter 나 게임 창을 누른 클릭을 같은 프레임에 게임이 또 받지 않게).
+    제목 줄을 잡고 있는 동안에도 멈춘다
+  - MainGame 의 위쪽에는 2022년의 제목 줄("명령 프롬프트")이 그려져 있다. 창일 때는 잘라 내고(`GameBar`), 화면 가득일 때는 그대로 보이며 거기에 줄이기 단추(`AddRestoreButton`)를 더한다
+  - 바탕화면은 렌즈 왜곡으로 휘어 보이므로 마우스 좌표를 편다 (`Straighten` → 씬마다 입력 모듈에 `CurvedInput`). 게임 코드에서 마우스 자리가 필요하면 `Input.mousePosition` 대신
+    `EventSystem.current.currentInputModule.input.mousePosition` 을 쓴다
+  - 창을 더하려면 `Open(id, 제목, 아이콘, 크기, 자리, out window)` 이 true 일 때 `window.body` 에 내용을 놓는다. 게임 위에도 떠야 하는 창은 `overGame: true`.
+    게임을 멈춘 채로도 움직여야 하므로 바탕화면의 움직임은 실제 시간(`Time.unscaledDeltaTime`)으로 한다
+  - 에디터에서 MainGame 씬을 바로 플레이하면 바탕화면을 거치지 않고 화면 가득으로 시작한다 (F11 로 창)
+- 시작 화면: 부팅 글자 → 로고 → 바탕화면 → MENGUE.exe 창의 시작 메뉴. Start 씬에 있던 2022년의 시작 화면은 실행 중에만 끈다 (씬 파일은 그대로다).
   그림은 단색 상자의 도드라진 테두리와 `PixelArt` 아이콘뿐이고, **실제 Windows 의 로고·배경·소리·이름은 쓰지 않는다** (가짜 이름 "MENG OS 98").
-  부팅은 아무 키나 누르면 건너뛴다. 한 번 본 뒤(`GamePrefs.BootSeen`)에는 빠르게 지나가고, 엔딩에서 돌아왔을 때는 건너뛴다.
+  부팅은 아무 키나 누르면 건너뛴다. 한 번 본 뒤(`GamePrefs.BootSeen`)에는 빠르게 지나가고, 게임에서 돌아왔을 때는 켜져 있던 바탕화면이 그대로 이어진다.
   저장이 있을 때 새 게임을 고르면 지워도 되는지 묻는다. 새로 풀린 캐릭터는 게임 창 아래의 기록 줄에 NEW 로 나온다
   (클리어로 풀린 것은 바로 엔딩으로 넘어가서 게임 안의 안내를 볼 수 없다). 화면 가장자리의 색 번짐과 어둠은 이 화면에서만 줄인다 (후처리 프로필의 복사본).
   아이콘은 한 번 누르면 열린다. 버릇처럼 두 번 누른 둘째 클릭은 아무 일도 하지 않는다 (`IsSecondClick`. 시작 메뉴의 줄을 두 번 누르면
@@ -365,7 +390,9 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 ## 알려진 한계
 - 이어하기는 집에서 시작한다 (동굴 안의 위치, 적, 코인, 특수 칸, 위험도, 콤보는 저장하지 않는다. 의뢰와 캐릭터는 저장한다)
 - 2022년의 시작 화면(`StartMengueTitle`, `GameClient` 등)은 씬과 코드에 남아 있지만 실행되지 않는다 (`RetroDesktop` 이 소리만 빌려 쓴다)
-- 16:9 보다 넓은 화면(21:9 등)에서는 비네트(2022년 값 그대로)가 양옆을 어둡게 해서 왼쪽 위의 상태 표시와 시작 화면의 아이콘이 잘 보이지 않는다
+- 16:9 보다 넓은 화면(21:9 등)에서는 비네트(2022년 값 그대로)가 양옆을 어둡게 해서 왼쪽 위의 상태 표시와 시작 화면의 아이콘이 잘 보이지 않는다.
+  이때 게임을 화면 가득 키우면 2022년의 제목 줄도 위로 잘려서 X 와 줄이기 단추가 보이지 않는다 → F11 이나 Esc 의 "화면 가득"으로 줄인다. 창으로 하면 16:9 그대로 다 보인다
+- 게임 창의 크기는 바꿀 수 없다 (옮기기와 화면 가득만). 게임의 그림은 화면 안에만 그릴 수 있어서 이 창은 화면 밖으로 끌리지 않는다
 - 예전 전투 이펙트(에셋)의 연결(`PlayerBehave._hitEffect / _healEffect`, `Enemy._particleSystem`)은 씬과 프리팹에 남아 있지만 쓰지 않는다.
   에셋 이펙트가 나오는 곳은 집과 동굴을 오갈 때의 불꽃(`ActiveEffect`, SimpleFX)뿐이다
 - 상자에서는 돈과 스킬만 나온다. 아이템은 뽑기 연출(`RandomGacha`)에 묶여 있어서 넣지 않았다

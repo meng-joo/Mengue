@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.UI;
 using DG.Tweening;
+using TMPro;
 
 public class SettingUI : MonoBehaviour
 {
@@ -30,8 +31,23 @@ public class SettingUI : MonoBehaviour
         _helpPanel = transform.Find("HelpPanel").gameObject;
         _settingPanel = transform.Find("SettingPanel").gameObject;
 
+        FixWarning();
         SoundSettings.Use(masterMixer);
         ShowVolume();
+    }
+
+    // 도움말에는 오른쪽 위의 X 를 가리키며 "절대 누르지 마세요! 저장이 안됩니다!" 라고 적혀 있다.
+    // 지금은 X 를 누르면 물어보고 저장한다. 창 안에서는 그 X 가 보이지도 않으므로 화살표는 치운다
+    private void FixWarning()
+    {
+        Transform arrow = _helpPanel.transform.Find("Arrow");
+        if (arrow != null) arrow.gameObject.SetActive(false);
+
+        Transform warning = _helpPanel.transform.Find("Warning");
+        TMP_Text text = warning != null ? warning.GetComponent<TMP_Text>() : null;
+        if (text == null) return;
+        UiKit.UseGameFont(text);
+        text.text = "창의 X : 저장하고 나가기\nF11 : 화면 가득 / 창";
     }
 
     private void Update()

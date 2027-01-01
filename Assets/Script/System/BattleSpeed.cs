@@ -98,7 +98,7 @@ public static class BattleSpeed
     /// <summary>지금 상태에 맞는 게임 시간 배율을 다시 정한다.</summary>
     public static void Refresh()
     {
-        if (PauseMenu.IsOpen) Time.timeScale = 0f;
+        if (RetroDesktop.GameHeld) Time.timeScale = 0f;
         else if (_hitStopUntil > 0f && Time.unscaledTime < _hitStopUntil) Time.timeScale = _hitStopScale;
         else Time.timeScale = Active && !_held ? Current : 1f;
     }

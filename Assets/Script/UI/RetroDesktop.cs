@@ -9,28 +9,29 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using static RetroKit;
 
 /// <summary>
-/// 시작 화면. 옛날 PC 가 켜지고(글자만 나오는 부팅 화면) → 회색 창의 바탕화면 → MENGUE.exe 를 실행해 게임을 시작한다.
-/// 씬 파일에는 없다. Start 씬이 열릴 때 GameSystem 이 만든다 (씬에 있던 2022년의 시작 화면은 끄고 그 자리에 그린다).
+/// 바탕화면. 옛날 PC 가 켜지고(글자만 나오는 부팅 화면) → 회색 창의 바탕화면 → MENGUE.exe 를 실행하면 그 창 안에서 게임이 돌아간다.
+/// 씬 파일에는 없고 씬이 바뀌어도 사라지지 않는다. Start · MainGame · END 씬이 차례로 열리고 닫히는 동안 이 화면은 그대로 있고,
+/// 게임의 카메라가 그린 그림(GameView)을 게임 창이 보여 준다. 창의 □ 를 누르면 게임이 화면을 가득 채운다 (그때는 이 화면을 그리지 않는다).
 /// 그림은 전부 코드로 그린다: 단색 상자를 겹친 도드라진 테두리와 PixelArt 아이콘. 움직임은 계단처럼 끊어진다.
 /// </summary>
 public class RetroDesktop : MonoBehaviour
 {
     public static RetroDesktop Instance { get; private set; }
 
-    // 엔딩에서 돌아왔을 때는 부팅을 다시 보여 주지 않는다
-    private static bool _bootedThisSession;
+    /// <summary>게임이 돌고 있는데 게임 창이 아닌 곳(바탕화면, 다른 창, 설정)을 보고 있어서 게임을 멈춰 둔 상태인지.</summary>
+    public static bool GameHeld { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         Instance = null;
-        _bootedThisSession = false;
+        GameHeld = false;
     }
 
     #region 모양
-    private const float Edge = 3f;              // 도드라진 테두리 한 겹의 굵기
     private const float TaskbarHeight = 60f;
     private const float BarHeight = 42f;        // 창의 제목 줄
     private const float IconSize = 64f;         // 16x16 그림을 4배로
@@ -39,19 +40,22 @@ public class RetroDesktop : MonoBehaviour
     private const float SecondClickRange = 20f;
     private const float Step = 0.045f;          // 계단 한 칸의 시간
 
-    private static readonly Color Face = new Color(0.75f, 0.75f, 0.75f, 1f);
-    private static readonly Color Light = Color.white;
-    private static readonly Color Pale = new Color(0.87f, 0.87f, 0.87f, 1f);
-    private static readonly Color Shade = new Color(0.5f, 0.5f, 0.5f, 1f);
-    private static readonly Color Dark = new Color(0.04f, 0.04f, 0.04f, 1f);
-    private static readonly Color Navy = new Color(0.03f, 0.05f, 0.48f, 1f);
-    private static readonly Color Ink = new Color(0.05f, 0.05f, 0.05f, 1f);
-    private static readonly Color TealA = new Color(0f, 0.43f, 0.43f, 1f);
-    private static readonly Color TealB = new Color(0f, 0.39f, 0.4f, 1f);
-    private static readonly Color BootGrey = new Color(0.78f, 0.78f, 0.78f, 1f);
+    // 게임 창: 아이콘이 늘어선 왼쪽을 비우고 남은 곳을 채운다. 테두리와 제목 줄이 차지하는 만큼(ChromeX, ChromeY)을 뺀 칸에 게임이 나온다
+    private const float GameLeft = 232f;
+    private const float GameMargin = 14f;
+    private const float ChromeX = 30f;
+    private const float ChromeY = 75f;
+    // MainGame 화면의 위쪽에는 2022년의 창 제목 줄("명령 프롬프트")이 그려져 있다 (1080칸 중 71칸). 창 안에서는 잘라 내고 진짜 창의 제목 줄이 대신한다
+    private const float GameBar = 71f / 1080f;
+
+    private const int UiLayer = 5;
+    private const int PostLayer = 13;           // 바탕화면의 후처리만 있는 층. 게임의 후처리(12번 Post)와 섞이지 않는다
+    private const float CameraHeight = -3000f;  // 바탕화면의 카메라는 게임의 맵이 보이지 않는 먼 곳에 둔다
+    private const int BlackFrames = 3;          // 게임을 그리는 곳이 바뀐 뒤 캔버스의 크기가 자리 잡을 때까지 가려 두는 프레임
     #endregion
 
-    private class Window
+    /// <summary>바탕화면의 창 하나.</summary>
+    public class Window
     {
         public string id;
         public RectTransform root;
@@ -59,6 +63,10 @@ public class RetroDesktop : MonoBehaviour
         public Image bar;
         public RectTransform task;
         public Image taskFace;
+        public TextMeshProUGUI title;
+        public TextMeshProUGUI taskTitle;
+        public bool overGame;       // 게임이 화면을 가득 채웠을 때도 그 위에 보이는 창 (설정, 물음)
+        public Action closed;       // 창이 사라질 때 할 일
     }
 
     private class DesktopIcon
@@ -79,11 +87,11 @@ public class RetroDesktop : MonoBehaviour
     }
 
     private Canvas _canvas;
-    private RectTransform _desktop, _windowLayer, _taskbar, _startMenu, _boot, _splash, _cover;
+    private RectTransform _desktop, _dim, _windowLayer, _taskbar, _startMenu, _boot, _splash, _cover;
     private TextMeshProUGUI _clock, _bootText;
     private readonly List<GameObject> _splashBlocks = new List<GameObject>();
     private AudioSource _tick, _thud;
-    private float _tickVolume, _thudVolume;     // 씬에서 정해 둔 크기. 낼 때마다 설정한 크기를 곱한다
+    private float _tickVolume = 1f, _thudVolume = 1f;       // 씬에서 정해 둔 크기. 낼 때마다 설정한 크기를 곱한다
     private Action _hover;      // 마우스가 올라가 있는 줄을 고르는 일
     private int _shownMinute = -1;
 
@@ -96,109 +104,96 @@ public class RetroDesktop : MonoBehaviour
     private readonly List<Image> _startRows = new List<Image>();                    // 시작 메뉴의 줄과 글자 (강조를 되돌리려고)
     private readonly List<TextMeshProUGUI> _startLabels = new List<TextMeshProUGUI>();
 
+    private Camera _camera;
     private VolumeProfile _profile;     // 이 화면에서만 쓰는 후처리 값 (에셋의 복사본)
+    private LensDistortion _curve;      // 화면의 굴곡
+    private Vector2 _lastSize;
 
     private bool _booting, _launching;
     private Coroutine _bootRoutine;
 
     // MENGUE.exe 창
     private Window _game;
+    private RectTransform _client;          // 창에서 게임이 보이는 칸
+    private RectTransform _menuRoot;        // 시작 메뉴 (제목, 새 게임 ...)
+    private TextMeshProUGUI _loading;
+    private RawImage _picture;              // 게임의 그림
+    private GameObject _heldNote;
+    private Image _sizeIcon;
+    private readonly GameView _view = new GameView();
+    private readonly Vector3[] _corners = new Vector3[4];
+    private bool _running;                  // MainGame 이나 END 씬이 열려 있다
+    private bool _full;                     // 게임 창이 화면을 가득 채운다
+    private bool _pressed;                  // 게임 화면이 아닌 곳을 누르고 있다
+    private bool _menuAfter;                // 게임을 끝낸 뒤 게임 창의 시작 메뉴로 (false 면 창을 닫고 바탕화면으로)
+    private Vector2? _gameAt;               // 끌어다 놓은 자리
+    private int _blackFrames;
+
     private TextMeshProUGUI _gameTitle;
     private readonly List<MenuRow> _menu = new List<MenuRow>();
     private int _menuIndex;
     private bool _menuReady;
     private Coroutine _typing;
 
-    // "처음부터 다시 시작할까요?" 창
+    // 물음 창 ("처음부터 다시 시작할까요?", "게임을 끝낼까요?")
     private Window _dialog;
+    private Action _dialogYes;
     private readonly List<MenuRow> _dialogRows = new List<MenuRow>();
     private int _dialogIndex;
 
     public bool IsBooting { get { return _booting; } }
     public bool IsGameOpen { get { return _game != null; } }
     public bool IsMenuReady { get { return _menuReady; } }
+    /// <summary>게임(MainGame·END 씬)이 돌고 있는지.</summary>
+    public bool IsRunning { get { return _running; } }
+    /// <summary>게임 창이 화면을 가득 채우도록 해 두었는지.</summary>
+    public bool IsFull { get { return _full; } }
+    /// <summary>지금 게임이 화면을 가득 채우고 있어서 바탕화면이 보이지 않는지.</summary>
+    public bool IsCovered { get { return _running && _full; } }
+    /// <summary>부팅 중이거나 씬을 여는 중이라 아무것도 누를 수 없는지.</summary>
+    public bool IsBusy { get { return _booting || _launching; } }
+    /// <summary>게임이 키보드와 마우스를 받고 있는지.</summary>
+    public bool IsPlaying { get { return _running && _focused != null && _focused == _game; } }
+    /// <summary>게임 위에 뜨는 창(설정, 물음)의 자리: 게임 창의 가운데.</summary>
+    public Vector2 Middle { get { return _full || _game == null ? Vector2.zero : _game.root.anchoredPosition; } }
+    /// <summary>키보드를 받고 있는 창. 바탕화면이면 null.</summary>
+    public Window Focused { get { return _focused; } }
 
     #region 만들기
-    /// <summary>Start 씬이 열렸을 때 부른다.</summary>
-    public static void Create(Scene scene)
+    /// <summary>씬이 열렸을 때 부른다 (GameSystem). 처음이면 바탕화면을 만들고, 그 뒤로는 그 바탕화면이 새 씬을 맞이한다.</summary>
+    public static void OnSceneLoaded(Scene scene)
     {
-        if (Instance != null) return;
+        bool start = scene.name == "Start";
+        if (!start && scene.name != "MainGame" && scene.name != "END") return;
 
-        GameObject go = new GameObject("__RetroDesktop", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        go.layer = 5;
-        Instance = go.AddComponent<RetroDesktop>();
-        Instance.Build(scene);
+        bool first = Instance == null;
+        if (first)
+        {
+            GameObject go = new GameObject("__RetroDesktop", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(DesktopRaycaster));
+            go.layer = UiLayer;
+            DontDestroyOnLoad(go);
+            Instance = go.AddComponent<RetroDesktop>();
+            Instance.Build();
+        }
+
+        Instance.CurveMouse(scene);
+        Instance._launching = false;
+        if (start) Instance.EnterStart(scene, first);
+        else Instance.EnterGame(scene, first);
     }
 
     private void OnDestroy()
     {
-        if (Instance == this) Instance = null;
-        if (_profile != null)
-        {
-            for (int i = 0; i < _profile.components.Count; i++) Destroy(_profile.components[i]);
-            Destroy(_profile);
-        }
+        if (Instance == this) { Instance = null; GameHeld = false; }
+        _view.Release();
+        GameView.DestroyProfile(_profile);
+        if (_camera != null) Destroy(_camera.gameObject);
     }
 
-    // 화면 가장자리의 색 번짐과 어둠을 이 화면에서만 줄인다 (구석에 있는 아이콘 이름과 시계를 읽을 수 있게)
-    private void SoftenEdges()
+    private void Build()
     {
-        Volume volume = FindAnyObjectByType<Volume>();
-        if (volume == null) return;
-
-        _profile = volume.profile;      // 에셋이 아니라 이 씬만의 복사본을 준다
-        ChromaticAberration aberration;
-        MengueVignette vignette;
-        if (_profile.TryGet(out aberration)) aberration.intensity.value *= 0.3f;
-        if (_profile.TryGet(out vignette)) vignette.intensity.value *= 0.7f;
-    }
-
-    private void Build(Scene scene)
-    {
-        // 씬의 소리는 그대로 쓴다 (글자 찍는 소리, 쿵 소리)
-        StartMengueTitle oldTitle = FindAnyObjectByType<StartMengueTitle>(FindObjectsInactive.Include);
-        GameClient oldClient = FindAnyObjectByType<GameClient>(FindObjectsInactive.Include);
-        if (oldTitle != null) _thud = oldTitle._audio;
-        if (oldClient != null) _tick = oldClient._audio;
-
-        // 설정 창이 열리면 모든 소리가 멈춘다. 그 창을 여는 딸깍 소리와 크기를 바꿀 때의 소리는 들려야 해서 이 둘은 멈추지 않는다
-        if (_thud != null) { _thudVolume = _thud.volume; _thud.ignoreListenerPause = true; }
-        if (_tick != null) { _tickVolume = _tick.volume; _tick.ignoreListenerPause = true; }
-
-        // 2022년의 시작 화면(작업 표시줄, 제목 글자, 게임 창, 배경 그림)은 끈다
-        Canvas reference = null;
-        GameObject[] roots = scene.GetRootGameObjects();
-        for (int i = 0; i < roots.Length; i++)
-        {
-            if (roots[i] == gameObject) continue;       // 이 화면 자신
-            Canvas old = roots[i].GetComponent<Canvas>();
-            if (old != null)
-            {
-                if (reference == null) reference = old;
-                roots[i].SetActive(false);
-            }
-            else if (roots[i].GetComponent<SpriteRenderer>() != null)
-            {
-                roots[i].SetActive(false);
-            }
-        }
-
-        // 씬의 캔버스와 같은 방식(카메라 앞)으로 그려서 후처리(번짐·화면 굴곡)가 그대로 걸리게 한다
-        _canvas = GetComponent<Canvas>();
-        Camera view = Camera.main;
-        if (view != null)
-        {
-            _canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            _canvas.worldCamera = view;
-            _canvas.planeDistance = reference != null ? reference.planeDistance : 10f;
-            if (reference != null) _canvas.sortingLayerID = reference.sortingLayerID;
-        }
-        else
-        {
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        }
-        _canvas.sortingOrder = 50;
-        SoftenEdges();
+        _full = GamePrefs.GetInt(GamePrefs.GameFull, 0) == 1;
+        BuildMonitor();
 
         CanvasScaler scaler = GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -207,27 +202,225 @@ public class RetroDesktop : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         BuildDesktop();
+
+        // 게임이 화면을 가득 채운 채로 설정이나 물음 창이 뜨면 뒤의 게임을 어둡게 가리고 클릭도 막는다
+        Image dim = UiKit.NewImage("Dim", transform, new Color(0f, 0f, 0f, 0.6f));
+        dim.raycastTarget = true;
+        _dim = dim.rectTransform;
+        UiKit.Stretch(_dim);
+        _dim.gameObject.SetActive(false);
+
         _windowLayer = UiKit.NewRect("Windows", transform);
         UiKit.Stretch(_windowLayer);
         BuildTaskbar();
         BuildStartMenu();
         BuildBoot();
+        _boot.gameObject.SetActive(false);
 
         Image cover = UiKit.NewImage("Cover", transform, Color.black);
         _cover = cover.rectTransform;
+        UiKit.Stretch(_cover, -40f);
         _cover.gameObject.SetActive(false);
+    }
 
-        if (_bootedThisSession)
+    // 이 화면의 카메라와 후처리. 씬에 있는 것을 쓰면 씬이 바뀔 때 함께 사라지므로 따로 만든다 (값은 Start 씬의 카메라와 같다)
+    private void BuildMonitor()
+    {
+        GameObject eye = new GameObject("__DesktopCamera");
+        DontDestroyOnLoad(eye);
+        eye.transform.position = new Vector3(0f, CameraHeight, 0f);
+        _camera = eye.AddComponent<Camera>();
+        _camera.orthographic = true;
+        _camera.orthographicSize = 5f;
+        _camera.nearClipPlane = 0.3f;
+        _camera.farClipPlane = 1000f;
+        _camera.clearFlags = CameraClearFlags.SolidColor;
+        _camera.backgroundColor = Color.black;
+        _camera.cullingMask = 1 << UiLayer;
+        _camera.depth = 50f;        // 게임의 카메라들이 그린 뒤에 그린다
+        UniversalAdditionalCameraData data = _camera.GetUniversalAdditionalCameraData();
+        data.renderPostProcessing = true;
+        data.stopNaN = true;
+        data.volumeLayerMask = 1 << PostLayer;
+
+        Volume scene = FindAnyObjectByType<Volume>();
+        if (scene != null && scene.sharedProfile != null)
         {
-            // 한 번 켠 PC 는 다시 부팅하지 않는다. 게임 창을 연 채로 돌아온다
-            _boot.gameObject.SetActive(false);
-            OpenGame();
+            GameObject post = new GameObject("Post");
+            post.layer = PostLayer;
+            post.transform.SetParent(eye.transform, false);
+            Volume volume = post.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = scene.sharedProfile;
+            _profile = volume.profile;      // 에셋이 아니라 복사본을 준다
+
+            // 화면 가장자리의 색 번짐과 어둠을 줄인다 (구석에 있는 아이콘 이름과 시계를 읽을 수 있게)
+            ChromaticAberration aberration;
+            MengueVignette vignette;
+            if (_profile.TryGet(out aberration)) aberration.intensity.value *= 0.3f;
+            if (_profile.TryGet(out vignette)) vignette.intensity.value *= 0.7f;
+            _profile.TryGet(out _curve);
         }
-        else
+
+        // 씬의 캔버스와 같은 방식(카메라 앞)으로 그려서 후처리(번짐·화면 굴곡)가 그대로 걸리게 한다
+        _canvas = GetComponent<Canvas>();
+        _canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        _canvas.worldCamera = _camera;
+        _canvas.planeDistance = 100f;
+        _canvas.sortingOrder = 50;
+    }
+
+    /// <summary>
+    /// 휘어 보이는 화면에서 마우스가 가리키는 실제 자리 (화면의 픽셀). 바탕화면이 보이지 않을 때는 그대로 돌려준다.
+    /// 식은 URP 의 렌즈 왜곡(UberPost 의 DistortUV)과 같다.
+    /// </summary>
+    public Vector2 Straighten(Vector2 seen)
+    {
+        if (!_camera.enabled || _curve == null || !_curve.IsActive()) return seen;
+
+        float intensity = _curve.intensity.value * 100f;
+        float theta = Mathf.Deg2Rad * Mathf.Min(160f, 1.6f * Mathf.Max(Mathf.Abs(intensity), 1f));
+        float sigma = 2f * Mathf.Tan(theta * 0.5f);
+        Vector2 middle = _curve.center.value - new Vector2(0.5f, 0.5f);
+
+        Vector2 uv = new Vector2(seen.x / Screen.width - 0.5f, seen.y / Screen.height - 0.5f) / _curve.scale.value;
+        Vector2 arm = Vector2.Scale(new Vector2(_curve.xMultiplier.value, _curve.yMultiplier.value), uv - middle * 2f);
+        float r = arm.magnitude;
+        if (r > 1e-5f)
+        {
+            float bend = intensity > 0f ? Mathf.Tan(r * theta) / (r * sigma) : theta * Mathf.Atan(r * sigma) / r;
+            uv += arm * (bend - 1f);
+        }
+        return new Vector2((uv.x + 0.5f) * Screen.width, (uv.y + 0.5f) * Screen.height);
+    }
+
+    // 씬마다 EventSystem 이 따로 있다
+    private void CurveMouse(Scene scene)
+    {
+        GameObject[] roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            BaseInputModule module = roots[i].GetComponentInChildren<BaseInputModule>(true);
+            if (module != null && module.inputOverride == null) module.inputOverride = module.gameObject.AddComponent<CurvedInput>();
+        }
+    }
+
+    #region 씬을 맞이하기
+    // Start 씬: 처음이면 PC 를 켠다. 게임에서 돌아왔으면 켜져 있던 바탕화면이 그대로 이어진다
+    private void EnterStart(Scene scene, bool first)
+    {
+        QuietOldStart(scene);
+        _running = false;
+        _pressed = false;
+        _view.Release();
+        CloseOverGame();
+
+        if (first)
         {
             _bootRoutine = StartCoroutine(Boot(GamePrefs.GetInt(GamePrefs.BootSeen, 0) == 1));
         }
+        else if (_menuAfter && _game != null)
+        {
+            BuildMenu();
+            Focus(_game);
+        }
+        else
+        {
+            Remove(_game);
+            Focus(TopWindow());
+        }
+        _menuAfter = false;
+        ApplyView();
+        RefreshSystem();
     }
+
+    // MainGame·END 씬: 게임 창이 그 씬의 그림을 보여 준다. 죽어서 MainGame 이 다시 열릴 때도 온다
+    private void EnterGame(Scene scene, bool first)
+    {
+        _running = true;
+        if (_game == null)
+        {
+            // 에디터에서 이 씬을 바로 플레이했다: 바탕화면을 거치지 않은 것이므로 화면 가득으로 시작한다
+            _full = true;
+            OpenGameWindow();
+        }
+        ClearMenu();
+        _view.Adopt(scene, scene.name == "MainGame" ? GameBar : 0f);
+        if (scene.name == "MainGame") AddRestoreButton(scene);
+        CloseOverGame();
+        ApplyView();
+        Focus(_game);
+    }
+
+    // 게임 위에 뜨는 창(설정, 물음)은 씬이 바뀌면 닫는다
+    private void CloseOverGame()
+    {
+        for (int i = _windows.Count - 1; i >= 0; i--) if (_windows[i].overGame) Remove(_windows[i]);
+    }
+
+    // 2022년의 시작 화면(작업 표시줄, 제목 글자, 게임 창, 배경 그림)은 끈다. 소리 둘(글자 찍는 소리, 쿵 소리)만 빌려 쓴다
+    private void QuietOldStart(Scene scene)
+    {
+        StartMengueTitle oldTitle = FindAnyObjectByType<StartMengueTitle>(FindObjectsInactive.Include);
+        GameClient oldClient = FindAnyObjectByType<GameClient>(FindObjectsInactive.Include);
+        if (_thud == null && oldTitle != null) _thud = Borrow(oldTitle._audio, out _thudVolume);
+        if (_tick == null && oldClient != null) _tick = Borrow(oldClient._audio, out _tickVolume);
+
+        GameObject[] roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            if (roots[i].GetComponent<Canvas>() != null || roots[i].GetComponent<SpriteRenderer>() != null) roots[i].SetActive(false);
+            // 카메라는 이 화면의 것을 쓴다. 소리를 듣는 귀(AudioListener)가 붙어 있어서 오브젝트는 켜 둔다
+            Camera view = roots[i].GetComponent<Camera>();
+            if (view != null) view.enabled = false;
+        }
+    }
+
+    // 씬의 소리는 씬과 함께 사라지므로 한 벌 옮겨 둔다.
+    // 게임을 멈추면 모든 소리가 멈춘다. 이 둘은 그동안에도 들려야 한다 (창을 여닫는 소리, 크기를 바꿀 때의 소리)
+    private AudioSource Borrow(AudioSource from, out float volume)
+    {
+        volume = 1f;
+        if (from == null) return null;
+
+        AudioSource own = gameObject.AddComponent<AudioSource>();
+        own.playOnAwake = false;
+        own.clip = from.clip;
+        own.pitch = from.pitch;
+        own.priority = from.priority;
+        own.spatialBlend = 0f;
+        own.ignoreListenerPause = true;
+        volume = from.volume;
+        return own;
+    }
+
+    // 게임이 화면을 가득 채웠을 때 보이는 2022년의 제목 줄에 "창으로 줄이기" 단추를 더한다 (X 단추를 복사해서 같은 모양이다)
+    private void AddRestoreButton(Scene scene)
+    {
+        Transform exit = null;
+        GameObject[] roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length && exit == null; i++)
+        {
+            if (roots[i].name == "ConsoleWindowCanvas") exit = roots[i].transform.Find("Exit");
+        }
+        if (exit == null) return;
+
+        RectTransform restore = (RectTransform)Instantiate(exit.gameObject, exit.parent).transform;
+        restore.name = "Restore";
+        restore.anchoredPosition = ((RectTransform)exit).anchoredPosition - new Vector2(restore.sizeDelta.x, 0f);
+
+        Button button = restore.GetComponentInChildren<Button>(true);
+        button.onClick = new Button.ButtonClickedEvent();
+        button.onClick.AddListener(() => SetFull(false));
+        ColorBlock colors = button.colors;
+        colors.highlightedColor = new Color(0.55f, 0.7f, 1f, 1f);       // X 는 빨개진다
+        button.colors = colors;
+
+        for (int i = 0; i < button.transform.childCount; i++) button.transform.GetChild(i).gameObject.SetActive(false);
+        Image icon = UiKit.NewImage("Icon", button.transform, Color.white, RestoreIcon);
+        Center(icon.rectTransform, 0f, 0f, 36f, 36f);
+    }
+    #endregion
 
     private void BuildDesktop()
     {
@@ -494,7 +687,6 @@ public class RetroDesktop : MonoBehaviour
     private void EndBoot()
     {
         _booting = false;
-        _bootedThisSession = true;
         if (GamePrefs.GetInt(GamePrefs.BootSeen, 0) != 1)
         {
             GamePrefs.SetInt(GamePrefs.BootSeen, 1);
@@ -521,18 +713,23 @@ public class RetroDesktop : MonoBehaviour
     #region 매 프레임
     private void Update()
     {
-        if (PauseMenu.IsOpen) return;
-
         UpdateClock();
         if (_launching) return;
 
         if (_booting)
         {
-            // 아무 키나 누르면 넘어간다 (Esc 는 여기서 쓰고, 일시정지로 넘기지 않는다)
+            // 아무 키나 누르면 넘어간다 (Esc 는 여기서 쓰고, 설정을 여는 데로 넘기지 않는다)
             bool escape = GameInput.TakeEscape();
             if (escape || Input.anyKeyDown) SkipBoot();
             return;
         }
+
+        if (Input.GetKeyDown(KeyCode.F11))
+        {
+            if (_game != null) SetFull(!_full);
+            return;
+        }
+        if (PauseMenu.HasFocus) return;     // 설정 창의 키는 그 창이 받는다
 
         if (_hover != null && Input.mousePositionDelta.sqrMagnitude > 0f) _hover();
 
@@ -558,6 +755,7 @@ public class RetroDesktop : MonoBehaviour
 
         if (_focused != null && _focused == _game)
         {
+            if (_running) return;       // 게임이 받는다
             if (!_menuReady)
             {
                 // 제목이 찍히는 중: 아무 키나 누르면 바로 끝낸다. 버릇처럼 두 번 누른 둘째 클릭은 빼고
@@ -585,6 +783,24 @@ public class RetroDesktop : MonoBehaviour
         else if (confirm) { Tick(); _icons[_selectedIcon].open(); }
     }
 
+    // 창이 움직이거나 화면 크기가 바뀐 뒤에 맞춘다
+    private void LateUpdate()
+    {
+        if (_pressed && !Input.GetMouseButton(0)) _pressed = false;
+
+        // 멈추는 것은 그 자리에서(Hold), 다시 돌리는 것은 여기서 한다. 창을 닫은 Enter 나 게임 창을 누른 클릭을 같은 프레임에 게임이 또 받지 않게
+        if (GameHeld != ShouldHold) SetHeld(!GameHeld);
+        else ShowHeldNote();
+
+        if (_lastSize != ScreenSize)
+        {
+            _lastSize = ScreenSize;
+            LayoutGame();
+        }
+        PlacePicture();
+        if (_blackFrames > 0 && --_blackFrames == 0) ShowPicture();
+    }
+
     private void UpdateClock()
     {
         DateTime now = DateTime.Now;
@@ -601,7 +817,7 @@ public class RetroDesktop : MonoBehaviour
     private void ClickIcon(int index)
     {
         if (IsSecondClick) return;
-        Focus(null);        // 키보드도 바탕화면으로 온다 (안 그러면 Enter 가 열려 있던 창에 먹는다)
+        Focus(null);        // 키보드도 바탕화면으로 온다 (안 그러면 Enter 가 열려 있던 창에 먹는다). 돌고 있던 게임은 멈춘다
         SelectIcon(index);
         Tick();
         MarkOpened();
@@ -642,10 +858,8 @@ public class RetroDesktop : MonoBehaviour
                 _startRows[i].color = new Color(0f, 0f, 0f, 0f);
                 _startLabels[i].color = Ink;
             }
-            _startMenu.SetAsLastSibling();
-            _boot.SetAsLastSibling();
-            _cover.SetAsLastSibling();
             Tick();
+            Hold();
         }
     }
 
@@ -653,8 +867,8 @@ public class RetroDesktop : MonoBehaviour
     private void OpenSettings()
     {
         if (_booting || _launching || GameSystem.Instance == null) return;
+        ShowStartMenu(false);
         GameSystem.Instance.OpenSettings();
-        Focus(_dialog != null ? _dialog : TopWindow());     // 닫은 뒤의 키보드는 보고 있던 창으로 돌아간다
     }
 
     private void Quit()
@@ -667,8 +881,8 @@ public class RetroDesktop : MonoBehaviour
     #endregion
 
     #region 창
-    // 창 하나를 만든다. 이미 열려 있으면 앞으로 가져오고 false
-    private bool Open(string id, string title, Sprite picture, float width, float height, Vector2 center, out Window window)
+    /// <summary>창 하나를 만든다. 이미 열려 있으면 앞으로 가져오고 false. 내용은 window.body 에 놓는다.</summary>
+    public bool Open(string id, string title, Sprite picture, float width, float height, Vector2 center, out Window window, bool overGame = false)
     {
         ShowStartMenu(false);
         for (int i = 0; i < _windows.Count; i++)
@@ -679,7 +893,7 @@ public class RetroDesktop : MonoBehaviour
             return false;
         }
 
-        window = new Window { id = id };
+        window = new Window { id = id, overGame = overGame };
         Window made = window;
 
         RectTransform inside;
@@ -704,10 +918,11 @@ public class RetroDesktop : MonoBehaviour
         TextMeshProUGUI barText = UiKit.NewText("Title", bar, title, 22f, Color.white);
         UiKit.Stretch(barText.rectTransform);
         barText.margin = new Vector4(48f, 0f, 50f, 0f);
+        window.title = barText;
 
         RectTransform close;
         TextMeshProUGUI closeText;
-        Push("Close", bar, "X", 20f, () => Close(made), out close, out closeText);
+        Push("Close", bar, "X", 20f, () => { if (made == _game && _running) LeaveGame(); else Close(made); }, out close, out closeText);
         close.anchorMin = close.anchorMax = new Vector2(1f, 0.5f);
         close.pivot = new Vector2(1f, 0.5f);
         close.anchoredPosition = new Vector2(-5f, 0f);
@@ -729,6 +944,7 @@ public class RetroDesktop : MonoBehaviour
         UiKit.Stretch(taskText.rectTransform);
         taskText.margin = new Vector4(44f, 0f, 6f, 0f);
         taskText.overflowMode = TextOverflowModes.Ellipsis;
+        window.taskTitle = taskText;
         Button taskButton = window.task.gameObject.AddComponent<Button>();
         taskButton.transition = Selectable.Transition.None;
         taskButton.onClick.AddListener(() => { Tick(); Focus(made); });
@@ -740,6 +956,7 @@ public class RetroDesktop : MonoBehaviour
         Focus(window);
         StartCoroutine(Pop(window.root));
         Thud();
+        ShowDim();
         return true;
     }
 
@@ -751,14 +968,17 @@ public class RetroDesktop : MonoBehaviour
         {
             if (root == null) yield break;
             root.localScale = new Vector3(steps[i], steps[i], 1f);
-            yield return Waits.Seconds(Step);
+            for (float t = 0f; t < Step; t += Time.unscaledDeltaTime) yield return null;       // 게임을 멈춰 둔 동안에도 열린다
         }
     }
 
-    // 창을 맨 앞으로 가져오고 키보드를 준다. null 이면 바탕화면으로
-    private void Focus(Window window)
+    /// <summary>창을 맨 앞으로 가져오고 키보드를 준다. null 이면 바탕화면으로</summary>
+    public void Focus(Window window)
     {
         ShowStartMenu(false);
+
+        // 게임으로 돌아가면 설정 창은 닫는다 (게임 창이 커서 뒤로 숨는다)
+        if (window != null && window == _game && _running && _dialog == null) Remove(Find(PauseMenu.WindowId));
         if (window != null) window.root.SetAsLastSibling();
 
         // 물음 창이 열려 있는 동안에는 그 창이 늘 맨 위에 있고 키도 그 창이 받는다 (가려진 채로 답하지 않게)
@@ -775,12 +995,26 @@ public class RetroDesktop : MonoBehaviour
             _windows[i].bar.color = front ? Navy : Shade;
             _windows[i].taskFace.color = front ? Pale : Face;
         }
+        Hold();
+    }
+
+    private Window Find(string id)
+    {
+        for (int i = 0; i < _windows.Count; i++) if (_windows[i].id == id) return _windows[i];
+        return null;
     }
 
     private void Drag(Window window, Vector2 delta)
     {
-        if (_launching) return;
+        if (_launching || (window == _game && _full)) return;
         Vector2 position = window.root.anchoredPosition + delta / _canvas.scaleFactor;
+        if (window == _game)
+        {
+            // 게임의 그림은 화면 안에만 그릴 수 있어서 이 창은 화면 밖으로 나가지 않는다
+            _gameAt = position;
+            LayoutGame();
+            return;
+        }
         float halfWidth = window.root.sizeDelta.x * 0.5f, halfHeight = window.root.sizeDelta.y * 0.5f;
         Vector2 screen = ScreenSize * 0.5f;
         position.x = Mathf.Clamp(position.x, -screen.x - halfWidth + 120f, screen.x + halfWidth - 120f);
@@ -794,43 +1028,61 @@ public class RetroDesktop : MonoBehaviour
         get { return ((RectTransform)transform).rect.size; }
     }
 
+    /// <summary>게임 창으로 돌아간다. 게임이 돌고 있지 않으면 지금 맨 위의 창.</summary>
+    public void FocusGame()
+    {
+        Focus(_running ? _game : TopWindow());
+    }
+
     // 지금 맨 위에 보이는 창
     private Window TopWindow()
     {
         Window top = null;
         for (int i = 0; i < _windows.Count; i++)
         {
+            if (IsCovered && !_windows[i].overGame && _windows[i] != _game) continue;       // 게임 뒤에 가려진 창들
             if (top == null || _windows[i].root.GetSiblingIndex() > top.root.GetSiblingIndex()) top = _windows[i];
         }
         return top;
     }
 
-    private void Close(Window window)
+    /// <summary>창을 닫고, 그 뒤에 있던 창으로 키보드를 넘긴다.</summary>
+    public void Close(Window window)
     {
         if (window == null || _launching) return;
         Tick();
+        Remove(window);
+        Focus(_dialog != null ? _dialog : TopWindow());
+    }
+
+    private void Remove(Window window)
+    {
+        if (window == null || !_windows.Remove(window)) return;
         _hover = null;      // 사라지는 창의 줄에는 PointerExit 가 오지 않는다
-        _windows.Remove(window);
+        if (_focused == window) _focused = null;
         Destroy(window.root.gameObject);
         Destroy(window.task.gameObject);
 
         if (window == _game)
         {
-            if (_typing != null) StopCoroutine(_typing);
-            _typing = null;
+            ClearMenu();
             _game = null;
-            _menu.Clear();
-            _menuReady = false;
-            if (_dialog != null) Close(_dialog);
+            _client = null;
+            _picture = null;
+            _heldNote = null;
+            Remove(_dialog);
+            ApplyView();
         }
         if (window == _dialog)
         {
             _dialog = null;
+            _dialogYes = null;
             _dialogRows.Clear();
         }
 
         LayoutTasks();
-        Focus(_dialog != null ? _dialog : TopWindow());
+        ShowDim();
+        if (window.closed != null) window.closed();
     }
 
     private void LayoutTasks()
@@ -848,17 +1100,256 @@ public class RetroDesktop : MonoBehaviour
     public void OpenGame()
     {
         if (_booting || _launching) return;
+        if (OpenGameWindow()) BuildMenu();
+    }
 
+    private bool OpenGameWindow()
+    {
+        Vector2 size, center;
+        GameWindowRect(out size, out center);
         Window window;
-        if (!Open("game", "MENGUE.exe", PixelArt.Face(GameBalance.CharMeng), 900f, 640f, new Vector2(60f, 40f), out window)) return;
+        if (!Open("game", "MENGUE.exe", PixelArt.Face(GameBalance.CharMeng), size.x, size.y, center, out window)) return false;
         _game = window;
-        _menu.Clear();
-        _menuReady = false;
+        _gameAt = null;
+        window.body.offsetMin = new Vector2(3f, 3f);        // 다른 창보다 테두리를 얇게 해서 화면을 넓게 쓴다
+        window.body.offsetMax = new Vector2(-3f, -(BarHeight + 6f));
+
+        // 제목 줄의 □ 단추: 화면 가득 ↔ 창
+        RectTransform sizer;
+        TextMeshProUGUI none;
+        Push("Size", window.bar.rectTransform, "", 20f, () => SetFull(!_full), out sizer, out none);
+        sizer.anchorMin = sizer.anchorMax = new Vector2(1f, 0.5f);
+        sizer.pivot = new Vector2(1f, 0.5f);
+        sizer.anchoredPosition = new Vector2(-47f, 0f);
+        sizer.sizeDelta = new Vector2(38f, 32f);
+        _sizeIcon = UiKit.NewImage("Icon", sizer, Color.white, MaxIcon);
+        Center(_sizeIcon.rectTransform, 0f, 0f, 18f, 18f);
 
         // 검은 화면 (게임이 도는 곳)
-        RectTransform screen;
-        RectTransform frame = Bevel("Screen", window.body, false, Color.black, out screen);
+        RectTransform frame = Bevel("Screen", window.body, false, Color.black, out _client);
         UiKit.Stretch(frame);
+
+        _picture = UiKit.NewRect("Picture", _client).gameObject.AddComponent<RawImage>();
+        UiKit.Stretch(_picture.rectTransform);
+        _picture.raycastTarget = true;
+        _picture.enabled = false;
+        On(_picture.gameObject, EventTriggerType.PointerDown, data => Focus(_game));
+
+        Image note = UiKit.NewImage("HeldNote", _client, new Color(0f, 0f, 0f, 0.55f));
+        UiKit.Stretch(note.rectTransform);
+        TextMeshProUGUI noteText = UiKit.NewText("Text", note.transform, "일시정지\n<size=24>여기를 누르면 이어집니다</size>", 52f, Color.white, TextAlignmentOptions.Center);
+        UiKit.Stretch(noteText.rectTransform);
+        noteText.lineSpacing = 20f;
+        _heldNote = note.gameObject;
+        _heldNote.SetActive(false);
+
+        _loading = UiKit.NewText("Loading", _client, "", 30f, BootGrey, TextAlignmentOptions.BottomLeft);
+        UiKit.Stretch(_loading.rectTransform);
+        _loading.margin = new Vector4(36f, 30f, 36f, 30f);
+
+        LayoutGame();
+        ApplyView();
+        return true;
+    }
+
+    // 창으로 볼 때의 크기와 처음 자리. 게임이 16:9 로 꽉 차도록 가로에 세로를 맞춘다
+    private void GameWindowRect(out Vector2 size, out Vector2 center)
+    {
+        Vector2 screen = ScreenSize;
+        float roomX = screen.x - GameLeft - GameMargin, roomY = screen.y - TaskbarHeight - GameMargin * 2f;
+        const float Ratio = 9f / 16f * (1f - GameBar);
+        float width = Mathf.Floor(Mathf.Min(roomX - ChromeX, (roomY - ChromeY) / Ratio));
+        size = new Vector2(width + ChromeX, Mathf.Round(width * Ratio) + ChromeY);
+        center = new Vector2(GameLeft + (roomX - size.x) * 0.5f + size.x * 0.5f - screen.x * 0.5f, TaskbarHeight * 0.5f);
+    }
+
+    // 게임 창의 크기와 자리를 지금의 화면에 맞춘다
+    private void LayoutGame()
+    {
+        if (_game == null || _client == null) return;
+
+        if (_full)
+        {
+            UiKit.Stretch(_game.root);
+        }
+        else
+        {
+            Vector2 size, center;
+            GameWindowRect(out size, out center);
+            if (_gameAt.HasValue)
+            {
+                Vector2 half = (ScreenSize - size) * 0.5f;
+                center.x = Mathf.Clamp(_gameAt.Value.x, -half.x, half.x);
+                center.y = Mathf.Clamp(_gameAt.Value.y, Mathf.Min(half.y, TaskbarHeight - half.y), half.y);
+                _gameAt = center;
+            }
+            Center(_game.root, center.x, center.y, size.x, size.y);
+        }
+
+        if (_menuRoot != null)
+        {
+            Vector2 room = _client.rect.size;
+            float scale = Mathf.Min(room.x / 1000f, room.y / 640f);
+            _menuRoot.localScale = new Vector3(scale, scale, 1f);
+        }
+    }
+
+    /// <summary>게임 창을 화면 가득 키우거나(true) 창으로 줄인다. 고른 것은 다음에 켤 때도 남는다.</summary>
+    public void SetFull(bool full)
+    {
+        if (_launching || _booting || _full == full) return;
+        _full = full;
+        GamePrefs.SetInt(GamePrefs.GameFull, full ? 1 : 0);
+        GamePrefs.Save();
+        Thud();
+        ApplyView();
+        if (GameSystem.Instance != null) GameSystem.Instance.RefreshSettings();
+    }
+
+    // 지금 상태(게임이 도는지, 화면 가득인지)에 맞게 화면을 다시 짠다
+    private void ApplyView()
+    {
+        bool covered = IsCovered;
+
+        // 화면 가득: 게임의 카메라가 화면에 바로 그리고 바탕화면은 그리지 않는다. 설정과 물음 창만 그 위에 뜬다
+        _camera.enabled = !covered;
+        _canvas.renderMode = covered ? RenderMode.ScreenSpaceOverlay : RenderMode.ScreenSpaceCamera;
+        if (!covered)
+        {
+            _canvas.worldCamera = _camera;
+            _canvas.planeDistance = 100f;
+        }
+        _canvas.sortingOrder = covered ? 30000 : 50;
+
+        _desktop.gameObject.SetActive(!covered);
+        _taskbar.gameObject.SetActive(!covered && !(_full && _game != null));
+        for (int i = 0; i < _windows.Count; i++) _windows[i].root.gameObject.SetActive(!covered || _windows[i].overGame);
+        if (_sizeIcon != null) _sizeIcon.sprite = _full ? RestoreIcon : MaxIcon;
+        LayoutGame();
+        ShowDim();
+
+        if (covered) _view.Fill();
+        // 캔버스들의 크기는 다음 프레임에 맞춰진다. 그때까지 게임 화면을 검게 가려 둔다
+        _blackFrames = _running ? BlackFrames : 0;
+        ShowPicture();
+        PlacePicture();
+
+        // 다른 창을 보다가 화면을 가득 채웠다: 그 창은 이제 보이지 않으므로 게임으로 돌아간다
+        if (covered && (_focused == null || (_focused != _game && !_focused.overGame))) Focus(_game);
+        Hold();
+    }
+
+    // 게임의 카메라가 창의 자리에 그리게 하고, 창은 그 그림에서 자기 자리를 보여 준다
+    private void PlacePicture()
+    {
+        if (!_running || _full || _game == null || _client == null) return;
+
+        _client.GetWorldCorners(_corners);
+        Vector2 min = RectTransformUtility.WorldToScreenPoint(_camera, _corners[0]);
+        Vector2 max = RectTransformUtility.WorldToScreenPoint(_camera, _corners[2]);
+        _view.Place(Rect.MinMaxRect(min.x, min.y, max.x, max.y));
+
+        RenderTexture picture = _view.Picture;
+        _picture.texture = picture;
+        _picture.uvRect = new Rect(min.x / picture.width, min.y / picture.height, (max.x - min.x) / picture.width, (max.y - min.y) / picture.height);
+    }
+
+    private void ShowPicture()
+    {
+        bool ready = _running && _blackFrames == 0;
+        if (_picture != null) _picture.enabled = ready && !_full;
+        if (_loading != null) _loading.gameObject.SetActive(!ready && _launching);
+        _cover.gameObject.SetActive(IsCovered && !ready);
+    }
+
+    private void ShowDim()
+    {
+        bool show = false;
+        for (int i = 0; i < _windows.Count; i++) show |= _windows[i].overGame;
+        _dim.gameObject.SetActive(show && IsCovered);
+    }
+
+    #region 게임 멈추기
+    private bool ShouldHold
+    {
+        get { return _running && (_pressed || _launching || _focused == null || _focused != _game || _startMenu.gameObject.activeSelf); }
+    }
+
+    private void Hold()
+    {
+        if (!GameHeld && ShouldHold) SetHeld(true);
+    }
+
+    private void SetHeld(bool held)
+    {
+        GameHeld = held;
+        BattleSpeed.Refresh();
+        AudioListener.pause = held;
+        ShowHeldNote();
+    }
+
+    // 창을 끌거나 제목 줄을 누르고 있는 동안에는 띄우지 않는다
+    private void ShowHeldNote()
+    {
+        if (_heldNote == null) return;
+        bool show = GameHeld && !_launching && (_focused != _game || _startMenu.gameObject.activeSelf);
+        if (_heldNote.activeSelf != show) _heldNote.SetActive(show);
+    }
+
+    /// <summary>게임 화면이 아닌 곳을 눌렀다 (DesktopRaycaster). 뗄 때까지 게임을 멈춘다.</summary>
+    public void HoldWhilePressed()
+    {
+        if (!_running) return;
+        _pressed = true;
+        Hold();
+    }
+
+    /// <summary>그 자리의 마우스를 게임에 넘길지: 돌고 있는 게임의 그림 위일 때만.</summary>
+    public bool PassesToGame(GameObject hit)
+    {
+        return _running && !GameHeld && _picture != null && hit == _picture.gameObject;
+    }
+    #endregion
+
+    #region 게임 끝내기
+    /// <summary>게임 창의 X. 저장하고 바탕화면으로 돌아간다. 엔딩에서는 묻지 않고 게임 창의 시작 메뉴로 간다.</summary>
+    public void LeaveGame()
+    {
+        if (!_running || _launching) return;
+        if (GameManager.instance == null) { Leave(true); return; }
+
+        bool battle = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE;
+        string what = SaveGame.Suspended || GameManager.PickPending ? "" : battle ? "\n이 전투는 저장되지 않습니다." : "\n진행은 저장됩니다.";
+        Ask("게임을 끝낼까요?" + what, () => Leave(false));
+    }
+
+    private void Leave(bool toMenu)
+    {
+        SaveGame.Save();
+        _menuAfter = toMenu;
+        _launching = true;      // 씬이 바뀔 때까지 아무것도 눌리지 않는다
+        Hold();
+        SceneManager.LoadScene("Start");
+    }
+    #endregion
+
+    private void ClearMenu()
+    {
+        if (_typing != null) StopCoroutine(_typing);
+        _typing = null;
+        _menu.Clear();
+        _menuReady = false;
+        _hover = null;
+        if (_menuRoot != null) Destroy(_menuRoot.gameObject);
+        _menuRoot = null;
+    }
+
+    private void BuildMenu()
+    {
+        ClearMenu();
+        _menuRoot = UiKit.NewRect("Menu", _client);
+        Center(_menuRoot, 0f, 0f, 1000f, 640f);
+        RectTransform screen = _menuRoot;
 
         Color mine = Characters.Color(GameBalance.CharMeng);
         _gameTitle = UiKit.NewText("Title", screen, "", 132f, mine, TextAlignmentOptions.Center);
@@ -875,18 +1366,19 @@ public class RetroDesktop : MonoBehaviour
         AddMenuRow(_menu, screen, "끝내기", "", -172f, true, () => Close(_game));
 
         ProfileData record = Profile.Data;
-        TextMeshProUGUI left = UiKit.NewText("Record", screen, $"캐릭터 {Profile.UnlockedCount}/{Characters.Count} · 클리어 {record.clears}회{NewCharacters()}", 19f, Shade);
+        TextMeshProUGUI left = UiKit.NewText("Record", screen, $"캐릭터 {Profile.UnlockedCount}/{Characters.Count} · 클리어 {record.clears}회{NewCharacters()}", 17f, Shade);
         left.richText = true;
         left.rectTransform.anchorMin = left.rectTransform.anchorMax = new Vector2(0f, 0f);
         left.rectTransform.pivot = new Vector2(0f, 0f);
-        left.rectTransform.anchoredPosition = new Vector2(22f, 14f);
+        left.rectTransform.anchoredPosition = new Vector2(22f, 16f);
         left.rectTransform.sizeDelta = new Vector2(580f, 28f);
-        TextMeshProUGUI right = UiKit.NewText("Keys", screen, "W·S 고르기    E 실행", 19f, Shade, TextAlignmentOptions.Right);
+        TextMeshProUGUI right = UiKit.NewText("Keys", screen, "W·S 고르기    E 실행    F11 화면 가득", 17f, Shade, TextAlignmentOptions.Right);
         right.rectTransform.anchorMin = right.rectTransform.anchorMax = new Vector2(1f, 0f);
         right.rectTransform.pivot = new Vector2(1f, 0f);
-        right.rectTransform.anchoredPosition = new Vector2(-22f, 14f);
+        right.rectTransform.anchoredPosition = new Vector2(-22f, 16f);
         right.rectTransform.sizeDelta = new Vector2(420f, 28f);
 
+        LayoutGame();
         for (int i = 0; i < _menu.Count; i++) _menu[i].back.gameObject.SetActive(false);
         _menuIndex = saved != null ? 1 : 0;
         _typing = StartCoroutine(TypeTitle());
@@ -1035,13 +1527,21 @@ public class RetroDesktop : MonoBehaviour
     private void AskNewGame(bool hasSave)
     {
         if (!hasSave) { StartCoroutine(Launch(false)); return; }
+        Ask("저장된 진행이 있습니다.\n처음부터 다시 시작할까요?", () => StartCoroutine(Launch(false)));
+    }
+
+    // 예 / 아니오를 묻는 창. 답할 때까지 다른 창 위에 있다
+    private void Ask(string question, Action yes)
+    {
+        if (_dialog != null) { Focus(_dialog); return; }
 
         Window window;
-        if (!Open("ask", "MENGUE", PixelArt.Question, 560f, 250f, new Vector2(60f, 20f), out window)) return;
+        if (!Open("ask", "MENGUE", PixelArt.Question, 560f, 250f, Middle, out window, true)) return;
         _dialog = window;
+        _dialogYes = yes;
         _dialogRows.Clear();
 
-        TextMeshProUGUI text = UiKit.NewText("Text", window.body, "저장된 진행이 있습니다.\n처음부터 다시 시작할까요?", 23f, Ink, TextAlignmentOptions.Center);
+        TextMeshProUGUI text = UiKit.NewText("Text", window.body, question, 23f, Ink, TextAlignmentOptions.Center);
         text.rectTransform.anchorMin = new Vector2(0f, 1f);
         text.rectTransform.anchorMax = new Vector2(1f, 1f);
         text.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -1068,36 +1568,26 @@ public class RetroDesktop : MonoBehaviour
     private void AnswerDialog(bool yes)
     {
         if (_dialog == null || _launching) return;
+        Action run = yes ? _dialogYes : null;
         Close(_dialog);
-        if (yes) StartCoroutine(Launch(false));
+        if (run != null) run();
     }
 
-    // 게임 창이 화면을 가득 채운 뒤(계단처럼) 메인 게임으로 넘어간다
+    // 게임 창의 화면이 비고 "불러오는 중" 이 찍힌 뒤 메인 게임의 씬을 연다. 씬이 열리면 이 창이 그 씬의 그림을 보여 준다 (EnterGame)
     private IEnumerator Launch(bool resume)
     {
-        if (_launching) yield break;
+        if (_launching || _game == null) yield break;
         _launching = true;
         ShowStartMenu(false);
         Thud();
 
-        _cover.gameObject.SetActive(true);
-        _cover.SetAsLastSibling();
-        _cover.anchorMin = _cover.anchorMax = _cover.pivot = new Vector2(0.5f, 0.5f);
-        Vector2 fromPosition = _game != null ? _game.root.anchoredPosition : Vector2.zero;
-        Vector2 fromSize = _game != null ? _game.root.sizeDelta : new Vector2(900f, 640f);
-        Vector2 fullSize = ScreenSize + new Vector2(80f, 80f);      // 화면 비율이 달라도 다 덮는다
-        const int Steps = 4;
-        for (int i = 1; i <= Steps; i++)
+        ClearMenu();
+        _loading.gameObject.SetActive(true);
+        for (int i = 0; i <= 3; i++)
         {
-            float t = i / (float)Steps;
-            _cover.anchoredPosition = Vector2.Lerp(fromPosition, Vector2.zero, t);
-            _cover.sizeDelta = Vector2.Lerp(fromSize, fullSize, t);
-            yield return Waits.Seconds(Step * 1.5f);
+            _loading.text = "C:\\MENGUE>MENGUE.exe\n불러오는 중" + new string('.', i);
+            yield return Waits.Seconds(Step * 3f);
         }
-
-        // 다 덮은 뒤에는 네 변에 붙인다 (그 사이에 창 크기가 바뀌어도 바탕화면이 드러나지 않게)
-        UiKit.Stretch(_cover, -40f);
-        yield return Waits.Seconds(0.2f);
 
         if (resume && GameSystem.Instance != null)
         {
@@ -1123,7 +1613,7 @@ public class RetroDesktop : MonoBehaviour
     private void OpenReadme()
     {
         Window window;
-        if (!Open("readme", "읽어보기.txt - 메모장", NoteIcon, 760f, 560f, new Vector2(-250f, 70f), out window)) return;
+        if (!Open("readme", "읽어보기.txt - 메모장", NoteIcon, 760f, 590f, new Vector2(-250f, 60f), out window)) return;
 
         RectTransform paper;
         RectTransform frame = Bevel("Paper", window.body, false, Color.white, out paper);
@@ -1139,6 +1629,7 @@ public class RetroDesktop : MonoBehaviour
             "막기<pos=30%>적의 차례에 고리에 맞춰 클릭 / Space\n" +
             "커맨드<pos=30%>전투 중 1, 2  (콤보를 쓴다)\n" +
             "설정<pos=30%>Esc  (일시정지, 소리, 화면)\n" +
+            "화면 가득<pos=30%>F11, 창의 □ 단추\n" +
             "----------------------------------------\n" +
             "동굴에서 적을 잡아 돈을 모으고,\n" +
             "집의 상점에서 강해지세요.\n" +
@@ -1157,7 +1648,6 @@ public class RetroDesktop : MonoBehaviour
         Image face = UiKit.NewImage("Face", window.body, Color.white, PixelArt.Face(Profile.Data.lastCharacter));
         UiKit.PlaceTopLeft(face.rectTransform, 22f, 20f, 96f, 96f);
 
-        ProfileData record = Profile.Data;
         TextMeshProUGUI head = UiKit.NewText("Head", window.body, "MENG OS 98\n<size=20>MENG-586 · 65536K RAM</size>", 30f, Ink, TextAlignmentOptions.TopLeft);
         UiKit.PlaceTopLeft(head.rectTransform, 140f, 24f, 430f, 90f);
         head.lineSpacing = 10f;
@@ -1168,17 +1658,27 @@ public class RetroDesktop : MonoBehaviour
         box.anchorMax = Vector2.one;
         box.offsetMin = new Vector2(16f, 16f);
         box.offsetMax = new Vector2(-16f, -136f);
-        TextMeshProUGUI text = UiKit.NewText("Text", inside,
+        _systemText = UiKit.NewText("Text", inside, "", 22f, Ink, TextAlignmentOptions.TopLeft);
+        UiKit.Stretch(_systemText.rectTransform);
+        _systemText.margin = new Vector4(20f, 14f, 14f, 10f);
+        _systemText.lineSpacing = 12f;
+        RefreshSystem();
+    }
+
+    // 창을 열어 둔 채 게임을 하고 돌아오면 기록이 달라져 있다
+    private TextMeshProUGUI _systemText;
+
+    private void RefreshSystem()
+    {
+        if (_systemText == null) return;
+        ProfileData record = Profile.Data;
+        _systemText.text =
             $"캐릭터 해금<pos=52%>{Profile.UnlockedCount} / {Characters.Count}\n" +
             $"클리어<pos=52%>{record.clears} 회\n" +
             $"가장 많이 모은 돈<pos=52%>${record.bestMoney:N0}\n" +
             $"완벽한 패링<pos=52%>{record.parries} 번\n" +
             $"기습<pos=52%>{record.ambushes} 번\n" +
-            $"행운 칸의 대박<pos=52%>{record.luckJackpots} 번",
-            22f, Ink, TextAlignmentOptions.TopLeft);
-        UiKit.Stretch(text.rectTransform);
-        text.margin = new Vector4(20f, 14f, 14f, 10f);
-        text.lineSpacing = 12f;
+            $"행운 칸의 대박<pos=52%>{record.luckJackpots} 번";
     }
 
     private void OpenTrash()
@@ -1201,38 +1701,8 @@ public class RetroDesktop : MonoBehaviour
     #endregion
 
     #region 도구
-    // 도드라진(raised) 또는 움푹한 상자. 돌려주는 것은 바깥이고, 안쪽(내용을 놓는 곳)은 inside
-    private static RectTransform Bevel(string objectName, Transform parent, bool raised, Color fill, out RectTransform inside, bool blockClicks = false)
-    {
-        Image outer = UiKit.NewImage(objectName, parent, raised ? Dark : Light);
-        outer.raycastTarget = blockClicks;
-        Inset(UiKit.NewImage("EdgeA", outer.transform, raised ? Light : Shade).rectTransform, 0f, Edge, Edge, 0f);
-        Inset(UiKit.NewImage("EdgeB", outer.transform, raised ? Shade : Pale).rectTransform, Edge, Edge, Edge, Edge);
-        Inset(UiKit.NewImage("EdgeC", outer.transform, raised ? Pale : Dark).rectTransform, Edge, Edge * 2f, Edge * 2f, Edge);
-        Image face = UiKit.NewImage("Fill", outer.transform, fill);
-        Inset(face.rectTransform, Edge * 2f, Edge * 2f, Edge * 2f, Edge * 2f);
-        inside = face.rectTransform;
-        return outer.rectTransform;
-    }
-
-    private static void Inset(RectTransform rect, float left, float bottom, float right, float top)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.offsetMin = new Vector2(left, bottom);
-        rect.offsetMax = new Vector2(-right, -top);
-    }
-
-    private static void Center(RectTransform rect, float x, float y, float width, float height)
-    {
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(x, y);
-        rect.sizeDelta = new Vector2(width, height);
-    }
-
-    // 회색 단추
-    private Button Push(string objectName, Transform parent, string label, float size, Action onClick, out RectTransform rect, out TextMeshProUGUI text)
+    /// <summary>회색 단추.</summary>
+    public Button Push(string objectName, Transform parent, string label, float size, Action onClick, out RectTransform rect, out TextMeshProUGUI text)
     {
         RectTransform inside;
         rect = Bevel(objectName, parent, true, Face, out inside, true);
@@ -1247,23 +1717,8 @@ public class RetroDesktop : MonoBehaviour
         return button;
     }
 
-    // 누른 채 마우스가 조금(10픽셀) 움직여도 클릭으로 받는다: 끌기를 단추가 스스로 받게 한다.
-    // EventTrigger 는 끌기도 받는 부품이라, 부모(바탕화면·작업 표시줄·제목 줄)의 것이 대신 받으면 uGUI 가 클릭을 취소한다
-    private static void KeepClick(Button button)
-    {
-        button.gameObject.AddComponent<EventTrigger>();
-    }
-
-    private static void On(GameObject target, EventTriggerType type, Action<PointerEventData> action)
-    {
-        EventTrigger trigger = target.GetComponent<EventTrigger>();
-        if (trigger == null) trigger = target.AddComponent<EventTrigger>();
-        EventTrigger.Entry entry = new EventTrigger.Entry { eventID = type };
-        entry.callback.AddListener(data => action((PointerEventData)data));
-        trigger.triggers.Add(entry);
-    }
-
-    private void Tick()
+    /// <summary>딸깍 (단추를 눌렀다).</summary>
+    public void Tick()
     {
         Play(_tick, _tickVolume, SoundSettings.Effect);
     }
@@ -1279,166 +1734,12 @@ public class RetroDesktop : MonoBehaviour
         Play(_tick, _tickVolume, kind);
     }
 
-    // 이 씬의 소리는 믹서를 거치지 않는다. 설정한 크기를 직접 곱한다
+    // 바탕화면의 소리는 믹서를 거치지 않는다. 설정한 크기를 직접 곱한다
     private static void Play(AudioSource source, float volume, int kind)
     {
         if (source == null || !source.isActiveAndEnabled) return;
         source.volume = volume * SoundSettings.Gain(kind);
         source.Play();
-    }
-    #endregion
-
-    #region 아이콘 그림 (16x16)
-    private static Sprite _computerIcon, _noteIcon, _gearIcon, _trashIcon, _powerIcon;
-
-    private static Sprite ComputerIcon
-    {
-        get
-        {
-            if (_computerIcon == null)
-            {
-                _computerIcon = PixelArt.Make(new[]
-                {
-                    "................",
-                    ".11111111111111.",
-                    ".12222222222221.",
-                    ".12333333333321.",
-                    ".12334433333321.",
-                    ".12343333333321.",
-                    ".12333333333321.",
-                    ".12333333333321.",
-                    ".12222222222221.",
-                    ".11111111111111.",
-                    ".....111111.....",
-                    "..111111111111..",
-                    "..122222222221..",
-                    "..122222225521..",
-                    "..111111111111..",
-                    "................",
-                }, Dark, Face, new Color(0f, 0.5f, 0.55f, 1f), Color.white, new Color(0.2f, 0.9f, 0.3f, 1f));
-            }
-            return _computerIcon;
-        }
-    }
-
-    private static Sprite NoteIcon
-    {
-        get
-        {
-            if (_noteIcon == null)
-            {
-                _noteIcon = PixelArt.Make(new[]
-                {
-                    "................",
-                    "..1111111111....",
-                    "..12222222211...",
-                    "..122222222121..",
-                    "..122222222111..",
-                    "..123333322221..",
-                    "..122222222221..",
-                    "..123333333321..",
-                    "..122222222221..",
-                    "..123333333321..",
-                    "..122222222221..",
-                    "..123333332221..",
-                    "..122222222221..",
-                    "..122222222221..",
-                    "..111111111111..",
-                    "................",
-                }, Dark, Color.white, new Color(0.35f, 0.4f, 0.6f, 1f));
-            }
-            return _noteIcon;
-        }
-    }
-
-    private static Sprite GearIcon
-    {
-        get
-        {
-            if (_gearIcon == null)
-            {
-                _gearIcon = PixelArt.Make(new[]
-                {
-                    "......1111......",
-                    "..11..1221..11..",
-                    ".12211122111221.",
-                    ".12222222222221.",
-                    "..122222222221..",
-                    "..122211112221..",
-                    "1112213333122111",
-                    "1222213333122221",
-                    "1222213333122221",
-                    "1112213333122111",
-                    "..122211112221..",
-                    "..122222222221..",
-                    ".12222222222221.",
-                    ".12211122111221.",
-                    "..11..1221..11..",
-                    "......1111......",
-                }, Dark, Face, Shade);
-            }
-            return _gearIcon;
-        }
-    }
-
-    private static Sprite TrashIcon
-    {
-        get
-        {
-            if (_trashIcon == null)
-            {
-                _trashIcon = PixelArt.Make(new[]
-                {
-                    "................",
-                    "......1111......",
-                    "...1111111111...",
-                    "...1222222221...",
-                    "...1111111111...",
-                    "....12222221....",
-                    "....12121221....",
-                    "....12121221....",
-                    "....12121221....",
-                    "....12121221....",
-                    "....12121221....",
-                    "....12121221....",
-                    "....12222221....",
-                    "....11111111....",
-                    "................",
-                    "................",
-                }, Dark, Face);
-            }
-            return _trashIcon;
-        }
-    }
-
-    private static Sprite PowerIcon
-    {
-        get
-        {
-            if (_powerIcon == null)
-            {
-                _powerIcon = PixelArt.Make(new[]
-                {
-                    "................",
-                    ".......22.......",
-                    ".......22.......",
-                    "...11..22..11...",
-                    "..11...22...11..",
-                    ".11....22....11.",
-                    ".11....22....11.",
-                    ".11..........11.",
-                    ".11..........11.",
-                    ".11..........11.",
-                    "..11........11..",
-                    "...11......11...",
-                    "....11111111....",
-                    "......1111......",
-                    "................",
-                    "................",
-                }, Dark, new Color(0.8f, 0.1f, 0.1f, 1f));
-            }
-            return _powerIcon;
-        }
     }
     #endregion
 }

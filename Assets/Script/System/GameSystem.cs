@@ -48,12 +48,10 @@ public class GameSystem : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        // 씬이 바뀌는 순간에는 일시정지가 열려 있을 수 없다 (시간이 멈춘 채로 다음 씬이 시작되지 않게)
-        _pauseMenu.Close();
         if (scene.name != "MainGame") BattleSpeed.Apply(false);
 
-        // 시작 화면(옛날 PC 의 바탕화면)은 씬에 없고 여기서 만든다
-        if (scene.name == "Start") RetroDesktop.Create(scene);
+        // 옛날 PC 의 바탕화면은 씬에 없다. 처음 열린 씬에서 만들어져 끝까지 살아 있고, 게임은 그 안의 창에서 돈다
+        RetroDesktop.OnSceneLoaded(scene);
 
         // 씬의 모든 버튼에 손맛(올리면 커지고 누르면 튕긴다)을 붙인다
         UiJuice.AttachAll();
@@ -64,10 +62,16 @@ public class GameSystem : MonoBehaviour
         SaveGame.Save();
     }
 
-    /// <summary>Esc 를 누른 것처럼 설정(일시정지 메뉴)을 연다. (시작 화면의 "설정")</summary>
+    /// <summary>Esc 를 누른 것처럼 설정 창을 연다. (바탕화면의 "설정")</summary>
     public void OpenSettings()
     {
         _pauseMenu.Open();
+    }
+
+    /// <summary>설정 창이 떠 있으면 내용을 지금 값에 맞춘다.</summary>
+    public void RefreshSettings()
+    {
+        _pauseMenu.Refresh();
     }
 
     private void Update()
@@ -78,8 +82,8 @@ public class GameSystem : MonoBehaviour
     private void LateUpdate()
     {
         // 마우스로 누른 버튼이 "선택된" 채로 남아 있으면 Space·Enter 가 그 버튼을 다시 누른다.
-        // 키보드로 고르는 화면은 일시정지 메뉴뿐이므로, 그 밖에서는 선택을 바로 풀어 둔다.
-        if (PauseMenu.IsOpen) return;
+        // 키보드로 고르는 화면은 설정 창뿐이므로, 그 밖에서는 선택을 바로 풀어 둔다.
+        if (PauseMenu.HasFocus) return;
         EventSystem eventSystem = EventSystem.current;
         if (eventSystem != null && eventSystem.currentSelectedGameObject != null) eventSystem.SetSelectedGameObject(null);
     }

@@ -20,6 +20,7 @@ public class ParryUI : MonoBehaviour
 
     private static ParryUI _instance;
 
+    private Canvas _canvas;
     private RectTransform _group;
     private Image _target;
     private Image _ring;
@@ -75,7 +76,7 @@ public class ParryUI : MonoBehaviour
 
         Canvas canvas = go.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 500;      // 게임 UI 위, 일시정지 메뉴(30000) 아래
+        canvas.sortingOrder = 500;      // 게임 UI 위, 설정 창(30000) 아래
 
         CanvasScaler scaler = go.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -83,6 +84,7 @@ public class ParryUI : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         ParryUI ui = go.AddComponent<ParryUI>();
+        ui._canvas = canvas;
         ui.Build();
         return ui;
     }
@@ -227,8 +229,14 @@ public class ParryUI : MonoBehaviour
         Camera view = FloatingText.ViewCamera;
         if (view != null && _worldPoint != null)
         {
+            FollowView(view);
             Vector3 screen = view.WorldToScreenPoint(_worldPoint());
-            _group.position = new Vector3(screen.x, screen.y, 0f);
+            if (_canvas.renderMode == RenderMode.ScreenSpaceOverlay) _group.position = new Vector3(screen.x, screen.y, 0f);
+            else
+            {
+                Vector3 place;
+                if (RectTransformUtility.ScreenPointToWorldPointInRectangle((RectTransform)transform, screen, view, out place)) _group.position = place;
+            }
         }
 
         float remaining = Mathf.Max(0f, Remaining);
@@ -246,6 +254,17 @@ public class ParryUI : MonoBehaviour
         // 눌러야 할 순간에는 가운데가 환해진다
         float glow = locked ? 0f : (perfectNow ? 0.85f : (goodNow ? 0.35f : 0.12f));
         _core.color = new Color(_color.r, _color.g, _color.b, glow);
+    }
+
+    // 게임이 창 안에서 돌 때는 고리도 그 창 안에 그려야 한다 (화면 위에 바로 그리면 창의 크기와 굴곡을 따르지 않는다)
+    private void FollowView(Camera view)
+    {
+        bool inWindow = view.targetTexture != null;
+        if (inWindow == (_canvas.renderMode == RenderMode.ScreenSpaceCamera) && (!inWindow || _canvas.worldCamera == view)) return;
+
+        _canvas.renderMode = inWindow ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
+        _canvas.worldCamera = inWindow ? view : null;
+        _canvas.planeDistance = 0.5f;       // 전투 화면의 다른 UI 와 같은 거리
     }
 
     private void SetAlpha(float alpha)

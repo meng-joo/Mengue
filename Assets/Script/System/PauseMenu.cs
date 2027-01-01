@@ -5,43 +5,61 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// Esc 일시정지 메뉴이자 설정 창 (소리, 화면, 전투 속도). 시작 화면에서는 "설정" 아이콘으로도 열린다.
-/// 씬 파일을 건드리지 않도록 화면은 처음 열 때 코드로 만든다. 열려 있는 동안 게임 시간(Time.timeScale)과 소리를 멈춘다.
+/// 설정 창 (소리, 화면, 전투 속도)이자 게임 중에 Esc 로 여는 일시정지 메뉴. 바탕화면의 다른 창과 같은 창이라 끌어 옮기고 X 로 닫는다.
+/// 게임이 화면을 가득 채웠을 때도 그 위에 같은 창이 뜬다. 창이 열려 있는 동안 게임은 멈춘다 (RetroDesktop.GameHeld).
 /// </summary>
 public class PauseMenu : MonoBehaviour
 {
-    public static bool IsOpen { get; private set; }
+    public const string WindowId = "settings";
 
-    private const int UiLayer = 5;
+    private static RetroDesktop.Window _window;
 
-    // 줄의 간격과 높이. 판을 더 키우면 가로로 넓은 화면(21:9. 세로가 935칸뿐이다)에서 위아래가 잘린다
-    private const float RowGap = 74f;
-    private const float RowHeight = 62f;
-    private const float SlotWidth = 33f;        // 소리 크기 한 칸의 간격
+    /// <summary>게임이 멈춰 있는지: 이 창이 열려 있거나, 게임 창이 아닌 곳을 보고 있다. 키를 읽는 게임의 Update 는 이때 아무것도 하지 않는다.</summary>
+    public static bool IsOpen
+    {
+        get { return IsShown || RetroDesktop.GameHeld; }
+    }
 
-    private static readonly Color FilledBlock = new Color(1f, 0.78f, 0.15f, 1f);
-    private static readonly Color EmptyBlock = new Color(1f, 1f, 1f, 0.15f);
+    /// <summary>설정 창이 떠 있는지.</summary>
+    public static bool IsShown
+    {
+        get { return _window != null; }
+    }
 
-    private GameObject _root;
-    private TMP_FontAsset _font;
+    /// <summary>설정 창이 키보드를 받고 있는지 (떠 있어도 뒤에 있으면 false).</summary>
+    public static bool HasFocus
+    {
+        get { return _window != null && RetroDesktop.Instance != null && RetroDesktop.Instance.Focused == _window; }
+    }
+
+    // 창의 배치. 더 높이면 가로로 넓은 화면(21:9. 세로가 935칸뿐이다)에서 작업 표시줄에 가린다
+    private const float Width = 760f;
+    private const float Height = 740f;
+    private const float GroupWidth = 712f;
+    private const float RowGap = 56f;
+    private const float RowHeight = 44f;
+    private const float LabelX = 36f;
+    private const float ControlX = 306f;
+    private const float ControlWidth = 392f;
+    private const float SlotWidth = 40f;        // 소리 크기 한 칸의 간격
+    private const float TextSize = 25f;
+
     private TextMeshProUGUI _title;
     private Button _resumeButton;
     private TextMeshProUGUI _resumeLabel;
     private readonly Slider[] _soundSliders = new Slider[SoundSettings.Count];
     private readonly Image[] _soundIcons = new Image[SoundSettings.Count];
     private readonly Image[][] _soundBlocks = new Image[SoundSettings.Count][];
-    private TextMeshProUGUI _fullScreenValue;
+    private GameObject _gameFullCheck, _fullScreenCheck, _vSyncCheck;
     private TextMeshProUGUI _resolutionValue;
-    private TextMeshProUGUI _vSyncValue;
     private TextMeshProUGUI _battleSpeedValue;
 
-    private GameObject _previousSelected;
     private bool _closeRequested;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
-        IsOpen = false;
+        _window = null;
     }
 
     // 다른 스크립트들의 Update(설정 닫기, 상점 나가기, 연출 건너뛰기)가 Esc를 먼저 쓸 수 있도록 LateUpdate에서 본다
@@ -50,23 +68,26 @@ public class PauseMenu : MonoBehaviour
         if (_closeRequested)
         {
             Close();
+            if (RetroDesktop.Instance != null) RetroDesktop.Instance.FocusGame();
             return;
         }
 
         if (GameInput.TakeEscape())
         {
-            if (IsOpen) Close();
+            if (HasFocus) Close();
             else if (CanOpen()) Open();
             return;
         }
 
-        if (IsOpen) KeepSelectionInside();
+        if (HasFocus) KeepSelectionInside();
     }
 
-    /// <summary>지금 Esc로 일시정지를 열 수 있는지. 상점·설정 창과 이벤트·게시판 창에서는 Esc가 "닫기"라서 열지 않는다.</summary>
+    /// <summary>지금 Esc로 열 수 있는지. 상점·설정 창과 이벤트·게시판 창에서는 Esc가 "닫기"라서 열지 않는다.</summary>
     public static bool CanOpen()
     {
-        if (PlayerBehave.instance == null) return true;   // 시작·엔딩 화면, 맵을 까는 중
+        RetroDesktop desktop = RetroDesktop.Instance;
+        if (desktop == null || desktop.IsBusy) return false;
+        if (!desktop.IsPlaying || PlayerBehave.instance == null) return true;   // 바탕화면, 엔딩 화면, 맵을 까는 중
 
         PlayerBehave.PlayerState state = PlayerBehave._playerState;
         return state != PlayerBehave.PlayerState.INSTORE && state != PlayerBehave.PlayerState.INSETTING && state != PlayerBehave.PlayerState.INEVENT;
@@ -74,23 +95,16 @@ public class PauseMenu : MonoBehaviour
 
     public void Open()
     {
-        if (IsOpen) return;
-        IsOpen = true;
+        RetroDesktop desktop = RetroDesktop.Instance;
+        if (desktop == null || desktop.IsBusy) return;
 
-        BattleSpeed.Refresh();
-        AudioListener.pause = true;
-
-        if (_root == null) Build();
+        RetroDesktop.Window window;
+        if (!desktop.Open(WindowId, "설정", RetroKit.GearIcon, Width, Height, desktop.Middle, out window, true)) return;
+        _window = window;
+        window.closed = OnClosed;
+        Build(desktop, window);
         Refresh();
-        _root.SetActive(true);
-
-        // 스페이스·엔터가 뒤에 있는 게임 버튼을 누르지 않도록 선택을 "계속하기"로 옮겨 둔다
-        EventSystem eventSystem = EventSystem.current;
-        if (eventSystem != null)
-        {
-            _previousSelected = eventSystem.currentSelectedGameObject;
-            eventSystem.SetSelectedGameObject(_resumeButton.gameObject);
-        }
+        KeepSelectionInside();
     }
 
     // "계속하기"와 "게임 종료". 그 자리에서 닫으면 같은 프레임에 뒤이어 도는 Update 들이 방금 누른 Enter·Space 를 또 받는다
@@ -103,28 +117,25 @@ public class PauseMenu : MonoBehaviour
     public void Close()
     {
         _closeRequested = false;
-        if (!IsOpen) return;
-        IsOpen = false;
-
-        BattleSpeed.Refresh();
-        if (SoundClips.instance != null) SoundClips.instance.StopSample();
-        AudioListener.pause = false;
-        if (_root != null) _root.SetActive(false);
-
-        // 열기 전에 선택돼 있던 것을 그대로 돌려놓는다
-        EventSystem eventSystem = EventSystem.current;
-        if (eventSystem != null) eventSystem.SetSelectedGameObject(_previousSelected);
-        _previousSelected = null;
+        if (_window != null && RetroDesktop.Instance != null) RetroDesktop.Instance.Close(_window);
     }
 
-    // 열려 있는 동안에는 키보드 선택이 메뉴 밖(뒤에 있는 게임 버튼)으로 나가지 않게 한다
+    // 창이 사라질 때 (여기서 닫았든, 창의 X 나 게임 창을 눌러서든, 씬이 바뀌어서든)
+    private void OnClosed()
+    {
+        _window = null;
+        _closeRequested = false;
+        if (SoundClips.instance != null) SoundClips.instance.StopSample();
+    }
+
+    // 키보드로 고르는 단추가 늘 이 창 안에 있게 한다. 처음에는 "계속하기"
     private void KeepSelectionInside()
     {
         EventSystem eventSystem = EventSystem.current;
         if (eventSystem == null) return;
 
         GameObject selected = eventSystem.currentSelectedGameObject;
-        if (selected == null || !selected.transform.IsChildOf(_root.transform))
+        if (selected == null || !selected.transform.IsChildOf(_window.root))
         {
             eventSystem.SetSelectedGameObject(_resumeButton.gameObject);
         }
@@ -144,133 +155,108 @@ public class PauseMenu : MonoBehaviour
     {
         SoundSettings.SetLevel(kind, level);
         Refresh();
-        if (RetroDesktop.Instance != null) RetroDesktop.Instance.PlaySample(kind);
-        else if (SoundClips.instance != null) SoundClips.instance.PlaySample(kind);
+        if (SoundClips.instance != null) SoundClips.instance.PlaySample(kind);
+        else if (RetroDesktop.Instance != null) RetroDesktop.Instance.PlaySample(kind);
     }
 
-    private void Refresh()
+    /// <summary>창의 내용을 지금 값에 맞춘다 (F11 이나 창의 □ 단추로 바뀌었을 때도 부른다).</summary>
+    public void Refresh()
     {
-        // 시작 화면에는 멈출 게임이 없다
-        bool startScreen = RetroDesktop.Instance != null;
-        _title.text = startScreen ? "설정" : "일시정지";
-        _resumeLabel.text = startScreen ? "닫기" : "계속하기";
+        if (_window == null) return;
+
+        // 바탕화면에는 멈출 게임이 없다
+        bool running = RetroDesktop.Instance.IsRunning;
+        _title.text = running ? "일시정지" : "설정";
+        _window.taskTitle.text = _title.text;
+        _resumeLabel.text = running ? "계속하기" : "닫기";
 
         for (int kind = 0; kind < SoundSettings.Count; kind++)
         {
             int level = SoundSettings.Level(kind);
             _soundSliders[kind].SetValueWithoutNotify(level);
             _soundIcons[kind].sprite = level > 0 ? PixelArt.Speaker : PixelArt.SpeakerOff;
-            for (int i = 0; i < _soundBlocks[kind].Length; i++) _soundBlocks[kind][i].color = i < level ? FilledBlock : EmptyBlock;
+            for (int i = 0; i < _soundBlocks[kind].Length; i++) _soundBlocks[kind][i].enabled = i < level;
         }
 
         Vector2Int resolution = DisplaySettings.Resolution;
-        _fullScreenValue.text = DisplaySettings.FullScreen ? "켜짐" : "꺼짐";
+        _gameFullCheck.SetActive(RetroDesktop.Instance.IsFull);
+        _fullScreenCheck.SetActive(DisplaySettings.FullScreen);
         _resolutionValue.text = resolution.x + " x " + resolution.y;
-        _vSyncValue.text = DisplaySettings.VSync ? "켜짐" : "꺼짐";
+        _vSyncCheck.SetActive(DisplaySettings.VSync);
         _battleSpeedValue.text = BattleSpeed.Label;
     }
 
-    #region 화면 만들기
-    private void Build()
+    #region 창의 내용 만들기
+    private void Build(RetroDesktop desktop, RetroDesktop.Window window)
     {
-        _font = FindFont();
+        Transform parent = window.body;
+        _title = window.title;
 
-        GameObject canvasObject = new GameObject("PauseCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        canvasObject.layer = UiLayer;
-        canvasObject.transform.SetParent(transform, false);
-        _root = canvasObject;
-
-        Canvas canvas = canvasObject.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 30000;
-
-        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-        scaler.matchWidthOrHeight = 0.5f;
-
-        // 뒤의 게임 화면을 어둡게 가리고 클릭도 막는다
-        Image dim = NewImage("Dim", canvasObject.transform, new Color(0f, 0f, 0f, 0.8f));
-        dim.rectTransform.anchorMin = Vector2.zero;
-        dim.rectTransform.anchorMax = Vector2.one;
-        dim.rectTransform.offsetMin = Vector2.zero;
-        dim.rectTransform.offsetMax = Vector2.zero;
-        dim.raycastTarget = true;
-
-        Image frame = NewImage("Frame", canvasObject.transform, Color.white);
-        Place(frame.rectTransform, Vector2.zero, new Vector2(868f, 888f));
-        Image panel = NewImage("Panel", frame.transform, new Color(0.04f, 0.04f, 0.04f, 1f));
-        Place(panel.rectTransform, Vector2.zero, new Vector2(860f, 880f));
-        Transform parent = panel.transform;
-
-        _title = NewText("Title", parent, "", 60f, TextAlignmentOptions.Center);
-        Place(_title.rectTransform, new Vector2(0f, 370f), new Vector2(700f, 80f));
-
-        _resumeButton = NewButton("ResumeButton", parent, "", new Vector2(0f, 278f), new Vector2(560f, 74f), RequestClose, out _resumeLabel);
-
-        float y = 186f;
+        float y = NewGroup(parent, "소리", 16f, 2);
         Slider bgm = NewSoundRow(parent, "배경음", SoundSettings.Bgm, y);
+        Slider effect = NewSoundRow(parent, "효과음", SoundSettings.Effect, y + RowGap);
 
-        y -= RowGap;
-        Slider effect = NewSoundRow(parent, "효과음", SoundSettings.Effect, y);
-
-        y -= RowGap;
-        NewRowLabel(parent, "전체화면", y);
-        Button fullScreen = NewButton("FullScreenButton", parent, "", new Vector2(170f, y), new Vector2(320f, RowHeight), () =>
+        y = NewGroup(parent, "화면", 176f, 4);
+        Button gameFull = NewCheckRow(parent, "GameFullButton", "게임 창", "화면 가득 (F11)", y, () => desktop.SetFull(!desktop.IsFull), out _gameFullCheck);
+        y += RowGap;
+        Button fullScreen = NewCheckRow(parent, "FullScreenButton", "모니터", "전체화면", y, () =>
         {
             DisplaySettings.SetFullScreen(!DisplaySettings.FullScreen);
             Refresh();
-        }, out _fullScreenValue);
+        }, out _fullScreenCheck);
 
-        y -= RowGap;
+        y += RowGap;
         NewRowLabel(parent, "해상도", y);
-        Button resolutionDown = NewButton("ResolutionDownButton", parent, "◀", new Vector2(45f, y), new Vector2(70f, RowHeight), () =>
+        Button resolutionDown = NewButton("ResolutionDownButton", parent, "◀", ControlX, y, 52f, RowHeight, () =>
         {
             DisplaySettings.StepResolution(-1);
             Refresh();
         }, out _);
-        _resolutionValue = NewText("ResolutionValue", parent, "", 36f, TextAlignmentOptions.Center);
-        Place(_resolutionValue.rectTransform, new Vector2(170f, y), new Vector2(180f, RowHeight));
-        Button resolutionUp = NewButton("ResolutionUpButton", parent, "▶", new Vector2(295f, y), new Vector2(70f, RowHeight), () =>
+        RectTransform field;
+        RectTransform fieldFrame = RetroKit.Bevel("ResolutionField", parent, false, RetroKit.Light, out field);
+        UiKit.PlaceTopLeft(fieldFrame, ControlX + 60f, y, ControlWidth - 120f, RowHeight);
+        _resolutionValue = UiKit.NewText("ResolutionValue", field, "", TextSize, RetroKit.Ink, TextAlignmentOptions.Center);
+        UiKit.Stretch(_resolutionValue.rectTransform);
+        Button resolutionUp = NewButton("ResolutionUpButton", parent, "▶", ControlX + ControlWidth - 52f, y, 52f, RowHeight, () =>
         {
             DisplaySettings.StepResolution(1);
             Refresh();
         }, out _);
 
-        y -= RowGap;
-        NewRowLabel(parent, "수직동기화", y);
-        Button vSync = NewButton("VSyncButton", parent, "", new Vector2(170f, y), new Vector2(320f, RowHeight), () =>
+        y += RowGap;
+        Button vSync = NewCheckRow(parent, "VSyncButton", "수직동기화", "사용", y, () =>
         {
             DisplaySettings.SetVSync(!DisplaySettings.VSync);
             Refresh();
-        }, out _vSyncValue);
+        }, out _vSyncCheck);
 
-        y -= RowGap;
+        y = NewGroup(parent, "게임", 448f, 1);
         NewRowLabel(parent, "전투 속도", y);
-        Button battleSpeed = NewButton("BattleSpeedButton", parent, "", new Vector2(170f, y), new Vector2(320f, RowHeight), () =>
+        Button battleSpeed = NewButton("BattleSpeedButton", parent, "", ControlX, y, 150f, RowHeight, () =>
         {
-            // 전투 중에 바꿨으면 메뉴를 닫을 때 새 속도로 돌아간다 (시간 배율은 BattleSpeed 가 정한다)
+            // 전투 중에 바꿨으면 창을 닫을 때 새 속도로 돌아간다 (시간 배율은 BattleSpeed 가 정한다)
             BattleSpeed.Step();
             Refresh();
         }, out _battleSpeedValue);
 
-        Button quit = NewButton("QuitButton", parent, "게임 종료", new Vector2(0f, -276f), new Vector2(560f, 74f), QuitGame, out _);
+        TextMeshProUGUI hint = UiKit.NewText("Hint", parent,
+            "Esc : 닫기 / 연출 건너뛰기     클릭 : 대사 바로 보기\nTab : 상태창     Shift+클릭 : 스킬 가득 채우기", 19f, new Color(0.3f, 0.3f, 0.3f, 1f), TextAlignmentOptions.Center);
+        UiKit.PlaceTopLeft(hint.rectTransform, 10f, 542f, GroupWidth, 54f);
 
-        TextMeshProUGUI hint = NewText("Hint", parent, "Esc : 닫기 / 연출 건너뛰기     클릭 : 대사 바로 보기\nTab : 상태창     Shift+클릭 : 스킬 가득 채우기", 26f, TextAlignmentOptions.Center);
-        hint.color = new Color(1f, 1f, 1f, 0.6f);
-        Place(hint.rectTransform, new Vector2(0f, -374f), new Vector2(820f, 84f));
+        _resumeButton = NewButton("ResumeButton", parent, "", 142f, 606f, 216f, 56f, RequestClose, out _resumeLabel);
+        Button quit = NewButton("QuitButton", parent, "게임 종료", 374f, 606f, 216f, 56f, QuitGame, out _);
 
-        // 방향키로는 이 메뉴의 버튼 사이에서만 움직인다. 소리 줄은 좌우가 비어 있어서, 좌우 키가 크기를 바꾼다
-        Link(_resumeButton, quit, bgm, null, null);
+        // 방향키로는 이 창의 단추 사이에서만 움직인다. 소리 줄은 좌우가 비어 있어서, 좌우 키가 크기를 바꾼다
         Link(bgm, _resumeButton, effect, null, null);
-        Link(effect, bgm, fullScreen, null, null);
-        Link(fullScreen, effect, resolutionDown, null, null);
+        Link(effect, bgm, gameFull, null, null);
+        Link(gameFull, effect, fullScreen, null, null);
+        Link(fullScreen, gameFull, resolutionDown, null, null);
         Link(resolutionDown, fullScreen, vSync, null, resolutionUp);
         Link(resolutionUp, fullScreen, vSync, resolutionDown, null);
         Link(vSync, resolutionDown, battleSpeed, null, null);
-        Link(battleSpeed, vSync, quit, null, null);
-        Link(quit, battleSpeed, _resumeButton, null, null);
+        Link(battleSpeed, vSync, _resumeButton, null, null);
+        Link(_resumeButton, battleSpeed, bgm, null, quit);
+        Link(quit, battleSpeed, bgm, _resumeButton, null);
     }
 
     /// <summary>게임이 쓰는 한글 폰트를 찾아 쓴다 (씬을 수정하지 않으려고 이미 불러와진 에셋에서 찾는다). 코드로 글자를 만드는 다른 곳도 함께 쓴다.</summary>
@@ -286,15 +272,6 @@ public class PauseMenu : MonoBehaviour
         return best != null ? best : TMP_Settings.defaultFontAsset;
     }
 
-    private static void Place(RectTransform rect, Vector2 position, Vector2 size)
-    {
-        rect.anchorMin = new Vector2(0.5f, 0.5f);
-        rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
-    }
-
     private static void Link(Selectable target, Selectable up, Selectable down, Selectable left, Selectable right)
     {
         Navigation navigation = new Navigation();
@@ -306,71 +283,84 @@ public class PauseMenu : MonoBehaviour
         target.navigation = navigation;
     }
 
-    private static Image NewImage(string objectName, Transform parent, Color color)
+    // 줄 몇 개를 묶는 홈이 팬 네모와 그 이름. 돌려주는 것은 첫 줄의 y
+    private static float NewGroup(Transform parent, string label, float y, int rows)
     {
-        GameObject go = new GameObject(objectName, typeof(RectTransform));
-        go.layer = UiLayer;
-        go.transform.SetParent(parent, false);
-        Image image = go.AddComponent<Image>();
-        image.color = color;
-        image.raycastTarget = false;
-        return image;
+        float height = RowGap * rows + 28f;
+        for (int i = 0; i < 2; i++)
+        {
+            // 어두운 네모와 밝은 네모를 어긋나게 겹치면 선이 패어 보인다
+            RectTransform line = UiKit.NewRect("Group_" + label + i, parent);
+            UiKit.PlaceTopLeft(line, 10f + i * 2f, y + i * 2f, GroupWidth, height);
+            NewFrame(line, i == 0 ? RetroKit.Shade : RetroKit.Light);
+        }
+
+        Image back = UiKit.NewImage("GroupName_" + label, parent, RetroKit.Face);
+        UiKit.PlaceTopLeft(back.rectTransform, 26f, y - 12f, 68f, 26f);
+        TextMeshProUGUI name = UiKit.NewText("Text", back.transform, label, 21f, RetroKit.Ink, TextAlignmentOptions.Center);
+        UiKit.Stretch(name.rectTransform);
+        return y + 22f;
     }
 
-    private TextMeshProUGUI NewText(string objectName, Transform parent, string content, float size, TextAlignmentOptions alignment)
+    private static void NewFrame(RectTransform parent, Color color)
     {
-        GameObject go = new GameObject(objectName, typeof(RectTransform));
-        go.layer = UiLayer;
-        go.transform.SetParent(parent, false);
-        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
-        if (_font != null) text.font = _font;
-        text.fontSize = size;
-        text.alignment = alignment;
-        text.color = Color.white;
-        text.textWrappingMode = TextWrappingModes.NoWrap;
-        text.raycastTarget = false;
-        text.text = content;
-        return text;
+        for (int i = 0; i < 4; i++)
+        {
+            RectTransform side = UiKit.NewImage("Line_" + i, parent, color).rectTransform;
+            bool flat = i < 2;
+            float far = i % 2;
+            side.anchorMin = flat ? new Vector2(0f, far) : new Vector2(far, 0f);
+            side.anchorMax = flat ? new Vector2(1f, far) : new Vector2(far, 1f);
+            side.pivot = flat ? new Vector2(0.5f, far) : new Vector2(far, 0.5f);
+            side.anchoredPosition = Vector2.zero;
+            side.sizeDelta = flat ? new Vector2(0f, 2f) : new Vector2(2f, 0f);
+        }
     }
 
-    private void NewRowLabel(Transform parent, string content, float y)
+    private static void NewRowLabel(Transform parent, string content, float y)
     {
-        TextMeshProUGUI label = NewText(content, parent, content, 40f, TextAlignmentOptions.Left);
-        Place(label.rectTransform, new Vector2(-200f, y), new Vector2(300f, RowHeight));
+        TextMeshProUGUI label = UiKit.NewText(content, parent, content, TextSize, RetroKit.Ink);
+        UiKit.PlaceTopLeft(label.rectTransform, LabelX, y, ControlX - LabelX, RowHeight);
     }
 
-    // 소리 크기 한 줄: 스피커(누르면 꺼진다)와 8칸. 그 자리를 누르거나 끌고, 골라 둔 채 좌우 키를 눌러도 바뀐다
+    // 소리 크기 한 줄: 스피커(누르면 꺼진다)와 움푹한 통에 든 8칸. 그 자리를 누르거나 끌고, 골라 둔 채 좌우 키를 눌러도 바뀐다
     private Slider NewSoundRow(Transform parent, string label, int kind, float y)
     {
         NewRowLabel(parent, label, y);
 
-        Image box = NewImage(label + "Slider", parent, Color.white);
-        Place(box.rectTransform, new Vector2(170f, y), new Vector2(320f, RowHeight));
+        Image box = UiKit.NewImage(label + "Slider", parent, Color.clear);
+        UiKit.PlaceTopLeft(box.rectTransform, ControlX, y, ControlWidth, RowHeight);
         box.raycastTarget = true;
 
-        float half = SlotWidth * SoundSettings.MaxLevel * 0.5f;
-        const float shift = 4f;     // 스피커가 칸보다 넓다. 사이가 좁아지지 않게 칸은 조금 오른쪽에서 시작한다
-        Image icon = NewImage("Icon", box.transform, Color.white);
-        Place(icon.rectTransform, new Vector2(-half, 0f), new Vector2(33f, 33f));
+        const float speaker = 22f;                                  // 스피커의 가운데
+        const float zero = speaker + 12f;                           // 0칸의 자리. 통의 테두리가 들어갈 만큼 스피커에서 떨어진다
+        const float length = SlotWidth * SoundSettings.MaxLevel;
+        Image icon = UiKit.NewImage("Icon", box.transform, RetroKit.Ink);
+        PlaceMiddle(icon.rectTransform, speaker, 33f, 33f);
+
+        RectTransform inside;
+        RectTransform trough = RetroKit.Bevel("Trough", box.transform, false, RetroKit.Light, out inside);
+        PlaceMiddle(trough, zero + (SlotWidth + length) * 0.5f, length + 14f, RowHeight);
 
         Image[] blocks = new Image[SoundSettings.MaxLevel];
         for (int i = 0; i < blocks.Length; i++)
         {
-            blocks[i] = NewImage("Block_" + (i + 1), box.transform, Color.white);
-            Place(blocks[i].rectTransform, new Vector2(SlotWidth * (i + 1) - half + shift, 0f), new Vector2(24f, 33f));
+            blocks[i] = UiKit.NewImage("Block_" + (i + 1), box.transform, RetroKit.Navy);
+            PlaceMiddle(blocks[i].rectTransform, zero + SlotWidth * (i + 1), 34f, 26f);
         }
 
-        // 누른 자리에서 가장 가까운 칸이 되도록, Slider 가 재는 자의 양 끝을 스피커와 마지막 칸의 가운데에 맞춘다
+        // 누른 자리에서 가장 가까운 칸이 되도록, Slider 가 재는 자의 양 끝을 0칸의 자리와 마지막 칸의 가운데에 맞춘다
         RectTransform ruler = UiKit.NewRect("Ruler", box.transform);
-        Place(ruler, new Vector2(shift, 0f), new Vector2(half * 2f, RowHeight));
+        PlaceMiddle(ruler, zero + length * 0.5f, length, RowHeight);
 
         Slider slider = box.gameObject.AddComponent<Slider>();
-        Tint(slider, box);
+        slider.transition = Selectable.Transition.None;
         slider.minValue = 0f;
         slider.maxValue = SoundSettings.MaxLevel;
         slider.wholeNumbers = true;
-        slider.fillRect = UiKit.NewRect("Fill", ruler);     // 보이지 않는다. 칸은 Refresh 가 칠한다
+        slider.fillRect = UiKit.NewRect("Fill", ruler);     // 보이지 않는다. 칸은 Refresh 가 켜고 끈다
         slider.onValueChanged.AddListener(value => SetSound(kind, Mathf.RoundToInt(value)));
+        ShowFocus(slider, box.transform, -5f);
 
         _soundSliders[kind] = slider;
         _soundIcons[kind] = icon;
@@ -378,36 +368,66 @@ public class PauseMenu : MonoBehaviour
         return slider;
     }
 
-    // 비치는 상자. 마우스를 올리거나 골라 두면 밝아진다
-    private static void Tint(Selectable target, Image box)
+    // 네모 칸에 체크를 넣고 빼는 줄
+    private Button NewCheckRow(Transform parent, string objectName, string label, string content, float y, UnityAction onClick, out GameObject check)
     {
-        ColorBlock colors = target.colors;
-        colors.normalColor = new Color(1f, 1f, 1f, 0.12f);
-        colors.highlightedColor = new Color(1f, 1f, 1f, 0.32f);
-        colors.selectedColor = new Color(1f, 1f, 1f, 0.32f);
-        colors.pressedColor = new Color(1f, 1f, 1f, 0.5f);
-        colors.fadeDuration = 0.08f;
-        target.colors = colors;
-        target.targetGraphic = box;
+        NewRowLabel(parent, label, y);
+
+        Image area = UiKit.NewImage(objectName, parent, Color.clear);
+        UiKit.PlaceTopLeft(area.rectTransform, ControlX, y, 260f, RowHeight);
+        area.raycastTarget = true;
+
+        RectTransform inside;
+        RectTransform box = RetroKit.Bevel("Box", area.transform, false, RetroKit.Light, out inside);
+        PlaceMiddle(box, 22f, 34f, 34f);
+        Image mark = UiKit.NewImage("Check", inside, Color.white, RetroKit.CheckIcon);
+        RetroKit.Center(mark.rectTransform, 0f, 0f, 18f, 18f);
+        check = mark.gameObject;
+
+        TextMeshProUGUI text = UiKit.NewText("Label", area.transform, content, TextSize, RetroKit.Ink);
+        UiKit.Stretch(text.rectTransform);
+        text.margin = new Vector4(52f, 0f, 0f, 0f);
+
+        Button button = area.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(() => { RetroDesktop.Instance.Tick(); onClick(); });
+        UiJuice.Attach(button);
+        ShowFocus(button, area.transform, -3f);
+        return button;
     }
 
-    private Button NewButton(string objectName, Transform parent, string label, Vector2 position, Vector2 size, UnityAction onClick, out TextMeshProUGUI labelText)
+    private Button NewButton(string objectName, Transform parent, string label, float x, float y, float width, float height, UnityAction onClick, out TextMeshProUGUI text)
     {
-        Image image = NewImage(objectName, parent, Color.white);
-        Place(image.rectTransform, position, size);
-        image.raycastTarget = true;
-
-        Button button = image.gameObject.AddComponent<Button>();
-        Tint(button, image);
-        button.onClick.AddListener(onClick);
-        UiJuice.Attach(button);
-
-        labelText = NewText("Label", image.transform, label, 40f, TextAlignmentOptions.Center);
-        labelText.rectTransform.anchorMin = Vector2.zero;
-        labelText.rectTransform.anchorMax = Vector2.one;
-        labelText.rectTransform.offsetMin = Vector2.zero;
-        labelText.rectTransform.offsetMax = Vector2.zero;
+        RectTransform rect;
+        Button button = RetroDesktop.Instance.Push(objectName, parent, label, TextSize, () => onClick(), out rect, out text);
+        UiKit.PlaceTopLeft(rect, x, y, width, height);
+        rect.pivot = new Vector2(0.5f, 0.5f);       // 마우스를 올리면 가운데에서 커지게
+        rect.anchoredPosition += new Vector2(width * 0.5f, -height * 0.5f);
+        ShowFocus(button, rect, 8f);
         return button;
+    }
+
+    // 키보드가 가 있는 곳에 점선을 두른다. 뒤에 있던 창의 단추를 누르면 창도 앞으로 나온다
+    private static void ShowFocus(Selectable target, Transform area, float inset)
+    {
+        RectTransform frame = RetroKit.FocusFrame(area);
+        UiKit.Stretch(frame, inset);
+        frame.gameObject.SetActive(false);
+        RetroKit.OnSelect(target.gameObject, EventTriggerType.Select, () =>
+        {
+            frame.gameObject.SetActive(true);
+            if (!HasFocus && _window != null) RetroDesktop.Instance.Focus(_window);
+        });
+        RetroKit.OnSelect(target.gameObject, EventTriggerType.Deselect, () => frame.gameObject.SetActive(false));
+    }
+
+    // 부모의 왼쪽 끝에서 x 만큼 떨어진 곳에 가운데를 둔다 (세로는 부모의 한가운데)
+    private static void PlaceMiddle(RectTransform rect, float x, float width, float height)
+    {
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(x, 0f);
+        rect.sizeDelta = new Vector2(width, height);
     }
     #endregion
 }

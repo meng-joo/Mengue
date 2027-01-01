@@ -23,8 +23,10 @@ public static class GamePrefs
     public const string ProfileSlot = "profile.remake";
     /// <summary>시작 화면의 부팅 연출을 한 번이라도 끝까지 봤는지.</summary>
     public const string BootSeen = "ui.bootseen";
+    /// <summary>게임 창이 화면을 가득 채우게 해 두었는지.</summary>
+    public const string GameFull = "ui.gamefull";
 
-    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync, AudioBgm, AudioEffect, SaveSlot, BattleSpeed, StatePanelOpen, ProfileSlot, BootSeen };
+    private static readonly string[] _allKeys = { FullScreen, Width, Height, VSync, AudioBgm, AudioEffect, SaveSlot, BattleSpeed, StatePanelOpen, ProfileSlot, BootSeen, GameFull };
     #endregion
 
     public static bool HasKey(string key)

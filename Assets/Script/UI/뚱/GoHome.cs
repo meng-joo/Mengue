@@ -6,6 +6,8 @@ public class GoHome : MonoBehaviour
 {
     public void OnClickGoHome()
     {
-        SceneManager.LoadScene("Start");
+        // 바탕화면이 물어보고 저장한 뒤 돌아간다
+        if (RetroDesktop.Instance != null && RetroDesktop.Instance.IsRunning) RetroDesktop.Instance.LeaveGame();
+        else SceneManager.LoadScene("Start");
     }
 }
