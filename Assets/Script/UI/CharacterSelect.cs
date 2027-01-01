@@ -4,9 +4,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 새 판을 시작할 때 뜨는 캐릭터 선택 화면 ("> SELECT CHARACTER"). 옛날 터미널처럼 검은 바탕에 글자만 있다.
-/// 왼쪽은 캐릭터 7명의 목록(잠긴 캐릭터는 해금 조건과 진행), 오른쪽은 고른 캐릭터의 능력치·특성·전용 커맨드와 숙련.
-/// 고르기: W/S·방향키, 결정: E·Enter·Space, 마우스는 줄을 눌러 고르고 "시작" 을 누른다.
+/// 새 판을 시작할 때 뜨는 캐릭터 선택 화면 ("> SELECT CHARACTER"). 가운데에 카드 한 장이 있고 좌우의 화살표로 넘긴다.
+/// 카드에는 얼굴·이름·한 줄 설명(<see cref="Characters.Title"/>)·시작 능력치·특성·전용 커맨드의 숙련이 있다.
+/// 잠긴 캐릭터는 특성 자리에 해금 조건과 진행이 나온다. 카드 아래의 점은 몇 번째인지 보여 주고, 눌러서 바로 갈 수도 있다.
+/// 고르기: A/D·좌우 (W/S·위아래도 된다), 결정: E·Enter·Space 나 Play, Back 은 게임 창의 시작 메뉴로.
 /// 씬에는 없고 StateUI 가 실행 중에 만든다. 집이 깔린 뒤 <see cref="Setting"/> 이 열고, 닫힐 때까지 기다린다.
 /// 이어하기로 들어온 판에서는 뜨지 않는다 (캐릭터는 판이 끝날 때까지 바뀌지 않는다).
 /// </summary>
@@ -14,49 +15,36 @@ public class CharacterSelect : MonoBehaviour
 {
     public static CharacterSelect Instance { get; private set; }
 
-    private const float ListLeft = 90f;
-    private const float ListTop = 212f;
-    private const float ListWidth = 700f;
-    private const float RowHeight = 84f;
-    private const float RowGap = 8f;
-    private const float DetailLeft = 830f;
-    private const float DetailWidth = 1000f;
-    private const float DetailHeight = Characters.Count * (RowHeight + RowGap) - RowGap;
+    private const float CardWidth = 614f;
+    private const float CardHeight = 594f;
+    private const float CardTop = 283f;
+    /// <summary>창으로 볼 때 잘려 나가는 2022년 제목 줄의 높이. 테두리를 그 아래에 그린다.</summary>
+    private const float TitleBar = 71f;
 
     private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
     private static readonly Color Border = new Color(0.8f, 0.8f, 0.85f, 1f);
-    private static readonly Color Dim = new Color(0.45f, 0.45f, 0.5f, 1f);
-    private static readonly Color Grey = new Color(0.6f, 0.6f, 0.64f, 1f);
+    private static readonly Color Dim = new Color(0.3f, 0.3f, 0.34f, 1f);
+    private static readonly Color Grey = new Color(0.55f, 0.55f, 0.6f, 1f);
     private static readonly Color Pale = new Color(0.78f, 0.78f, 0.82f, 1f);
-    private static readonly Color RowFill = new Color(0.07f, 0.07f, 0.09f, 1f);
     private static readonly Color Locked = new Color(1f, 0.45f, 0.4f, 1f);
 
-    private TextMeshProUGUI _title;
     private TextMeshProUGUI _count;
-    private TextMeshProUGUI _hint;
-
-    private readonly Image[] _rowBorders = new Image[Characters.Count];
-    private readonly Image[] _rowFills = new Image[Characters.Count];
-    private readonly Image[] _rowFaces = new Image[Characters.Count];
-    private readonly TextMeshProUGUI[] _rowNames = new TextMeshProUGUI[Characters.Count];
-    private readonly TextMeshProUGUI[] _rowNotes = new TextMeshProUGUI[Characters.Count];
-    private readonly TextMeshProUGUI[] _rowMarks = new TextMeshProUGUI[Characters.Count];
-
-    private RectTransform _detail;
-    private Image _faceBorder;
+    private RectTransform _card;
+    private Image _cardBorder;
     private Image _face;
+    private TextMeshProUGUI _new;
     private TextMeshProUGUI _name;
     private TextMeshProUGUI _subtitle;
-    private TextMeshProUGUI _status;
-    private Image _progressBack;
-    private Image _progressFill;
-    private TextMeshProUGUI _body;
-    private readonly TextMeshProUGUI[] _commandNames = new TextMeshProUGUI[GameBalance.CommandCount];
-    private readonly TextMeshProUGUI[] _commandCosts = new TextMeshProUGUI[GameBalance.CommandCount];
-    private readonly TextMeshProUGUI[] _commandStates = new TextMeshProUGUI[GameBalance.CommandCount];
-    private readonly TextMeshProUGUI[] _commandNotes = new TextMeshProUGUI[GameBalance.CommandCount];
-    private Image _startBorder;
-    private TextMeshProUGUI _startText;
+    private readonly TextMeshProUGUI[] _stats = new TextMeshProUGUI[4];
+    private Image _traitBorder;
+    private Image _traitFill;
+    private Image _traitStar;
+    private TextMeshProUGUI _trait;
+    private TextMeshProUGUI _commands;
+    private readonly Image[] _dots = new Image[Characters.Count];
+    private Image _playBorder;
+    private Image _playInner;
+    private TextMeshProUGUI _playText;
 
     private int _selected;
     private float _openedAt;
@@ -75,7 +63,7 @@ public class CharacterSelect : MonoBehaviour
     public static CharacterSelect Create(Transform canvas)
     {
         // 화면 전체를 검게 덮는다 (뒤의 버튼이 눌리지 않게 클릭도 막는다)
-        Image back = UiKit.NewImage("CharacterSelect", canvas, new Color(0.01f, 0.01f, 0.02f, 0.98f));
+        Image back = UiKit.NewImage("CharacterSelect", canvas, Color.black);
         UiKit.Stretch(back.rectTransform);
         back.raycastTarget = true;
 
@@ -94,135 +82,151 @@ public class CharacterSelect : MonoBehaviour
         root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
         root.sizeDelta = new Vector2(1920f, 1080f);
 
-        _title = UiKit.NewText("Title", root, "> SELECT CHARACTER", 56f, Color.white);
-        UiKit.PlaceTopLeft(_title.rectTransform, ListLeft, 106f, 1100f, 70f);
+        BuildFrame(root);
 
-        _count = UiKit.NewText("Count", root, "", 28f, Pale, TextAlignmentOptions.Right);
-        UiKit.PlaceTopLeft(_count.rectTransform, DetailLeft + DetailWidth - 500f, 128f, 500f, 40f);
+        TextMeshProUGUI title = UiKit.NewText("Title", root, "> SELECT CHARACTER", 46f, Color.white, TextAlignmentOptions.Center);
+        Place(title.rectTransform, 0f, 146f, 1000f, 60f);
+        _count = UiKit.NewText("Count", root, "", 24f, Grey, TextAlignmentOptions.Center);
+        Place(_count.rectTransform, 0f, 208f, 600f, 34f);
 
-        Image line = UiKit.NewImage("Line", root, new Color(1f, 1f, 1f, 0.25f));
-        UiKit.PlaceTopLeft(line.rectTransform, ListLeft, 188f, DetailLeft + DetailWidth - ListLeft, 3f);
+        BuildCard(root);
 
-        for (int i = 0; i < Characters.Count; i++) BuildRow(root, i);
-        BuildDetail(root);
+        NewButton("Prev", root, "<", 54f, -422f, 536f, 110f, 110f, Border, () => Move(-1));
+        NewButton("Next", root, ">", 54f, 422f, 536f, 110f, 110f, Border, () => Move(1));
 
-        _hint = UiKit.NewText("Hint", root, "", 27f, Color.white);
-        _hint.richText = true;
-        UiKit.PlaceTopLeft(_hint.rectTransform, ListLeft + 20f, ListTop + DetailHeight + 24f, 1100f, 40f);
-
-        // 시작 버튼 (마우스로 고르는 사람을 위해)
-        RectTransform startInside;
-        _startBorder = UiKit.NewBox("Start", root, Gold, RowFill, 3f, out startInside);
-        _startBorder.raycastTarget = true;
-        UiKit.PlaceTopLeft(_startBorder.rectTransform, DetailLeft + DetailWidth - 330f, ListTop + DetailHeight + 16f, 330f, 58f);
-        Button start = _startBorder.gameObject.AddComponent<Button>();
-        start.transition = Selectable.Transition.None;
-        NoNavigation(start);
-        start.onClick.AddListener(Confirm);
-        UiJuice.Attach(start);
-
-        _startText = UiKit.NewText("Text", startInside, "", 26f, Color.white, TextAlignmentOptions.Center);
-        UiKit.Stretch(_startText.rectTransform);
-    }
-
-    private void BuildRow(RectTransform root, int index)
-    {
-        RectTransform inside;
-        Image border = UiKit.NewBox("Row" + index, root, Dim, RowFill, 3f, out inside);
-        border.raycastTarget = true;
-        UiKit.PlaceTopLeft(border.rectTransform, ListLeft, ListTop + index * (RowHeight + RowGap), ListWidth, RowHeight);
-
-        Button button = border.gameObject.AddComponent<Button>();
-        button.transition = Selectable.Transition.None;
-        NoNavigation(button);
-        button.onClick.AddListener(() => Click(index));
-        UiJuice.Attach(button);
-
-        Image face = UiKit.NewImage("Face", inside, Color.white);
-        UiKit.PlaceTopLeft(face.rectTransform, 10f, 7f, 64f, 64f);
-
-        _rowNames[index] = UiKit.NewText("Name", inside, "", 32f, Color.white);
-        UiKit.PlaceTopLeft(_rowNames[index].rectTransform, 92f, 5f, 420f, 40f);
-
-        _rowNotes[index] = UiKit.NewText("Note", inside, "", 21f, Pale);
-        UiKit.PlaceTopLeft(_rowNotes[index].rectTransform, 92f, 44f, 590f, 30f);
-
-        _rowMarks[index] = UiKit.NewText("Mark", inside, "", 22f, Gold, TextAlignmentOptions.Right);
-        UiKit.PlaceTopLeft(_rowMarks[index].rectTransform, ListWidth - 6f - 176f, 10f, 160f, 30f);
-
-        _rowBorders[index] = border;
-        _rowFills[index] = inside.GetComponent<Image>();
-        _rowFaces[index] = face;
-    }
-
-    private void BuildDetail(RectTransform root)
-    {
-        RectTransform inside;
-        Image frame = UiKit.NewBox("Detail", root, Border, new Color(0.03f, 0.03f, 0.05f, 1f), 3f, out inside);
-        UiKit.PlaceTopLeft(frame.rectTransform, DetailLeft, ListTop, DetailWidth, DetailHeight);
-        _detail = frame.rectTransform;
-
-        RectTransform faceInside;
-        _faceBorder = UiKit.NewBox("Face", inside, Border, Color.black, 4f, out faceInside);
-        UiKit.PlaceTopLeft(_faceBorder.rectTransform, 30f, 28f, 208f, 208f);
-        _face = UiKit.NewImage("Image", faceInside, Color.white);
-        UiKit.Stretch(_face.rectTransform);
-
-        _name = UiKit.NewText("Name", inside, "", 54f, Color.white);
-        UiKit.PlaceTopLeft(_name.rectTransform, 270f, 24f, 690f, 66f);
-
-        _subtitle = UiKit.NewText("Subtitle", inside, "", 27f, Pale);
-        UiKit.PlaceTopLeft(_subtitle.rectTransform, 272f, 94f, 690f, 36f);
-
-        _status = UiKit.NewText("Status", inside, "", 24f, Pale);
-        _status.richText = true;
-        UiKit.PlaceTopLeft(_status.rectTransform, 272f, 150f, 690f, 34f);
-
-        _progressBack = UiKit.NewImage("ProgressBack", inside, new Color(1f, 1f, 1f, 0.14f));
-        UiKit.PlaceTopLeft(_progressBack.rectTransform, 272f, 196f, 480f, 14f);
-        _progressFill = UiKit.NewImage("ProgressFill", _progressBack.transform, Locked);
-        _progressFill.rectTransform.anchorMin = Vector2.zero;
-        _progressFill.rectTransform.anchorMax = new Vector2(0f, 1f);
-        _progressFill.rectTransform.pivot = new Vector2(0f, 0.5f);
-        _progressFill.rectTransform.offsetMin = Vector2.zero;
-        _progressFill.rectTransform.offsetMax = Vector2.zero;
-
-        Image line = UiKit.NewImage("Line", inside, new Color(1f, 1f, 1f, 0.2f));
-        UiKit.PlaceTopLeft(line.rectTransform, 30f, 256f, DetailWidth - 66f, 2f);
-
-        // 시작할 때의 능력치, 맹그와의 차이, 특성
-        _body = UiKit.NewText("Body", inside, "", 29f, Color.white, TextAlignmentOptions.TopLeft);
-        _body.richText = true;
-        _body.lineSpacing = 34f;
-        UiKit.PlaceTopLeft(_body.rectTransform, 34f, 274f, DetailWidth - 74f, 140f);
-
-        Image line2 = UiKit.NewImage("Line2", inside, new Color(1f, 1f, 1f, 0.2f));
-        UiKit.PlaceTopLeft(line2.rectTransform, 30f, 420f, DetailWidth - 66f, 2f);
-
-        // 전용 커맨드: 이름·콤보·습득 한 줄, 하는 일 한 줄
-        TextMeshProUGUI label = UiKit.NewText("CommandLabel", inside, "전용 커맨드   <size=84%>콤보를 써서 쓴다. 이 캐릭터로 적을 잡으면 열린다</size>", 24f, Grey);
-        label.richText = true;
-        UiKit.PlaceTopLeft(label.rectTransform, 34f, 430f, DetailWidth - 74f, 32f);
-
-        for (int slot = 0; slot < GameBalance.CommandCount; slot++)
+        for (int i = 0; i < Characters.Count; i++)
         {
-            float top = 470f + slot * 78f;
-            _commandNames[slot] = UiKit.NewText("CommandName" + slot, inside, "", 31f, Color.white);
-            UiKit.PlaceTopLeft(_commandNames[slot].rectTransform, 34f, top, 330f, 40f);
-            _commandCosts[slot] = UiKit.NewText("CommandCost" + slot, inside, "", 26f, Gold);
-            UiKit.PlaceTopLeft(_commandCosts[slot].rectTransform, 370f, top, 200f, 40f);
-            _commandStates[slot] = UiKit.NewText("CommandState" + slot, inside, "", 26f, Color.white);
-            UiKit.PlaceTopLeft(_commandStates[slot].rectTransform, 560f, top, 320f, 40f);
-            _commandNotes[slot] = UiKit.NewText("CommandNote" + slot, inside, "", 26f, Pale);
-            UiKit.PlaceTopLeft(_commandNotes[slot].rectTransform, 34f, top + 38f, DetailWidth - 74f, 34f);
+            int index = i;
+            // 점은 작아서 누르는 자리를 넉넉하게 잡는다
+            Image hit = UiKit.NewImage("Dot" + i, root, new Color(0f, 0f, 0f, 0f));
+            hit.raycastTarget = true;
+            Place(hit.rectTransform, (i - (Characters.Count - 1) * 0.5f) * 36f, 892f, 36f, 36f);
+            AddClick(hit, () => Select(index));
+            _dots[i] = UiKit.NewImage("Dot", hit.transform, Dim);
+            _dots[i].rectTransform.sizeDelta = new Vector2(22f, 22f);
+        }
+
+        NewButton("Back", root, "Back", 32f, -179f, 934f, 298f, 80f, Border, Back);
+        _playBorder = NewButton("Play", root, "Play", 32f, 179f, 934f, 316f, 84f, Gold, Confirm);
+        _playText = _playBorder.GetComponentInChildren<TextMeshProUGUI>();
+        // Play 는 테두리가 두 겹이다
+        RectTransform inner;
+        _playInner = UiKit.NewBox("Inner", _playText.transform.parent, Gold, Color.black, 4f, out inner);
+        UiKit.Stretch(_playInner.rectTransform, 3f);
+        _playText.transform.SetAsLastSibling();
+    }
+
+    // 화면 둘레의 흰 선과 네 귀퉁이의 꺾인 조각
+    private static void BuildFrame(RectTransform root)
+    {
+        const float Left = 12f, Top = TitleBar + 12f, Width = 1920f - 24f, Height = 1080f - TitleBar - 24f, Thick = 9f, Corner = 22f;
+        NewBar(root, Left + Corner + 10f, Top + 6f, Width - (Corner + 10f) * 2f, Thick);
+        NewBar(root, Left + Corner + 10f, Top + Height - 6f - Thick, Width - (Corner + 10f) * 2f, Thick);
+        NewBar(root, Left + 6f, Top + Corner + 10f, Thick, Height - (Corner + 10f) * 2f);
+        NewBar(root, Left + Width - 6f - Thick, Top + Corner + 10f, Thick, Height - (Corner + 10f) * 2f);
+        for (int i = 0; i < 4; i++)
+        {
+            bool right = i % 2 == 1, low = i >= 2;
+            float x = right ? Left + Width - Corner : Left, y = low ? Top + Height - Corner : Top;
+            NewBar(root, x, low ? y : y + Corner - Thick, Corner, Thick);
+            NewBar(root, right ? x : x + Corner - Thick, y, Thick, Corner);
         }
     }
 
-    private static void NoNavigation(Button button)
+    private static void NewBar(RectTransform root, float x, float y, float width, float height)
     {
+        Image bar = UiKit.NewImage("Frame", root, Border);
+        UiKit.PlaceTopLeft(bar.rectTransform, x, y, width, height);
+    }
+
+    private void BuildCard(RectTransform root)
+    {
+        RectTransform inside;
+        _cardBorder = UiKit.NewBox("Card", root, Gold, Color.black, 4f, out inside);
+        _card = _cardBorder.rectTransform;
+        Place(_card, 0f, CardTop, CardWidth, CardHeight);
+        // 흔들고 부풀릴 때 가운데를 기준으로
+        _card.pivot = new Vector2(0.5f, 0.5f);
+        _card.anchoredPosition = new Vector2(0f, -(CardTop + CardHeight * 0.5f));
+
+        _face = UiKit.NewImage("Face", inside, Color.white);
+        Place(_face.rectTransform, 0f, 44f, 144f, 144f);
+        _new = UiKit.NewText("New", inside, "NEW", 26f, Gold, TextAlignmentOptions.Center);
+        Place(_new.rectTransform, 130f, 44f, 90f, 34f);
+
+        _name = UiKit.NewText("Name", inside, "", 56f, Color.white, TextAlignmentOptions.Center);
+        Place(_name.rectTransform, 0f, 200f, CardWidth - 40f, 70f);
+
+        _subtitle = UiKit.NewText("Subtitle", inside, "", 24f, Pale, TextAlignmentOptions.Center);
+        Fit(_subtitle, 16f);
+        Place(_subtitle.rectTransform, 0f, 274f, CardWidth - 40f, 34f);
+
+        string[] labels = { "공격", "방어", "체력", "시작 자금" };
+        float[] at = { -174f, -96f, -10f, 118f };
+        float[] widths = { 76f, 76f, 90f, 160f };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            TextMeshProUGUI label = UiKit.NewText("Label" + i, inside, labels[i], 20f, Grey, TextAlignmentOptions.Center);
+            Place(label.rectTransform, at[i], 324f, widths[i], 28f);
+            _stats[i] = UiKit.NewText("Stat" + i, inside, "", 40f, Color.white, TextAlignmentOptions.Center);
+            Place(_stats[i].rectTransform, at[i], 352f, widths[i], 48f);
+        }
+
+        // 특성 (잠긴 캐릭터는 해금 조건)
+        RectTransform traitInside;
+        _traitBorder = UiKit.NewBox("Trait", inside, Gold, Color.black, 2f, out traitInside);
+        _traitFill = traitInside.GetComponent<Image>();
+        Place(_traitBorder.rectTransform, 0f, 418f, CardWidth - 36f, 62f);
+        _traitStar = UiKit.NewImage("Star", traitInside, Color.white, PixelArt.Star);
+        UiKit.PlaceTopLeft(_traitStar.rectTransform, 14f, 18f, 22f, 22f);
+        _trait = UiKit.NewText("Text", traitInside, "", 23f, Color.white, TextAlignmentOptions.Center);
+        Fit(_trait, 15f);
+        UiKit.Stretch(_trait.rectTransform);
+        _trait.margin = new Vector4(42f, 0f, 42f, 0f);
+
+        _commands = UiKit.NewText("Commands", inside, "", 22f, Pale, TextAlignmentOptions.Center);
+        _commands.richText = true;
+        Fit(_commands, 15f);
+        Place(_commands.rectTransform, 0f, 502f, CardWidth - 40f, 36f);
+    }
+
+    // 긴 글은 칸에 맞게 줄인다
+    private static void Fit(TextMeshProUGUI text, float smallest)
+    {
+        text.fontSizeMax = text.fontSize;
+        text.fontSizeMin = smallest;
+        text.enableAutoSizing = true;
+    }
+
+    // 부모의 위쪽 가운데에서 (x, y) 만큼 떨어진 곳에 가로 가운데를 맞춘다
+    private static void Place(RectTransform rect, float x, float y, float width, float height)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(width, height);
+    }
+
+    private static Image NewButton(string objectName, RectTransform root, string label, float size, float x, float y, float width, float height, Color color, UnityEngine.Events.UnityAction action)
+    {
+        RectTransform inside;
+        Image border = UiKit.NewBox(objectName, root, color, Color.black, 3f, out inside);
+        border.raycastTarget = true;
+        Place(border.rectTransform, x, y, width, height);
+        AddClick(border, action);
+        TextMeshProUGUI text = UiKit.NewText("Text", inside, label, size, color, TextAlignmentOptions.Center);
+        UiKit.Stretch(text.rectTransform);
+        return border;
+    }
+
+    private static void AddClick(Image target, UnityEngine.Events.UnityAction action)
+    {
+        Button button = target.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
         Navigation navigation = button.navigation;
         navigation.mode = Navigation.Mode.None;
         button.navigation = navigation;
+        button.onClick.AddListener(action);
+        UiJuice.Attach(button);
     }
     #endregion
 
@@ -237,24 +241,24 @@ public class CharacterSelect : MonoBehaviour
 
         transform.SetAsLastSibling();
         gameObject.SetActive(true);
-        RefreshRows();
         Show(_selected);
+        Pop(0.94f);
+    }
 
-        _detail.DOKill();
-        _detail.localScale = Vector3.one * 0.94f;
-        _detail.DOScale(1f, 0.2f).SetEase(Ease.OutBack).SetUpdate(true).SetLink(gameObject);
+    private void Pop(float from)
+    {
+        _card.DOKill(true);
+        _card.localScale = Vector3.one * from;
+        _card.DOScale(1f, 0.16f).SetEase(Ease.OutBack).SetUpdate(true).SetLink(gameObject);
     }
 
     private void Update()
     {
-        // 제목 끝의 깜빡이는 밑줄
-        _title.text = Mathf.FloorToInt(Time.unscaledTime * 2f) % 2 == 0 ? "> SELECT CHARACTER_" : "> SELECT CHARACTER";
-
         if (PauseMenu.IsOpen) return;
         if (Time.unscaledTime - _openedAt < 0.15f) return;
 
-        if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow)) Move(-1);
-        else if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow)) Move(1);
+        if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow)) Move(-1);
+        else if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow)) Move(1);
         else if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)) Confirm();
     }
 
@@ -263,20 +267,14 @@ public class CharacterSelect : MonoBehaviour
         Select((_selected + step + Characters.Count) % Characters.Count);
     }
 
-    // 줄을 눌렀다: 고른다. 이미 골라 둔 줄을 다시 누르면 그 캐릭터로 시작한다
-    private void Click(int index)
-    {
-        if (index == _selected) Confirm();
-        else Select(index);
-    }
-
-    /// <summary>index 번 캐릭터를 가리킨다.</summary>
+    /// <summary>index 번 캐릭터의 카드를 보여 준다.</summary>
     public void Select(int index)
     {
         if (!Characters.IsValid(index)) return;
 
         _selected = index;
         Show(index);
+        Pop(0.97f);
         if (SoundClips.instance != null) SoundClips.instance.HoverSound();
     }
 
@@ -287,9 +285,8 @@ public class CharacterSelect : MonoBehaviour
 
         if (!Profile.IsUnlocked(_selected))
         {
-            _detail.DOKill(true);
-            _detail.DOShakeAnchorPos(0.25f, new Vector2(14f, 0f), 30, 0f).SetUpdate(true).SetLink(gameObject);
-            _hint.text = $"<color=#{ColorUtility.ToHtmlStringRGB(Locked)}>아직 잠겨 있습니다</color>  ·  {Characters.UnlockText(_selected)}";
+            _card.DOKill(true);
+            _card.DOShakeAnchorPos(0.25f, new Vector2(14f, 0f), 30, 0f).SetUpdate(true).SetLink(gameObject);
             if (SoundClips.instance != null) SoundClips.instance.PlayEffect(6, 0.5f, 1.3f);
             return;
         }
@@ -298,118 +295,80 @@ public class CharacterSelect : MonoBehaviour
         if (SoundClips.instance != null) SoundClips.instance.EffectSound(1);
         gameObject.SetActive(false);
     }
+
+    private void Back()
+    {
+        if (RetroDesktop.Instance != null) RetroDesktop.Instance.BackToMenu();
+    }
     #endregion
 
     #region 내용 채우기
-    private void RefreshRows()
-    {
-        _count.text = $"해금 {Profile.UnlockedCount}/{Characters.Count}";
-
-        for (int i = 0; i < Characters.Count; i++)
-        {
-            bool unlocked = Profile.IsUnlocked(i);
-            _rowFaces[i].sprite = unlocked ? PixelArt.Face(i) : PixelArt.LockedFace;
-            _rowNames[i].text = Characters.Name(i);
-
-            if (unlocked)
-            {
-                _rowNotes[i].text = Characters.Title(i);
-            }
-            else
-            {
-                int now, target;
-                Profile.Progress(i, out now, out target);
-                _rowNotes[i].text = target > 1 ? $"{Characters.UnlockText(i)} ({now:N0}/{target:N0})" : Characters.UnlockText(i);
-            }
-        }
-    }
-
     private void Show(int index)
     {
         bool unlocked = Profile.IsUnlocked(index);
         Color mine = Characters.Color(index);
-        string tint = "#" + ColorUtility.ToHtmlStringRGB(mine);
+
+        _count.text = $"해금 {Profile.UnlockedCount} / {Characters.Count}";
 
         // 풀린 뒤 처음 본 캐릭터의 "NEW" 는 한 번 보면 사라진다
-        bool fresh = Profile.IsFresh(index);
+        bool fresh = unlocked && Profile.IsFresh(index);
+        _new.enabled = fresh;
+        if (fresh) Profile.MarkSeen(index);
 
         for (int i = 0; i < Characters.Count; i++)
         {
-            bool picked = i == index;
             bool open = Profile.IsUnlocked(i);
-            _rowBorders[i].color = picked ? (open ? Characters.Color(i) : Locked) : Dim;
-            _rowFills[i].color = picked ? Color.Lerp(RowFill, open ? Characters.Color(i) : Locked, 0.14f) : RowFill;
-            _rowNames[i].color = open ? (picked ? Color.white : Pale) : Dim;
-            _rowNames[i].text = (picked ? "> " : "") + Characters.Name(i);
-            _rowNotes[i].color = open ? Pale : Dim;
-
-            if (!open) { _rowMarks[i].text = "잠김"; _rowMarks[i].color = Dim; }
-            else if (Profile.IsFresh(i)) { _rowMarks[i].text = "NEW"; _rowMarks[i].color = Gold; }
-            else { _rowMarks[i].text = ""; }
+            _dots[i].color = i == index ? (open ? Characters.Color(i) : Locked) : open ? Profile.IsFresh(i) ? Gold : Pale : Dim;
         }
-        if (fresh) Profile.MarkSeen(index);
 
-        // 오른쪽: 얼굴, 이름, 해금 상태
+        _cardBorder.color = unlocked ? mine : Dim;
         _face.sprite = PixelArt.Face(index);
         _face.color = unlocked ? Color.white : new Color(0.35f, 0.35f, 0.38f, 1f);
-        _faceBorder.color = unlocked ? mine : Dim;
         _name.text = Characters.Name(index);
-        _name.color = unlocked ? mine : Pale;
+        _name.color = unlocked ? mine : Grey;
         _subtitle.text = Characters.Title(index);
 
-        int kills = Profile.Kills(index);
+        // 시작할 때의 능력치
+        PlayerDataSO start = GameManager.instance != null ? GameManager.instance.playerData : null;
+        if (start != null)
+        {
+            _stats[0].text = Mathf.Max(1, Mathf.RoundToInt(start.playerAttack * GameBalance.CharAttack(index))).ToString();
+            _stats[1].text = Mathf.Max(0, start.playerDefence + GameBalance.CharDefence(index)).ToString();
+            _stats[2].text = Mathf.Max(1, Mathf.RoundToInt(start.playerHealth * GameBalance.CharHealth(index))).ToString();
+            _stats[3].text = "$" + start.currentMoney.ToString("N0");
+        }
+        for (int i = 0; i < _stats.Length; i++) _stats[i].color = unlocked ? Color.white : Grey;
+
+        Color accent = unlocked ? mine : Locked;
+        _traitBorder.color = accent;
+        _traitFill.color = Color.Lerp(Color.black, accent, 0.1f);
+        _traitStar.enabled = unlocked;
+        _trait.color = Color.Lerp(accent, Color.white, 0.35f);
         if (unlocked)
         {
-            _status.text = $"숙련  <color=#FFFFFF>적 {kills:N0}마리 처치</color>";
-            _progressBack.enabled = false;
-            _progressFill.enabled = false;
+            _trait.text = index == GameBalance.CharMeng ? "균형 잡힌 능력치" : Characters.TraitText(index);
         }
         else
         {
             int now, target;
             Profile.Progress(index, out now, out target);
-            string progress = target > 1 ? $"  ({now:N0}/{target:N0})" : "";
-            _status.text = $"<color=#{ColorUtility.ToHtmlStringRGB(Locked)}>잠김</color>  {Characters.UnlockText(index)}{progress}";
-            _progressBack.enabled = true;
-            _progressFill.enabled = true;
-            _progressFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(now / (float)Mathf.Max(1, target)), 1f);
+            _trait.text = "잠김 · " + Characters.UnlockText(index) + (target > 1 ? $" ({now:N0}/{target:N0})" : "");
         }
 
-        // 아래: 시작할 때의 능력치, 맹그와의 차이, 특성
-        PlayerDataSO start = GameManager.instance != null ? GameManager.instance.playerData : null;
-        string stats = "";
-        if (start != null)
-        {
-            int health = Mathf.Max(1, Mathf.RoundToInt(start.playerHealth * GameBalance.CharHealth(index)));
-            int attack = Mathf.Max(1, Mathf.RoundToInt(start.playerAttack * GameBalance.CharAttack(index)));
-            int defence = Mathf.Max(0, start.playerDefence + GameBalance.CharDefence(index));
-            int moneyValue = start.moneyValue + GameBalance.CharMoneyValue(index);
-            stats = $"체력 <color=#FFFFFF>{health}</color>   공격 <color=#FFFFFF>{attack}</color>   방어 <color=#FFFFFF>{defence}</color>   돈가치 <color=#FFFFFF>{moneyValue}</color>";
-        }
-
-        const string Label = "<color=#9A9AA2>";
-        _body.text =
-            $"{Label}시작</color><pos=14%>{Label}{stats}</color>\n" +
-            $"{Label}능력치</color><pos=14%><color={tint}>{Characters.StatText(index)}</color>\n" +
-            $"{Label}특성</color><pos=14%>{Characters.TraitText(index)}";
-
-        // 전용 커맨드
+        // 전용 커맨드와 숙련 (열린 것은 그 캐릭터의 색)
+        string text = "전용 커맨드   ";
         for (int slot = 0; slot < GameBalance.CommandCount; slot++)
         {
-            int need = GameBalance.CommandKills(slot);
-            bool learned = kills >= need;
-            _commandNames[slot].text = Characters.CommandName(index, slot);
-            _commandNames[slot].color = learned ? mine : Color.white;
-            _commandCosts[slot].text = "콤보 " + GameBalance.CommandCost(index, slot);
-            _commandStates[slot].text = learned ? "습득" : $"적 {kills}/{need}마리";
-            _commandStates[slot].color = learned ? mine : Grey;
-            _commandNotes[slot].text = Characters.CommandText(index, slot);
+            int kills = Profile.Kills(index), need = GameBalance.CommandKills(slot);
+            if (slot > 0) text += "  ›  ";
+            text += Characters.CommandName(index, slot);
+            text += kills >= need ? $" <color=#{ColorUtility.ToHtmlStringRGB(mine)}>습득</color>" : $" {kills}/{need}";
         }
+        _commands.text = text;
+        _commands.color = unlocked ? Pale : Grey;
 
-        _hint.text = "W·S 고르기    E 시작";
-        _startText.text = unlocked ? "이 캐릭터로 시작  [E]" : "잠김";
-        _startText.color = unlocked ? Color.white : Dim;
-        _startBorder.color = unlocked ? Gold : Dim;
+        _playText.text = unlocked ? "Play" : "Locked";
+        _playText.color = _playBorder.color = _playInner.color = unlocked ? Gold : Dim;
     }
     #endregion
 }

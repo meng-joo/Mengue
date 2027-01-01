@@ -38,6 +38,7 @@ public class RetroDesktop : MonoBehaviour
     private const float IconGap = 150f;
     private const float SecondClick = 0.45f;    // 버릇처럼 두 번 누른 것의 둘째 클릭으로 보는 시간과 거리(픽셀)
     private const float SecondClickRange = 20f;
+    private const float DoubleClick = 0.5f;     // 아이콘을 두 번 눌러 여는 두 클릭의 간격
     private const float Step = 0.045f;          // 계단 한 칸의 시간
 
     // 게임 창: 아이콘이 늘어선 왼쪽을 비우고 남은 곳을 채운다. 테두리와 제목 줄이 차지하는 만큼(ChromeX, ChromeY)을 뺀 칸에 게임이 나온다
@@ -98,7 +99,10 @@ public class RetroDesktop : MonoBehaviour
     private readonly List<Window> _windows = new List<Window>();
     private Window _focused;
     private readonly List<DesktopIcon> _icons = new List<DesktopIcon>();
-    private int _selectedIcon;
+    private int _selectedIcon;          // -1 이면 고른 아이콘이 없다
+    private int _clickedIcon = -1;      // 방금 한 번 누른 아이콘 (한 번 더 누르면 열린다)
+    private float _clickedAt;
+    private Vector3 _clickedFrom;
     private float _openedAt = -1f;      // 아이콘이나 시작 메뉴의 줄을 눌러 무엇을 연 때와 그 자리
     private Vector3 _openedFrom;
     private readonly List<Image> _startRows = new List<Image>();                    // 시작 메뉴의 줄과 글자 (강조를 되돌리려고)
@@ -438,7 +442,7 @@ public class RetroDesktop : MonoBehaviour
         back.raycastTarget = true;
         _desktop = back.rectTransform;
         UiKit.Stretch(_desktop);
-        On(back.gameObject, EventTriggerType.PointerDown, data => { if (!IsSecondClick) Focus(null); });
+        On(back.gameObject, EventTriggerType.PointerDown, data => { if (IsSecondClick) return; SelectIcon(-1); Focus(null); });
 
         AddIcon("내 컴퓨터", ComputerIcon, OpenSystem);
         AddIcon("읽어보기.txt", NoteIcon, OpenReadme);
@@ -778,9 +782,9 @@ public class RetroDesktop : MonoBehaviour
         }
 
         // 바탕화면
-        if (up) SelectIcon((_selectedIcon + _icons.Count - 1) % _icons.Count);
+        if (up) SelectIcon(_selectedIcon <= 0 ? _icons.Count - 1 : _selectedIcon - 1);
         else if (down) SelectIcon((_selectedIcon + 1) % _icons.Count);
-        else if (confirm) { Tick(); _icons[_selectedIcon].open(); }
+        else if (confirm && _selectedIcon >= 0) { Tick(); _icons[_selectedIcon].open(); }
     }
 
     // 창이 움직이거나 화면 크기가 바뀐 뒤에 맞춘다
@@ -813,13 +817,20 @@ public class RetroDesktop : MonoBehaviour
     #endregion
 
     #region 바탕화면의 아이콘, 시작 메뉴
-    // 한 번 누르면 바로 연다
+    // 한 번 누르면 골라지기만 하고, 이어서 한 번 더 누르면 연다
     private void ClickIcon(int index)
     {
-        if (IsSecondClick) return;
+        if (IsSecondClick) return;      // 세 번 누른 마지막 클릭, 시작 메뉴를 두 번 누른 둘째 클릭
+        bool twice = index == _clickedIcon && Time.unscaledTime - _clickedAt < DoubleClick
+            && (Input.mousePosition - _clickedFrom).magnitude < SecondClickRange;
+        _clickedIcon = twice ? -1 : index;
+        _clickedAt = Time.unscaledTime;
+        _clickedFrom = Input.mousePosition;
+
         Focus(null);        // 키보드도 바탕화면으로 온다 (안 그러면 Enter 가 열려 있던 창에 먹는다). 돌고 있던 게임은 멈춘다
         SelectIcon(index);
         Tick();
+        if (!twice) return;
         MarkOpened();
         _icons[index].open();
     }
@@ -839,6 +850,7 @@ public class RetroDesktop : MonoBehaviour
 
     private void SelectIcon(int index)
     {
+        if (index < 0) _clickedIcon = -1;
         _selectedIcon = index;
         for (int i = 0; i < _icons.Count; i++)
         {
@@ -1321,6 +1333,12 @@ public class RetroDesktop : MonoBehaviour
         bool battle = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE;
         string what = SaveGame.Suspended || GameManager.PickPending ? "" : battle ? "\n이 전투는 저장되지 않습니다." : "\n진행은 저장됩니다.";
         Ask("게임을 끝낼까요?" + what, () => Leave(false));
+    }
+
+    /// <summary>캐릭터 선택의 Back. 아직 시작한 것이 없으므로 묻지 않고 게임 창의 시작 메뉴로 돌아간다.</summary>
+    public void BackToMenu()
+    {
+        if (_running && !_launching) Leave(true);
     }
 
     private void Leave(bool toMenu)
