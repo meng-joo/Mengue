@@ -1,13 +1,13 @@
-# MENGUE (리메이크 · URP 브랜치 `remake/urp`)
+# MENGUE (리메이크 · URP, `main` 브랜치)
 
 Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGame → END
 (씬 전환은 `SceneManager.LoadScene("씬이름")` 문자열 방식이므로 씬 이름을 바꾸지 말 것)
 
-2022년 9월의 main(집 ↔ 동굴 구조, 상점 주인, 인벤토리 버튼)을 뼈대로, 2022년 8월 완성본의 전투·상점·뽑기 연출을 옮기고
+2022년 9월 당시의 main(집 ↔ 동굴 구조, 상점 주인, 인벤토리 버튼)을 뼈대로, 2022년 8월 완성본의 전투·상점·뽑기 연출을 옮기고
 로직·밸런스·편의 기능을 새로 짠 브랜치다. **완성본과 똑같이 동작해야 한다는 제약은 이 브랜치에 없다.**
 (그 제약이 있는 것은 `optimize/complete-2022` 브랜치다)
 
-이 브랜치는 `remake/home-cave`(Built-in Render Pipeline)를 URP 로 옮긴 것이다. 게임 코드는 같고 렌더링 설정만 다르다.
+이 브랜치는 Built-in Render Pipeline 으로 만든 리메이크(커밋 `3697bb9`, 예전 `remake/home-cave` 브랜치)를 URP 로 옮긴 것이다. 게임 코드는 같고 렌더링 설정만 다르다.
 **화면은 Built-in 때와 같게 나와야 한다** — 아래 "렌더링 (URP)"의 전용 셰이더·후처리가 그 역할을 한다.
 
 ## 게임 흐름
@@ -190,7 +190,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - 플레이어가 나타날 때의 번쩍임(`ActiveEffect`)은 재질 에셋의 색을 직접 바꾼다. 꺼질 때 끝난 값으로 되돌리지만,
   에디터가 강제로 종료되면 `Assets/Mat/Player2.mat`이 밝은 채로 남을 수 있다 (git으로 되돌리면 된다)
 - `Store/Store.cs`, `Enemy/BlockInformation.cs`의 일부 필드는 2022년 코드의 흔적으로, 지금은 쓰이지 않는다
-- Built-in(`remake/home-cave`)과 남아 있는 화면 차이 (같은 장면을 1280x720 으로 찍어 비교했을 때 화소 값 평균 약 1/255)
+- Built-in 판(커밋 `3697bb9`)과 남아 있는 화면 차이 (같은 장면을 1280x720 으로 찍어 비교했을 때 화소 값 평균 약 1/255)
   - 색수차(Chromatic Aberration): URP 기본 효과는 3번, PPv2 는 더 여러 번 찍어서 화면 구석의 색 번짐이 조금 다르다
   - SMAA: PPv2 는 모든 후처리 뒤에, URP 는 렌즈 왜곡 앞에 건다. 멈춘 화면은 같고, 모션 블러가 걸린 프레임에서 URP 쪽이 조금 더 부드럽다
 
