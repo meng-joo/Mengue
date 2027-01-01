@@ -14,7 +14,7 @@ using static RetroKit;
 /// <summary>
 /// 바탕화면. 옛날 PC 가 켜지고(글자만 나오는 부팅 화면) → 회색 창의 바탕화면 → MENGUE.exe 를 실행하면 그 창 안에서 게임이 돌아간다.
 /// 씬 파일에는 없고 씬이 바뀌어도 사라지지 않는다. Start · MainGame · END 씬이 차례로 열리고 닫히는 동안 이 화면은 그대로 있고,
-/// 게임의 카메라가 그린 그림(GameView)을 게임 창이 보여 준다. 창의 □ 를 누르면 게임이 화면을 가득 채운다 (그때는 이 화면을 그리지 않는다).
+/// 게임의 카메라가 그린 그림(GameView)을 게임 창이 보여 준다. 창의 □ 를 누르면 그 창이 그대로 화면 가득 커진다.
 /// 그림은 전부 코드로 그린다: 단색 상자를 겹친 도드라진 테두리와 PixelArt 아이콘. 움직임은 계단처럼 끊어진다.
 /// </summary>
 public class RetroDesktop : MonoBehaviour
@@ -46,7 +46,7 @@ public class RetroDesktop : MonoBehaviour
     private const float GameMargin = 14f;
     private const float ChromeX = 30f;
     private const float ChromeY = 75f;
-    // MainGame 화면의 위쪽에는 2022년의 창 제목 줄("명령 프롬프트")이 그려져 있다 (1080칸 중 71칸). 창 안에서는 잘라 내고 진짜 창의 제목 줄이 대신한다
+    // MainGame 화면의 위쪽에는 2022년의 창 제목 줄("명령 프롬프트")이 그려져 있다 (1080칸 중 71칸). 늘 잘라 내고 게임 창의 제목 줄이 대신한다
     private const float GameBar = 71f / 1080f;
     private const float LoadHalfTime = 0.7f;    // 로딩 막대의 절반이 차는 데 걸리는 가장 짧은 시간
     private const float LoadFullHold = 0.15f;   // 다 찬 막대를 보여 주는 시간
@@ -90,7 +90,7 @@ public class RetroDesktop : MonoBehaviour
     }
 
     private Canvas _canvas;
-    private RectTransform _desktop, _dim, _windowLayer, _taskbar, _startMenu, _boot, _splash, _cover;
+    private RectTransform _desktop, _windowLayer, _taskbar, _startMenu, _boot, _splash;
     private TextMeshProUGUI _clock, _bootText;
     private readonly List<GameObject> _splashBlocks = new List<GameObject>();
     private AudioSource _tick, _thud;
@@ -155,7 +155,7 @@ public class RetroDesktop : MonoBehaviour
     public bool IsRunning { get { return _running; } }
     /// <summary>게임 창이 화면을 가득 채우도록 해 두었는지.</summary>
     public bool IsFull { get { return _full; } }
-    /// <summary>지금 게임이 화면을 가득 채우고 있어서 바탕화면이 보이지 않는지.</summary>
+    /// <summary>지금 게임 창이 화면을 가득 채우고 있어서 바탕화면이 보이지 않는지.</summary>
     public bool IsCovered { get { return _running && _full; } }
     /// <summary>부팅 중이거나 씬을 여는 중이라 아무것도 누를 수 없는지.</summary>
     public bool IsBusy { get { return _booting || _launching; } }
@@ -211,18 +211,6 @@ public class RetroDesktop : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         BuildDesktop();
-
-        Image cover = UiKit.NewImage("Cover", transform, Color.black);
-        _cover = cover.rectTransform;
-        UiKit.Stretch(_cover, -40f);
-        _cover.gameObject.SetActive(false);
-
-        // 게임이 화면을 가득 채운 채로 설정이나 물음 창이 뜨면 뒤의 게임을 어둡게 가리고 클릭도 막는다
-        Image dim = UiKit.NewImage("Dim", transform, new Color(0f, 0f, 0f, 0.6f));
-        dim.raycastTarget = true;
-        _dim = dim.rectTransform;
-        UiKit.Stretch(_dim);
-        _dim.gameObject.SetActive(false);
 
         _windowLayer = UiKit.NewRect("Windows", transform);
         UiKit.Stretch(_windowLayer);
@@ -280,12 +268,12 @@ public class RetroDesktop : MonoBehaviour
     }
 
     /// <summary>
-    /// 휘어 보이는 화면에서 마우스가 가리키는 실제 자리 (화면의 픽셀). 바탕화면이 보이지 않을 때는 그대로 돌려준다.
+    /// 휘어 보이는 화면에서 마우스가 가리키는 실제 자리 (화면의 픽셀). 굴곡이 없으면 그대로 돌려준다.
     /// 식은 URP 의 렌즈 왜곡(UberPost 의 DistortUV)과 같다.
     /// </summary>
     public Vector2 Straighten(Vector2 seen)
     {
-        if (!_camera.enabled || _curve == null || !_curve.IsActive()) return seen;
+        if (_curve == null || !_curve.IsActive()) return seen;
 
         float intensity = _curve.intensity.value * 100f;
         float theta = Mathf.Deg2Rad * Mathf.Min(160f, 1.6f * Mathf.Max(Mathf.Abs(intensity), 1f));
@@ -355,7 +343,6 @@ public class RetroDesktop : MonoBehaviour
         }
         ClearMenu();
         _view.Adopt(scene, scene.name == "MainGame" ? GameBar : 0f);
-        if (scene.name == "MainGame") AddRestoreButton(scene);
         CloseOverGame();
         // 에디터에서 MainGame 을 바로 플레이했을 때도 집이 깔리는 동안은 로딩창으로 가린다
         if (scene.name == "MainGame" && !IsLoading) ShowLoading(Profile.Data.lastCharacter);
@@ -403,33 +390,6 @@ public class RetroDesktop : MonoBehaviour
         own.ignoreListenerPause = true;
         volume = from.volume;
         return own;
-    }
-
-    // 게임이 화면을 가득 채웠을 때 보이는 2022년의 제목 줄에 "창으로 줄이기" 단추를 더한다 (X 단추를 복사해서 같은 모양이다)
-    private void AddRestoreButton(Scene scene)
-    {
-        Transform exit = null;
-        GameObject[] roots = scene.GetRootGameObjects();
-        for (int i = 0; i < roots.Length && exit == null; i++)
-        {
-            if (roots[i].name == "ConsoleWindowCanvas") exit = roots[i].transform.Find("Exit");
-        }
-        if (exit == null) return;
-
-        RectTransform restore = (RectTransform)Instantiate(exit.gameObject, exit.parent).transform;
-        restore.name = "Restore";
-        restore.anchoredPosition = ((RectTransform)exit).anchoredPosition - new Vector2(restore.sizeDelta.x, 0f);
-
-        Button button = restore.GetComponentInChildren<Button>(true);
-        button.onClick = new Button.ButtonClickedEvent();
-        button.onClick.AddListener(() => SetFull(false));
-        ColorBlock colors = button.colors;
-        colors.highlightedColor = new Color(0.55f, 0.7f, 1f, 1f);       // X 는 빨개진다
-        button.colors = colors;
-
-        for (int i = 0; i < button.transform.childCount; i++) button.transform.GetChild(i).gameObject.SetActive(false);
-        Image icon = UiKit.NewImage("Icon", button.transform, Color.white, RestoreIcon);
-        Center(icon.rectTransform, 0f, 0f, 36f, 36f);
     }
     #endregion
 
@@ -975,7 +935,6 @@ public class RetroDesktop : MonoBehaviour
         Focus(window);
         StartCoroutine(Pop(window.root));
         Thud();
-        ShowDim();
         return true;
     }
 
@@ -1100,7 +1059,6 @@ public class RetroDesktop : MonoBehaviour
         }
 
         LayoutTasks();
-        ShowDim();
         if (window.closed != null) window.closed();
     }
 
@@ -1226,25 +1184,14 @@ public class RetroDesktop : MonoBehaviour
     {
         bool covered = IsCovered;
 
-        // 화면 가득: 게임의 카메라가 화면에 바로 그리고 바탕화면은 그리지 않는다. 설정과 물음 창만 그 위에 뜬다
-        _camera.enabled = !covered;
-        _canvas.renderMode = covered ? RenderMode.ScreenSpaceOverlay : RenderMode.ScreenSpaceCamera;
-        if (!covered)
-        {
-            _canvas.worldCamera = _camera;
-            _canvas.planeDistance = 100f;
-        }
-        _canvas.sortingOrder = covered ? 30000 : 50;
-
+        // 화면 가득: 창이 커져서 나머지를 모두 가린다. 설정과 물음 창만 그 위에 뜬다
         _desktop.gameObject.SetActive(!covered);
         _taskbar.gameObject.SetActive(!covered && !(_full && _game != null));
-        for (int i = 0; i < _windows.Count; i++) _windows[i].root.gameObject.SetActive(!covered || _windows[i].overGame);
+        for (int i = 0; i < _windows.Count; i++) _windows[i].root.gameObject.SetActive(!covered || _windows[i].overGame || _windows[i] == _game);
         if (_sizeIcon != null) _sizeIcon.sprite = _full ? RestoreIcon : MaxIcon;
         LayoutGame();
         PlaceLoading();
-        ShowDim();
 
-        if (covered) _view.Fill();
         // 캔버스들의 크기는 다음 프레임에 맞춰진다. 그때까지 게임 화면을 검게 가려 둔다
         _blackFrames = _running ? BlackFrames : 0;
         ShowPicture();
@@ -1258,12 +1205,17 @@ public class RetroDesktop : MonoBehaviour
     // 게임의 카메라가 창의 자리에 그리게 하고, 창은 그 그림에서 자기 자리를 보여 준다
     private void PlacePicture()
     {
-        if (!_running || _full || _game == null || _client == null) return;
+        if (!_running || _game == null || _client == null) return;
 
         _client.GetWorldCorners(_corners);
         Vector2 min = RectTransformUtility.WorldToScreenPoint(_camera, _corners[0]);
         Vector2 max = RectTransformUtility.WorldToScreenPoint(_camera, _corners[2]);
         _view.Place(Rect.MinMaxRect(min.x, min.y, max.x, max.y));
+
+        // 칸이 게임보다 길면 남는 위쪽에 2022년의 제목 줄이 비친다. 거기는 검게 둔다
+        float over = Mathf.Max(0f, max.y - _view.ShownTop);
+        _picture.rectTransform.offsetMax = new Vector2(0f, -over * _client.rect.height / Mathf.Max(1f, max.y - min.y));
+        max.y -= over;
 
         RenderTexture picture = _view.Picture;
         _picture.texture = picture;
@@ -1272,16 +1224,7 @@ public class RetroDesktop : MonoBehaviour
 
     private void ShowPicture()
     {
-        bool ready = _running && _blackFrames == 0;
-        if (_picture != null) _picture.enabled = ready && !_full;
-        _cover.gameObject.SetActive(IsCovered && !ready);
-    }
-
-    private void ShowDim()
-    {
-        bool show = false;
-        for (int i = 0; i < _windows.Count; i++) show |= _windows[i].overGame;
-        _dim.gameObject.SetActive(show && IsCovered);
+        if (_picture != null) _picture.enabled = _running && _blackFrames == 0;
     }
 
     #region 게임 멈추기
@@ -1684,17 +1627,14 @@ public class RetroDesktop : MonoBehaviour
         get { return Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 0.5f / LoadHalfTime; }
     }
 
-    // 창일 때는 게임 창 안에, 화면 가득일 때는 게임 위에 (2022년의 제목 줄은 남겨 두고) 놓는다
+    // 게임 창 안의 맨 위에 놓는다
     private void PlaceLoading()
     {
         if (_loading == null) return;
         RectTransform rect = (RectTransform)_loading.transform;
-        bool covered = IsCovered || _client == null;
-        rect.SetParent(covered ? transform : _client, false);
-        if (covered) rect.SetSiblingIndex(_cover.GetSiblingIndex() + 1);
-        else rect.SetAsLastSibling();
+        rect.SetParent(_client != null ? _client : transform, false);
+        rect.SetAsLastSibling();
         UiKit.Stretch(rect);
-        if (covered) rect.anchorMax = new Vector2(1f, 1f - GameBar);
     }
 
     /// <summary>게임 창의 메뉴를 고른 것처럼 게임을 시작한다 (0 새 게임, 1 이어하기).</summary>

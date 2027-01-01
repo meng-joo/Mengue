@@ -122,12 +122,12 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - SRP Batcher 를 쓴다. 블록 재질은 GPU 인스턴싱 설정도 그대로 두었다
 - **창 안에서 돌 때의 그림 (`GameView`)**: 게임 씬의 카메라 전부가 화면과 같은 크기의 그림 한 장(`RenderTexture`, HDR)에 **창이 있는 바로 그 자리**(`Camera.rect`)에 그리고,
   게임 창의 `RawImage` 가 그 그림에서 자기 자리를 오려 보여 준다. 화면의 좌표와 그림의 좌표가 같아서 게임의 캔버스·버튼·`WorldToScreenPoint` 가 고치지 않아도 맞는다.
-  화면 가득일 때는 `targetTexture` 없이 화면에 바로 그린다 (창이 없던 때와 같은 그림이다. Built-in 과 비교하는 것은 이 상태로 한다)
-  - 번진 빛·비네트·렌즈 왜곡·색수차는 창일 때 바탕화면의 카메라가 화면 전체에 한 번만 건다. 그동안 게임 쪽의 것은 끈다 (씬의 프로필 복사본을 고친다. 에셋은 그대로다).
+  화면 가득일 때도 같은 창이 커진 것일 뿐이라 똑같이 그린다 (2027-01 전에는 화면에 바로 그렸다. Built-in 과 비교하려면 `GameView` 를 거치지 않고 씬의 카메라로 따로 찍는다)
+  - 번진 빛·비네트·렌즈 왜곡·색수차는 바탕화면의 카메라가 화면 전체에 한 번만 건다. 게임 쪽의 것은 끈다 (씬의 프로필 복사본을 고친다. 에셋은 그대로다).
     이 네 가지에 해당하는 효과를 프로필에 더하면 `GameView.ShareEffects` 도 함께 고친다
   - 바탕화면의 카메라(`__DesktopCamera`, depth 50, y −3000)와 그 후처리(13번 층)는 게임의 것(12번 `Post`)과 섞이지 않는다
   - 게임 씬에 카메라나 Overlay 캔버스를 더할 때: 카메라는 씬이 열릴 때 있던 것만 맡는다(`GameView.Adopt`). Overlay 캔버스는 창 밖의 화면 전체에 그려지므로 쓰지 않는다
-    (`ParryUI` 만 Overlay 인데, 창일 때는 카메라 방식으로 바꾼다. `FollowView`)
+    (`ParryUI` 만 Overlay 로 만들어지는데, 나올 때 카메라 방식으로 바꾼다. `FollowView`)
 
 ## Unity 작업 규칙
 - `.meta` 파일을 직접 편집·삭제하지 않는다. 에셋을 옮기거나 지울 때는 `.meta`도 함께 처리한다 (GUID가 깨지면 씬 참조가 끊김)
@@ -258,7 +258,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   우선순위: 설정 닫기·인벤토리 닫기·상점 나가기 → 연출 건너뛰기(`Update`) → 일시정지(`LateUpdate`)
 - `PauseMenu`: 일시정지 메뉴이자 설정 창 (소리, 게임 창 화면 가득, 모니터 전체화면·해상도, 전투 속도). **바탕화면의 다른 창과 같은 회색 창이다** (`RetroDesktop.Open` 으로 연다).
   Esc 로도, 바탕화면의 "설정" 아이콘과 시작 메뉴로도 열린다. 게임 중에는 제목이 "일시정지", 아니면 "설정"이다. 상점·설정 창에서는 Esc 로 열리지 않는다.
-  게임이 화면을 가득 채웠을 때는 게임 위에 같은 창이 뜨고 뒤가 어두워진다. 줄의 모양은 `RetroKit` 의 것만 쓴다
+  게임 창이 화면을 가득 채웠을 때도 그 위에 똑같이 뜬다. 줄의 모양은 `RetroKit` 의 것만 쓴다
   - `PauseMenu.IsOpen` 은 "게임이 키를 받으면 안 된다"는 뜻이다: 설정 창이 떠 있거나(`IsShown`) **게임 창이 아닌 곳을 보고 있어서 게임이 멈췄을 때**(`RetroDesktop.GameHeld`) true.
     설정 창이 키보드를 받고 있는지는 `HasFocus` 다
   "계속하기"와 "게임 종료"를 누르면 그 프레임의 `LateUpdate` 에서 닫힌다 (`RequestClose`). 버튼의 콜백은 다른 `Update` 보다 먼저 불리므로,
@@ -273,15 +273,15 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - 바탕화면(`RetroDesktop`, `__RetroDesktop`): 처음 열린 씬에서 만들어지고 **씬이 바뀌어도 사라지지 않는다** (DontDestroyOnLoad). 그래서 `RetroDesktop.Instance` 는 늘 있다.
   게임이 돌고 있는지는 `IsRunning`, 게임이 키보드·마우스를 받는지는 `IsPlaying`, 게임이 화면을 가득 채워 바탕화면이 안 보이는지는 `IsCovered` 로 본다
   - 씬의 흐름은 그대로다: `SceneManager.LoadScene` 으로 씬이 바뀌면 `OnSceneLoaded` 가 새 씬의 카메라를 게임 창에 잇는다 (`EnterGame`), Start 로 돌아오면 바탕화면으로 (`EnterStart`)
-  - 로딩창(`LoadingScreen`): 캐릭터가 뛰고 "로딩 중" 과 막대가 나온다. 게임 창 안에, 화면 가득일 때는 게임 위에 뜬다 (`PlaceLoading`).
+  - 로딩창(`LoadingScreen`): 캐릭터가 뛰고 "로딩 중" 과 막대가 나온다. 늘 게임 창 안에 뜬다 (`PlaceLoading`).
     띄울 때마다 새로 만든다 (`NewLoading`. 하나를 돌려쓰면 게임 창을 닫았다 연 뒤로 그려지지 않는다).
     새 게임·이어하기·죽음(`Restart`)은 `LoadGame` 이 씬을 읽고, 캐릭터를 고른 뒤(`CharacterSelect.Confirm`)에는 `ShowLoading` 으로 덮기만 한다.
     떠 있는 동안(`RetroDesktop.IsLoading`) 게임은 멈춰 있고(`timeScale` 0) 키와 클릭을 받지 않는다. 그래서 **로딩창 뒤에서 준비하는 일은 시간을 기다리면 안 된다** (`Waits.Seconds` 가 끝나지 않는다. `yield return null` 만 쓴다).
     걷히기 전에 모든 것이 제자리에 있어야 한다 (필드 카메라도 이때는 미끄러지지 않는다)
-  - 게임을 끝내는 길은 `LeaveGame()` 하나다 (창의 X, 화면 가득일 때 2022년 제목 줄의 X = `GoHome`). 물어보고 저장한 뒤 바탕화면으로 간다. 엔딩에서는 묻지 않고 시작 메뉴로 간다
+  - 게임을 끝내는 길은 `LeaveGame()` 하나다 (창의 X. 엔딩의 단추는 `GoHome`). 물어보고 저장한 뒤 바탕화면으로 간다. 엔딩에서는 묻지 않고 시작 메뉴로 간다
   - 멈추기: 게임 창이 아닌 곳에 초점이 가면 그 자리에서 멈추고(`Hold`), 다시 돌리는 것은 `LateUpdate` 에서만 한다 (창을 닫은 Enter 나 게임 창을 누른 클릭을 같은 프레임에 게임이 또 받지 않게).
     제목 줄을 잡고 있는 동안에도 멈춘다
-  - MainGame 의 위쪽에는 2022년의 제목 줄("명령 프롬프트")이 그려져 있다. 창일 때는 잘라 내고(`GameBar`), 화면 가득일 때는 그대로 보이며 거기에 줄이기 단추(`AddRestoreButton`)를 더한다
+  - MainGame 의 위쪽에는 2022년의 제목 줄("명령 프롬프트")이 그려져 있다. 늘 잘라 낸다(`GameBar`). 화면 가득일 때도 제목 줄은 MENGUE.exe 창의 것 그대로다 (사용자가 바뀌는 것을 싫어했다. 되돌리지 말 것)
   - 바탕화면은 렌즈 왜곡으로 휘어 보이므로 마우스 좌표를 편다 (`Straighten` → 씬마다 입력 모듈에 `CurvedInput`). 게임 코드에서 마우스 자리가 필요하면 `Input.mousePosition` 대신
     `EventSystem.current.currentInputModule.input.mousePosition` 을 쓴다
   - 창을 더하려면 `Open(id, 제목, 아이콘, 크기, 자리, out window)` 이 true 일 때 `window.body` 에 내용을 놓는다. 게임 위에도 떠야 하는 창은 `overGame: true`.
@@ -406,7 +406,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - 이어하기는 집에서 시작한다 (동굴 안의 위치, 적, 코인, 특수 칸, 위험도, 콤보는 저장하지 않는다. 의뢰와 캐릭터는 저장한다)
 - 2022년의 시작 화면(`StartMengueTitle`, `GameClient` 등)은 씬과 코드에 남아 있지만 실행되지 않는다 (`RetroDesktop` 이 소리만 빌려 쓴다)
 - 16:9 보다 넓은 화면(21:9 등)에서는 비네트(2022년 값 그대로)가 양옆을 어둡게 해서 왼쪽 위의 상태 표시와 시작 화면의 아이콘이 잘 보이지 않는다.
-  이때 게임을 화면 가득 키우면 2022년의 제목 줄도 위로 잘려서 X 와 줄이기 단추가 보이지 않는다 → F11 이나 Esc 의 "화면 가득"으로 줄인다. 창으로 하면 16:9 그대로 다 보인다
+  게임은 16:9 그대로 나오고 남는 양옆은 검다
 - 게임 창의 크기는 바꿀 수 없다 (옮기기와 화면 가득만). 게임의 그림은 화면 안에만 그릴 수 있어서 이 창은 화면 밖으로 끌리지 않는다
 - 예전 전투 이펙트(에셋)의 연결(`PlayerBehave._hitEffect / _healEffect`, `Enemy._particleSystem`)은 씬과 프리팹에 남아 있지만 쓰지 않는다.
   에셋 이펙트가 나오는 곳은 집과 동굴을 오갈 때의 불꽃(`ActiveEffect`, SimpleFX)뿐이다
