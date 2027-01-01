@@ -50,7 +50,7 @@ public class Minimap : MonoBehaviour
     private static readonly string[] EventArt = { ".11111.", "11...11", "....11.", "...11..", "...1...", ".......", "...1..." };
     private static readonly string[] BossArt = { ".11111.", "1111111", "1331331", "1111111", ".11111.", ".1.1.1.", "......." };
     private static readonly string[] StairArt = { ".......", ".....11", ".....11", "...1111", "...1111", ".111111", ".111111" };
-    private static readonly string[] StoreArt = { "...1...", "..111..", ".11111.", "1111111", ".11111.", ".11311.", ".11311." };
+    private static readonly string[] StoreArt = { "..111..", ".1...1.", "1111111", "1133311", "1131111", "1133311", ".11111." };     // 상점 칸의 쇼핑백
     private static readonly string[] SettingArt = { "...1...", ".11111.", ".1...1.", "11.1.11", ".1...1.", ".11111.", "...1..." };
     private static readonly string[] QuestArt = { "1111111", ".13331.", ".11111.", ".13331.", ".11111.", ".13331.", "1111111" };
     #endregion
