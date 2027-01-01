@@ -52,6 +52,9 @@ public class GameSystem : MonoBehaviour
         _pauseMenu.Close();
         if (scene.name != "MainGame") BattleSpeed.Apply(false);
 
+        // 시작 화면(옛날 PC 의 바탕화면)은 씬에 없고 여기서 만든다
+        if (scene.name == "Start") RetroDesktop.Create(scene);
+
         // 씬의 모든 버튼에 손맛(올리면 커지고 누르면 튕긴다)을 붙인다
         UiJuice.AttachAll();
     }

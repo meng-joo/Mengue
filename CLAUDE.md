@@ -11,6 +11,9 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 **화면은 Built-in 때와 같게 나와야 한다** — 아래 "렌더링 (URP)"의 전용 셰이더·후처리가 그 역할을 한다.
 
 ## 게임 흐름
+- 시작 화면: 옛날 PC 가 켜진다 (부팅 글자 → 로고 → 바탕화면). 바탕화면의 MENGUE.exe 를 두 번 누르거나 Enter → 새 게임 / 이어하기 / 끝내기
+- 새 게임이면 **캐릭터 선택**부터 한다. 7명이고 처음에는 맹그만 쓸 수 있다. 나머지는 도전 과제로 하나씩 풀리고, 죽어도 풀린 채로 남는다.
+  고른 캐릭터는 그 판이 끝날 때까지 바꿀 수 없다
 - 집(11x11): 상점 블록(위 가운데), 설정 블록(왼쪽 위), 의뢰 게시판(오른쪽 위), 계단(아래 가운데). 적과 코인이 없다
 - 동굴(41x41): 일반 적이 돌아다니고 코인이 생긴다. 계단에서 E 를 누르면 집으로. 오른쪽 위에 미니맵
 - 동굴의 특수 칸 (E 로 쓴다. 쓰면 사라지고 시간이 지나면 다른 곳에 다시 생긴다): **상자**(돈·스킬), **행운**(좋거나 나쁜 것 중 하나), **이벤트**(짧은 글 + 선택지)
@@ -21,6 +24,10 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 - 적은 실시간으로 순찰한다. 바닥에 보이는 부채꼴이 시야다. 시야에 들어가면 "!" 를 띄우고 잠깐 뒤 쫓아온다 (곧게 달리면 따돌릴 수 있다)
 - 적과 닿으면 전투. 쫓기다 잡히면 적이 먼저 공격하고("들켰다!"), 눈치채지 못한 적에게 내가 먼저 부딪치면 내 차례부터다("기습!")
 - 적의 차례에는 줄어드는 고리에 맞춰 클릭/Space 로 막는다 (패링). 딱 맞추면 피해 0 + 반격 기회, 조금 이르면 피해 절반, 놓치면 그대로 맞는다
+- **콤보**: 때리기·완벽한 패링·반격마다 +1 (1마다 피해 +5%, 최대 10). 그대로 맞으면 0 이 되고, 막으면(조금 이른 패링) 남는다.
+  전투가 끝나도 남지만 20초쯤 걸어 다니면 사라진다
+- **전용 커맨드**: 캐릭터마다 2개. 그 캐릭터로 적을 2마리·12마리 잡으면 열린다 (숙련. 죽어도 남는다). 콤보를 써서 쓴다 (전투 중 1·2 키나 클릭)
+- **Tab**: 캐릭터의 능력치·특성·커맨드·장착 아이템이 나오는 큰 창. 전투 중에도 열린다
 - 이기면 돈, 도망치면 가진 돈의 1/3을 잃는다
 - 죽으면 모든 것을 잃고 처음부터. 100만 원을 모으면 END
 
@@ -55,11 +62,12 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 ## 폴더
 - `Assets/Script/` — 직접 작성한 코드 (폴더명이 단수형 `Script`임에 주의)
   - `Data/` — `GameBalance`(공식·상수), `RunData`(한 판의 상태), `ItemInfo`(아이템 번호), `EnemyDataSO`,
-    `Quests`(의뢰), `CaveEvents`(이벤트 칸의 글과 선택지)
-  - `Player/`, `Enemy/`, `UI/`, `Sound/` — 게임 본체. `GameManager`, `Setting`, `SpecialTiles`, `RandomGacha`는 `Script/` 바로 아래
-  - `Effect/` — 연출. `Fx`(픽셀 이펙트: 클립·아이콘·조각), `BattleFx`(전투 이펙트 묶음), `PixelArt`(글자로 그린 아이콘),
-    `FloatingText`(떠오르는 글자), `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛)
-  - `System/` — 편의 기능 (일시정지, 화면 옵션, 전투 속도, 저장·이어하기)
+    `Quests`(의뢰), `CaveEvents`(이벤트 칸의 글과 선택지), `Characters`(캐릭터 7명의 이름·색·설명), `Combo`(콤보)
+  - `Player/`, `Enemy/`, `UI/`, `Sound/` — 게임 본체. `GameManager`, `Setting`, `SpecialTiles`, `RandomGacha`는 `Script/` 바로 아래.
+    시작 화면은 `UI/RetroDesktop`, 캐릭터 선택은 `UI/CharacterSelect`, 전투의 커맨드 상자는 `UI/CommandBar`
+  - `Effect/` — 연출. `Fx`(픽셀 이펙트: 클립·아이콘·조각), `FxIcon`(튀어나온 아이콘 하나), `BattleFx`(전투 이펙트 묶음),
+    `PixelArt`(글자로 그린 아이콘과 캐릭터 얼굴), `FloatingText`(떠오르는 글자), `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛)
+  - `System/` — 편의 기능 (일시정지, 화면 옵션, 전투 속도, 저장·이어하기), `Profile`(판이 끝나도 남는 기록: 해금·숙련)
   - `Util/` — `Waits`, `Pace`, `Josa`(을/를 붙이기)
   - `Rendering/` — URP 용 후처리 (`MengueBloom`, `MengueVignette`, `MenguePostFeature`)
   - `Editor/` — `MengueSetup` (에디터 메뉴 "Mengue"), `PixelFxImport` (픽셀 이펙트 그림의 들여오기 설정)
@@ -115,7 +123,8 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   `SkillUI.InputSkillButton/BackButton/EnemyStateButton/AttackButton/HealButton/RunAwayButton`,
   `PlayerBehave.ExitStoreButton/PassiveApply`, `RandomGacha.GachaExitButton`, `StateUI.OnClickSettingButton`, `SettingUI.OnClick...`
 - `Library/`, `Temp/`, `Logs/`, `UserSettings/`는 건드리지 않는다
-- 에디터에서 플레이하면 `Assets/Font/Sam3KRFont SDF 1.asset`(동적 폰트)이 저절로 바뀐다. 일부러 고친 게 아니면 커밋하지 않는다
+- 에디터에서 플레이하면 동적 폰트인 `Assets/Font/Sam3KRFont SDF 1.asset` 과 `Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset`
+  (본 글꼴에 없는 `·` `−` `›` 를 여기서 빌려 쓴다)이 저절로 바뀐다. 일부러 고친 게 아니면 커밋하지 않는다
 
 ## 코드 컨벤션
 - 스크립트 인코딩은 UTF-8(BOM) + CRLF. 한글 문자열 리터럴이 있으므로 인코딩을 바꾸면 게임 내 텍스트가 깨진다
@@ -124,10 +133,14 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - MonoBehaviour 하나당 파일 하나, 파일명 = 클래스명
 
 ## 아키텍처
-- **한 판의 상태는 `GameManager.Run`(`RunData`) 하나다.** 돈, 체력, 강화 단계 5종, 스킬 수, 가진 아이템, 장착 칸 5개 등.
+- **한 판의 상태는 `GameManager.Run`(`RunData`) 하나다.** 돈, 체력, 강화 단계 5종, 스킬 수, 가진 아이템, 장착 칸 5개, 캐릭터 등.
   저장 파일도 이 객체를 그대로 JSON으로 쓴다. 씬을 다시 부르면 새 `RunData`가 만들어진다 (이어하기는 `GameManager.PendingRun`)
+- **판이 끝나도 남는 것은 `Profile` 하나다** (캐릭터 해금, 해금 조건의 진행, 캐릭터별 처치 수). 일이 일어난 곳에서 `Profile.Report...` 를 부른다
+  (완벽한 패링·처치·보스 → `SkillUI` / 기습 → `PlayerBehave` / 돈·클리어 → `GameManager`, `PlayerBehave` / 행운 칸의 대박 → `SpecialTiles`).
+  값만 바꿔 두고 실제로 쓰는 것은 `Profile.Flush()` (`SaveGame.Save`, 죽음, 클리어, 해금 때). 누적 기록은 풀린 뒤에도 계속 센다
+  (시작 화면의 "시스템 정보" 가 보여 준다)
 - 공격력·최대 체력·방어력·돈가치와 아이템 효과 플래그(`GameManager.passive_...`)는 저장하지 않는다.
-  `GameManager.Recalculate()`가 `RunData`(강화 단계 + 장착 아이템)에서 다시 계산한다.
+  `GameManager.Recalculate()`가 `RunData`(캐릭터 + 강화 단계 + 장착 아이템)에서 다시 계산한다.
   강화·장착을 바꾼 뒤에는 `PlayerBehave.PassiveApply()`를 부른다 (계산 + 화면 갱신)
 - **수치와 공식은 `GameBalance` 한 곳에 있다.** 스크립트에 숫자를 직접 쓰지 않는다.
   플레이어·적의 처음 값과 성장 값은 `Assets/So` 에셋에 있고, 그 기본값은 `MengueSetup.ApplyDefaultBalance()`가 넣는다
@@ -154,6 +167,24 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   `PlayerBehave.BeginEncounter(enemy)` 로 시작하고, 그때 적이 플레이어를 알고 있었는지(`Enemy.IsAware`)가 선공을 정한다.
   칸에서 시작하는 전투는 `BeginEncounter(enemy, Encounter.Challenge / Ambush / Caught)` 로 선공을 직접 정한다.
   적 한 마리의 능력치는 생성될 때의 적 강화 단계와 지금의 위험도로 정해진다
+- 캐릭터: 번호는 `RunData.character` (지금 판은 `Characters.Current`). 이름·색·설명은 `Characters`, 배율·특성·해금 조건·커맨드의 수치는
+  `GameBalance` 의 "캐릭터"·"전용 커맨드" 구역, 얼굴은 `PixelArt.Face(번호)`. 몸은 모두 같은 판이고 얼굴 그림과 선의 색만
+  `MaterialPropertyBlock` 으로 바꾼다 (`PlayerBehave.ApplyCharacter`. 재질 에셋은 건드리지 않는다).
+  VS 화면(`BattleEffect`)과 인벤토리(`InventoryUI`)의 얼굴도 고른 캐릭터를 따라간다 (맹그만 씬에 있는 원래 그림을 쓴다).
+  새 판이면 집이 깔린 뒤 `Setting` 이 `CharacterSelect` 를 열고 닫힐 때까지 기다린다 (`GameManager.PickPending`. 그동안은 저장하지 않는다)
+- 플레이어 판은 뒤집힌 면(바닥 쪽)이 전투 카메라를 본다. 그 면의 그림이 거꾸로 나오지 않게 시작할 때 메시를 한 벌 복사해
+  그 면의 UV 만 돌린다 (`PlayerBehave.TurnBackFace`)
+- 콤보(`Combo`)는 저장하지 않는다. 더하고 끊는 곳은 `SkillUI`, 필드에서 시간이 흐르는 곳은 `PlayerBehave` 다
+- 전용 커맨드: `SkillUI.UseCommand(slot)` 이 콤보(부자맨은 돈도. `GameManager.CommandPrice`)를 쓰고 `AttackPlan`(배율·타수·방어 무시·회복)을 만들어
+  기본 공격과 같은 `PlayerAttack(plan)` 으로 보낸다. 철벽만 때리지 않아서 `PlayerWall` 이 따로 있다.
+  다음 적의 차례에 걸리는 것(`_weakenReady`, `_wallReady`)과 폭주(`_frenzyTurns`)는 `SkillUI` 가 들고 있고 전투마다 지운다.
+  피해 계산 순서: 기본 피해 → 강강약약 → 치명타 → 커맨드 x 콤보 x 폭주 x 기습 → 미다스
+  **캐릭터나 커맨드를 늘리거나 고치면** `GameBalance`, `Characters` 의 글, `SkillUI.UseCommand`, `balance_sim.py` 를 함께 고친다.
+  캐릭터를 늘릴 때는 `PixelArt` 의 얼굴(`_faceRows`, `_faceAccents`. 빠지면 선택 화면에서 예외가 난다)과
+  `Profile` 의 해금(`Progress`, 그리고 `Report...` 안의 `Unlock`. 빠지면 영영 잠겨 있다)도 더한다
+- 내 차례를 열고 닫는 것은 `SkillUI.SetTurn` 뿐이다. 전투의 버튼 셋과 스킬 창은 내 차례에만 마우스를 받는다 (`CanvasGroup`).
+  내가 먼저인 전투에서도 버튼은 소개가 끝나고 내 차례가 열릴 때 나온다.
+  버튼과 창을 내놓고 치우는 움직임은 나중에 시킨 쪽만 끝까지 간다 (`_buttonSerial`, `MoveSkillPanel`. 차례가 열리자마자 1·2 키로 커맨드를 쓰면 둘이 겹친다)
 - 전투 진행은 `SkillUI`의 코루틴 한 줄기다 (플레이어 행동 → 적 차례 → 다음 턴). 턴 여부는 `SkillUI`가 들고 있다.
   적의 차례에는 `ParryUI`(고리)가 입력을 받고 결과(Perfect/Good/Miss)에 따라 피해와 반격이 정해진다
 - 전투 연출: 플레이어 공격은 칼 없이 제자리 점프 → 내려찍기(`BattleActor.JumpSlam`) + `BattleFx` 의 이펙트
@@ -163,14 +194,24 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   - 클립 `Fx.Play(Fx.Clip.X, 위치, 색, 배율, 각도, 바닥에 눕힘)`: `Resources/PixelFx` 의 띠(정사각형 칸이 가로로 늘어선 그림)를 한 번 튼다.
     띠는 밝기 3단계의 단색이고 색은 부를 때 입힌다. 원본은 pixelfx.io 10종 + 00gamedevs.com 4종 (둘 다 MIT. `NOTICE.txt`)
   - 아이콘 `Fx.Icon(PixelArt.X, 위치, 배율)`: 무슨 일인지 알려 주는 작은 그림이 톡 튀어나온다. 어느 카메라에서든 화면에서 같은 크기다
+    (`FxIcon` 이 매 프레임 카메라를 보고 크기를 다시 맞춘다. 카메라가 바뀌는 순간에 나와도 커지거나 작아지지 않는다)
   - 조각 `Fx.Chips / Floaters / Bolt / Ring / Stars / Pluses / Dust`: 네모난 픽셀 몇 개, 픽셀 고리·별·십자
   - `BattleFx` 의 이펙트 하나는 **클립 한 장 + 아이콘 + 조각 몇 개**로만 만든다 (고리·불똥·번쩍임을 겹겹이 쌓지 않는다).
-    클립은 몸에 가려지지 않게 카메라 쪽으로 당겨 놓고(`Front`), 아이콘은 적의 것은 화면 오른쪽·내 것은 왼쪽에 둔다(`Beside`. 머리 위는 숫자 자리)
+    적을 때리는 클립은 몸에 가려지지 않게 카메라 쪽으로 당겨 놓고(`Front`), 캐릭터가 보여야 하는 장면의 클립은 몸을 덮지 않게 뒤에 놓는다
+    (`Behind`: 점프·커맨드·회복·보상·쓰러짐·내가 그대로 맞았을 때). 아이콘은 적의 것은 화면 오른쪽·내 것은 왼쪽에 둔다(`Beside`. 머리 위는 숫자 자리).
+    앞뒤·좌우는 카메라가 **도착할 자리**를 기준으로 한다 (`BattleCamera.ViewPoint / ViewRight`).
+    철벽(`Wall`)은 클립 없이 큰 방패 아이콘이다 (반구 모양 클립은 가까이서 보면 덩어리로 보인다).
+    다른 이펙트와 함께 나오는 보조 이펙트(`Midas`, `Poison`, `LifeSteal`, `Thorns`, `Charge`)도 클립 없이 아이콘이나 조각만 쓴다.
+    그대로 맞으면 공격의 이름대로 보인다 (`PlayerHit`: 일반 적의 "폭발펀치" = 주황 폭발 / 보스의 "전기찌릿" = 노란 불꽃 + 번개 아이콘)
+  - **전투에는 에셋 스토어의 이펙트를 쓰지 않는다.** 실사풍 폭발과 부드러운 빛줄기가 섞이면 그림체가 깨지고 화면을 덮는다
   - 클립을 늘리려면: 띠를 만들어 `Resources/PixelFx` 에 넣고(`Tools/pixelfx_build.py`) → `Fx.Clip` 과 `Fx.ClipFiles` 에 같은 순서로 추가 → `NOTICE.txt` 에 출처.
     그 폴더의 그림은 `PixelFxImport` 가 설정을 맞춘다 (Point, 압축 없음, 밉맵 없음, 크기 그대로. 이 중 하나라도 어긋나면 프레임이 뭉개지거나 밀린다)
   - `Fx.Shape` 의 Dot·Ring·Star·Slash·Plus 도 굵은 픽셀이다 (패링의 고리와 가운데 빛 `ParryUI` 가 이 그림을 쓴다. Dot 은 한 칸 걸러 칠한 원).
     Square·Frame 은 바닥 칸의 빛이라 부드러운 그대로다
 - `BattleCamera`: 각도는 `Shot`(Wide 어깨 너머 / High 위 / Side 옆 / EnemyFocus / PlayerFocus / Clash 적의 차례) 으로 고른다 (`Cut`, `Blend`).
+  `Cut` 은 그 자리에서 카메라를 옮긴다 (바로 뒤에 만드는 이펙트와 글자가 새 화면을 기준으로 놓인다).
+  가까이 비추는 장면에서는 머리 위가 적의 체력 상자에 가리므로 글자는 몸의 옆(`cam.ViewRight`)에 띄운다.
+  전투는 적이 있던 쪽(±x 나 ±z)을 보고 서므로 "화면 오른쪽"에 `Vector3.right` 를 쓰지 않는다
   전투 화면은 위(적의 체력)와 아래(대사·스킬 창)가 UI 로 덮여서, 바라보는 곳이 화면 한가운데가 아니라 **남은 부분(무대)의 가운데**에 오도록
   카메라를 돌린다 (`StageCenterX/Y`). 둘을 함께 보는 각도는 정해 둔 자리에서 `WideDistance` 배만큼 물러나 있다 (캐릭터가 작게, 맵이 넓게).
   한쪽을 가까이 보는 각도는 물러나면 상대가 카메라 앞을 가리므로 따로 잡는다. 각도를 새로 만들거나 UI 배치를 바꾸면 캡처로 구도를 확인한다.
@@ -192,47 +233,70 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 ## 편의 기능 (`Assets/Script/System/`)
 씬 파일에는 아무것도 없다. 전부 실행 중에 코드로 만들어진다.
 
-- `GameSystem`: 게임을 켤 때 자동 생성되는 공용 오브젝트 `__GameSystem` (DontDestroyOnLoad). 일시정지 메뉴, 이어하기, 종료 시 저장.
+- `GameSystem`: 게임을 켤 때 자동 생성되는 공용 오브젝트 `__GameSystem` (DontDestroyOnLoad). 일시정지 메뉴, 시작 화면 만들기, 종료 시 저장.
   일시정지 메뉴 밖에서는 UI 선택을 매 프레임 풀어서 Space·Enter가 방금 누른 버튼을 다시 누르지 않게 한다
 - `GamePrefs`: PlayerPrefs 래퍼 (접두어 `Mengue.`). `PlayerPrefs`를 직접 쓰지 말고 여기에 키를 추가해서 쓴다
 - `GameInput`: Esc 한 번이 한 프레임에 두 가지 일을 하지 않게 한다.
   우선순위: 설정 닫기·인벤토리 닫기·상점 나가기 → 연출 건너뛰기(`Update`) → 일시정지(`LateUpdate`)
 - `PauseMenu`: 열려 있는 동안 `Time.timeScale = 0`, `AudioListener.pause = true`. 상점·설정 창에서는 열리지 않는다.
+  "계속하기"와 "게임 종료"를 누르면 그 프레임의 `LateUpdate` 에서 닫힌다 (`RequestClose`). 버튼의 콜백은 다른 `Update` 보다 먼저 불리므로,
+  그 자리에서 `Close()` 하면 방금 누른 Enter·Space 가 같은 프레임에 뒤쪽 화면까지 누른다 (캐릭터가 확정되고 예전 저장이 덮인다)
   키 입력을 읽는 `Update`를 새로 만들면 맨 위에 `if (PauseMenu.IsOpen) return;`을 넣는다
 - `BattleSpeed`: 전투 속도 x1 / x1.5 / x2 (일시정지 메뉴에서 바꾸고 저장된다). 전투 중에만 `Time.timeScale`에 적용된다
 - `DisplaySettings`: 전체화면·해상도(16:9)·수직동기화. 저장된 값이 있을 때만 적용한다
-- 연출 건너뛰기(Esc): `StartMengueTitle.SkipTitle()`, `GameClient.SkipIntro()`, `PlayerBehave.SkipBattleIntro()` + `BattleEffect.Skip()`
+- 시작 화면(`RetroDesktop`): Start 씬이 열리면 `GameSystem` 이 만든다. 씬에 있던 2022년의 시작 화면은 실행 중에만 끈다 (씬 파일은 그대로다).
+  그림은 단색 상자의 도드라진 테두리와 `PixelArt` 아이콘뿐이고, **실제 Windows 의 로고·배경·소리·이름은 쓰지 않는다** (가짜 이름 "MENG OS 98").
+  부팅은 아무 키나 누르면 건너뛴다. 한 번 본 뒤(`GamePrefs.BootSeen`)에는 빠르게 지나가고, 엔딩에서 돌아왔을 때는 건너뛴다.
+  저장이 있을 때 새 게임을 고르면 지워도 되는지 묻는다. 새로 풀린 캐릭터는 게임 창 아래의 기록 줄에 NEW 로 나온다
+  (클리어로 풀린 것은 바로 엔딩으로 넘어가서 게임 안의 안내를 볼 수 없다). 화면 가장자리의 색 번짐과 어둠은 이 화면에서만 줄인다 (후처리 프로필의 복사본).
+  Start 씬의 소리는 믹서를 거치지 않아서 저장된 효과음 크기(`SettingUI.SavedEffectVolume`)를 직접 곱한다.
+  메뉴의 줄은 마우스가 **움직일 때만** 골라진다 (멈춰 있는 마우스 밑에 창이 나타나는 것만으로 "예"가 골라지지 않게)
+- 연출 건너뛰기(Esc): `RetroDesktop.SkipBoot()`, `PlayerBehave.SkipBattleIntro()` + `BattleEffect.Skip()`
 - 대사 즉시 완성(클릭): `SkillUI.CompleteTyping()`, `StoreUI.CompleteTyping()`
 - 버튼 반응: `UiJuice` (마우스를 올리면 커지고 소리, 누르면 눌림). 씬이 열릴 때 모든 `Button` 에 붙는다 (`UiJuice.AttachAll`).
-  코드로 버튼을 만들면 `UiJuice.Attach(button)` 을 부른다
+  코드로 버튼을 만들면 `UiJuice.Attach(button)` 을 부른다. 자기가 만든 크기 트윈만 끈다
+  (`transform.DOKill()` 로 끄면 그 버튼을 옮기는 움직임까지 멈춰서, 마우스가 벗어나는 순간 버튼이 중간에 선다)
 - 볼륨(`SettingUI`): 8칸, 한 칸에 5dB. 0칸이면 완전히 끈다(-80dB). 칸 표시 값을 저장하고 시작할 때 믹서에 다시 적용한다
 - 상점 미리 보기: 버튼에 마우스를 올리면 사기 전의 효과가 말풍선에 나온다 (`StoreUI.UpgradeHint/SkillHint`). Shift+클릭은 스킬 가득 채우기
-- 왼쪽 위의 작은 상태 표시(`PlayerHud`): 돈, 체력 막대, 능력치, 장착한 아이템, 있는 곳·위험도·플레이 시간. 늘 보이고, 값은 매 프레임 `GameManager.Run` 에서 읽는다
-- 자세한 상태창(`StateUI`, 씬의 `StateBackGround`): 접힌 채로 시작하고 Tab 으로 여닫는다. 장착 칸에 마우스를 올리면 아이템 설명.
-  `StateUI.ShowInfo(text)`는 오른쪽 위 안내 문구
+- 왼쪽 위의 작은 상태 표시(`PlayerHud`): 돈, 체력 막대, 능력치, 장착한 아이템, 캐릭터와 콤보, 커맨드의 숙련, 있는 곳·위험도·플레이 시간.
+  늘 보이고, 값은 매 프레임 `GameManager.Run` 에서 읽는다. 공격력은 지금 이 순간의 값(`GameManager.AttackNow`)이라 파괴하는 자는 체력에 따라 바뀐다
+- 자세한 상태창(`StateUI`, 씬의 `StateBackGround`): 접힌 채로 시작하고 Tab 으로 여닫는다. 얼굴·이름·특성, 능력치, 커맨드와 숙련, 장착 칸
+  (마우스를 올리면 아이템 설명). 씬의 오브젝트를 `StateUI.BuildPanel` 이 실행 중에 다시 놓고 모자란 것을 더한다 (씬에서 옮겨도 소용없다).
+  전투·이벤트·상점이 시작되면 저절로 닫히고, 전투 중에는 다시 열 수 있다 (상점·이벤트·설정 창에서는 열리지 않는다). 열려 있는 동안(`StateUI.IsPanelOpen`) 왼쪽 위의 작은 표시와
+  의뢰 표시는 숨고, 적의 체력 상자는 창의 오른쪽으로 비켜난다. 전투 창과 겹쳐도 마우스를 받게 `StateCanvas` 의 순서를 실행 중에 1 로 올린다 (전투 창은 0).
+  `StateUI.ShowInfo(text)`는 오른쪽 위 안내 문구 (캐릭터가 풀린 것도 여기로 알린다). 겹치면 먼저 온 것부터 차례로 보여 준다
+- 캐릭터 선택(`CharacterSelect`): W/S·방향키로 고르고 E·Enter·Space 로 시작. 잠긴 캐릭터는 조건과 진행이 보이고 시작할 수 없다
+- 전투의 커맨드 상자(`CommandBar`, `SkillUI` 가 만든다): 콤보와 커맨드 둘. 1·2 키나 클릭. 아직 열리지 않은 커맨드는 조건이 보인다.
+  상대의 차례에는 클릭을 받지 않는다 (패링이나 대사를 넘기는 클릭이 그 자리의 커맨드를 누르지 않게)
 - 체력 막대는 `HpBar` (깎이면 흰 조각이 남았다 줄고 흔들린다, 차면 부푼다, 30% 아래면 깜빡인다). 값만 `Set(value, max)` 로 알려 주면 된다.
   전투 중 적의 체력은 화면 위 가운데의 `EnemyHpBox` (전투 화면이 열릴 때 띄우고, 전투가 끝나면 스스로 내려간다)
 - 미니맵(`Minimap`, 오른쪽 위): 한 칸이 한 화소인 그림을 0.1초마다 다시 그린다. 나(흰 점), 계단·특수 칸(칸의 색), 적(빨강. 나를 본 적은 깜빡인다), 코인.
   걸어 다닐 때만 보인다. 그 아래가 오른쪽 위 안내 문구(`StateUI.ShowInfo`) 자리다 — 미니맵 크기를 바꾸면 `Minimap.Bottom` 을 따라 함께 내려간다
 - 의뢰 표시(`QuestTracker`, `PlayerHud` 아래): 지금 걸린 의뢰와 진행. 전투·상점·설정에서는 숨는다
-- 이 셋과 `ChoicePanel` 은 `StateUI.Awake` 가 만든다. 캔버스가 화면 카메라 방식이라 위치는 **앵커로** 잡는다
+- `PlayerHud`, `QuestTracker`, `Minimap`, `ChoicePanel`, `CharacterSelect` 는 `StateUI.Awake` 가 만든다. 캔버스가 화면 카메라 방식이라 위치는 **앵커로** 잡는다
   (`Awake` 때는 캔버스 크기가 아직 정해지지 않아서, 캔버스 높이로 계산한 좌표는 어긋난다)
 - 코드로 UI 를 만들 때는 `UiKit` (상자, 글자, 배치), 작은 픽셀 아이콘은 `PixelArt.Make` (글자로 그린 그림 → 스프라이트)
+- 글꼴은 한글이 모두 든 `Sam3KRFont SDF` 를 쓴다 (`UiKit.Font`). 씬의 글자 여덟 개는 글자를 80여 개만 담는 `Sam3KRFont SDF 1`(동적 폰트)을 쓴다.
+  거기에 실행 중에 새 글을 넣으면 없는 글자가 컴퓨터의 기본 글꼴로 나와서 한 줄에 두 글꼴이 섞이고 줄 높이도 달라진다.
+  글을 바꿔 넣는 글자는 `UiKit.UseGameFont(text)` 를 먼저 부른다 (인벤토리의 이름·능력치, 오른쪽 위 안내 문구)
+- `EventTrigger` 를 붙인 상자 안에 단추를 두면, 누른 채 마우스가 10픽셀 넘게 움직였을 때 클릭이 취소된다 (부모가 끌기를 대신 받는다).
+  단추에도 `EventTrigger` 를 붙이면 괜찮다 (`RetroDesktop.KeepClick`)
 - 이동 키: 여러 방향키를 함께 누르면 가장 나중에 누른 쪽으로 간다. 그쪽이 벽이면 함께 누른 다른 쪽으로 간다.
   짧게 눌렀다 뗀 키도 0.16초 동안 기억해 한 칸 간다 (`PlayerBehave.TrackMoveKeys / PickMoveKeys`)
 - 자동 저장·이어하기: `SaveGame` (`RunData` → JSON → `GamePrefs`)
   - 저장: 집·동굴에 도착했을 때, 상점에서 나올 때, 아이템을 뽑았을 때, 인벤토리를 닫을 때, 전투가 끝났을 때, 게임을 끌 때. 전투 중에는 저장하지 않는다
-  - 삭제: 죽었을 때, 클리어했을 때 (`SaveGame.Suspended`가 true인 동안에는 다시 저장하지 않는다)
+  - 삭제: 죽었을 때, 클리어했을 때 (`SaveGame.Suspended`가 true인 동안에는 다시 저장하지 않는다). 캐릭터 기록(`Profile`)은 지우지 않는다
   - 맵 위의 위치는 저장하지 않는다. 이어하면 집에서 시작한다
   - 저장 키는 `Mengue.save.remake`. 원본 보존 브랜치와 PlayerPrefs 위치(회사·제품 이름)가 같아서, 서로의 저장을 덮어쓰지 않게 키를 따로 쓴다.
-    화면·볼륨 설정 키는 두 브랜치가 함께 쓴다
+    화면·볼륨 설정 키는 두 브랜치가 함께 쓴다. 캐릭터 해금·숙련은 `Mengue.profile.remake` 에 따로 저장한다
   - **진행에 영향을 주는 값을 새로 만들면** `RunData`에 필드를 추가하고(`IsValid`도 확인) `SaveGame.Version`을 올린다
-  - 지금 버전은 3 (의뢰 추가). 2 로 저장된 진행은 의뢰만 비운 채 이어받고, 시작할 때 `Quests.Fill` 이 채운다
+  - 지금 버전은 4 (캐릭터 추가). 3 으로 저장된 진행은 맹그로 이어받고, 2 는 의뢰도 비운 채 이어받아 시작할 때 `Quests.Fill` 이 채운다
 
 ## 에디터 메뉴 "Mengue" (`Assets/Script/Editor/MengueSetup.cs`)
 - `MainGame 씬 연결 맞추기`: 스크립트 사이의 참조, 프리팹, 전투 배경 재질 등을 씬에 연결하고 저장한다 (여러 번 실행해도 같다)
 - `밸런스 수치를 기본값으로`: `Assets/So`의 세 에셋을 코드에 적힌 기본값으로 되돌린다
-- `저장된 진행 상황 지우기`
+- `저장된 진행 상황 지우기`: 한 판의 저장만 지운다 (캐릭터 해금·숙련은 남는다)
+- `캐릭터와 커맨드 모두 열기 (시험용)`, `캐릭터 기록 지우기`: 캐릭터 7명을 바로 시험해 볼 때 쓴다 (`Profile`. 에디터에만 있다)
 - `UI 글씨 한 단계 작게 / 크게 (MainGame)`: MainGame 씬의 모든 UI 글씨 크기에 x0.86 (또는 그 반대)을 곱하고 저장한다.
   **누를 때마다 한 단계씩 더 바뀐다** (여러 번 실행해도 같은 메뉴가 아니다). 전투 시작의 VS 글자는 빼고 바꾼다
 - 배치 모드에서는 `-executeMethod MengueSetup.RunAll` (위의 "씬 연결"과 "밸런스 기본값" 두 가지를 함께 실행)
@@ -264,17 +328,38 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 | 상자 | 돈 55% (적 보상 x1.1) / 큰돈 10% (x3) / 공격 스킬 3개 20% / 회복 스킬 1개 15%. 스킬이 가득이면 돈 |
 | 행운 | 대박 12% (x4) / 돈 30% (x1.5) / 체력 가득 20% / 꽝 18% / 가진 돈 −12% 12% / 체력 −25% 8% |
 | 의뢰 | 3개. 적 4~6 / 보스 1 / 상자 2~3 / 완벽한 패링 4~6 / 코인 10~16 / 반격 3~4 / 위험도 4~5 / 행운 2. 돈은 적 보상의 1.2~4배, 그 밖에는 공격 스킬 3~4개나 회복 스킬 2개 |
+| 콤보 | 1마다 내 피해 +5%, 최대 10. 필드에서 20초 뒤 사라진다 |
+
+캐릭터 (능력치는 맹그에 대한 배율. 강화로 오른 값까지 포함해서 곱한다). 커맨드의 괄호는 쓰는 콤보, 첫째는 2마리·둘째는 12마리를 잡으면 열린다.
+
+| 캐릭터 | 해금 | 능력치 | 특성 | 전용 커맨드 |
+|---|---|---|---|---|
+| 맹그 | 처음부터 | 기준 | 없음 | 박치기(2) x1.6 / 맹그러시(5) x0.7 세 번 |
+| 돌맹 | 완벽한 패링 누적 50번 | 체력 x1.3, 방어 +2, 공격 x0.8 | 막기 피해 50% → 25% | 밀치기(2) x1 + 다음 적 공격 절반 / 철벽(4) 다음 적 공격 0 + 자동 반격 |
+| 날쌩이 | 기습 누적 15번 | 체력 x0.8 | 기습 첫 공격 x2, 도망 손실 절반 | 연속 찌르기(2) x0.6 두 번 / 그림자 베기(5) 방어 무시 x2 |
+| 부자맨 | 한 판에서 $50,000 | 돈가치 +1, 공격 x0.9 | 코인 x1.5 | 동전 던지기(2) 적 보상의 30%를 쓰고 x1.5 / 황금 폭탄(5) 100%를 쓰고 x3 |
+| 레이첼 모건 | 행운 칸 대박 누적 3번 | 같음 | 행운 칸의 나쁜 결과가 나올 가중치 절반, 상자의 큰돈이 나올 가중치 2배 (금액은 그대로) | 주사위(2) x0.5~2.5 / 잭팟(5) 1/3 로 x4, 아니면 x1 |
+| 파괴하는 자 | 위험도 5에서 보스 처치 | 공격 x1.3, 방어 −2 | 체력이 낮을수록 공격력 최대 +50% | 분노(2) 체력 10%를 쓰고 x2 / 폭주(6) 내 차례 3번 동안 피해 +50%, 맞아도 콤보 유지 |
+| 검은 맹그 | 클리어 1번 | 공격 x1.2, 체력 x0.7 | 콤보 최대 15, 맞으면 절반만 잃음 | 암흑 박치기(3) x2 + 피해의 25% 회복 / 종말(8) x4 |
 
 수치를 바꾸면 `Tools/balance_sim.py`의 `class B`도 같이 맞추고 돌려 본다
 (`python Tools/balance_sim.py` → 클리어까지의 시간·전투 수. `SPEED=2`, `ITEMS=0`, `BOSS=0` 같은 인자로 플레이 성향을 바꾼다.
 패링 실력은 `PERFECT=0.3 GUARD=0.4 COUNTER=0.7`(완벽·막기·반격 성공률), 쫓기다 잡히는 비율은 `CAUGHT=0.3`,
-특수 칸을 쓰는 비율은 `TILES=0.7`, 의뢰를 하지 않으면 `QUESTS=0`. `class B` 의 값도 `DANGER_STAT=0.12` 처럼 바꿔 볼 수 있다).
-적이 패링을 전제로 약 20% 강해졌다. 확정 당시 결과: 보통 실력(완벽 30%, 막기 40%) 기준 약 32분(전투 속도 x2에서 약 25분),
-전투 31회 + 보스 3회, 특수 칸 14개, 의뢰 9개. 패링을 전혀 하지 않으면 약 38분, 잘하면(완벽 60%) 약 29분,
-특수 칸과 의뢰를 쓰지 않으면 약 38분. 시뮬레이터의 플레이어는 조심스러워서(질 것 같으면 도망) 죽지 않는다.
+특수 칸을 쓰는 비율은 `TILES=0.7`, 의뢰를 하지 않으면 `QUESTS=0`. 캐릭터는 `CHAR=5`(번호), 모두 비교하려면 `CHARS=1`,
+커맨드를 쓰지 않으면 `COMMANDS=0`, 숙련을 쌓아 둔 상태는 `MASTERY=12`, 콤보가 없으면 `COMBO=0`.
+`class B` 의 값도 `DANGER_STAT=0.12` 처럼 바꿔 볼 수 있다).
+적이 패링을 전제로 약 20% 강해졌다. 확정 당시 결과(맹그): 보통 실력(완벽 30%, 막기 40%) 기준 약 31분(전투 속도 x2에서 약 24분),
+전투 34회 + 보스 4회, 특수 칸 15개, 의뢰 9개, 커맨드 16번. 패링을 전혀 하지 않으면 약 39분, 잘하면(완벽 60%) 약 29분,
+특수 칸과 의뢰를 쓰지 않으면 약 36분. 시뮬레이터의 플레이어는 조심스러워서(질 것 같으면 도망) 거의 죽지 않는다.
+캐릭터별(같은 조건, 500판 평균): 맹그 31.3, 돌맹 32.4, 날쌩이 30.3, 부자맨 29.5, 레이첼 모건 31.3, 파괴하는 자 25.7, 검은 맹그 30.7분.
+콤보와 커맨드는 전투를 짧게 해 주지만(보스전에서 5~10초) 그만큼 동굴에 더 오래 머물게 되어 전체 시간은 거의 같다
 
 ## 알려진 한계
-- 이어하기는 집에서 시작한다 (동굴 안의 위치, 적, 코인, 특수 칸, 위험도는 저장하지 않는다. 의뢰는 저장한다)
+- 이어하기는 집에서 시작한다 (동굴 안의 위치, 적, 코인, 특수 칸, 위험도, 콤보는 저장하지 않는다. 의뢰와 캐릭터는 저장한다)
+- 2022년의 시작 화면(`StartMengueTitle`, `GameClient` 등)은 씬과 코드에 남아 있지만 실행되지 않는다 (`RetroDesktop` 이 소리만 빌려 쓴다)
+- 16:9 보다 넓은 화면(21:9 등)에서는 비네트(2022년 값 그대로)가 양옆을 어둡게 해서 왼쪽 위의 상태 표시와 시작 화면의 아이콘이 잘 보이지 않는다
+- 예전 전투 이펙트(에셋)의 연결(`PlayerBehave._hitEffect / _healEffect`, `Enemy._particleSystem`)은 씬과 프리팹에 남아 있지만 쓰지 않는다.
+  에셋 이펙트가 나오는 곳은 집과 동굴을 오갈 때의 불꽃(`ActiveEffect`, SimpleFX)뿐이다
 - 상자에서는 돈과 스킬만 나온다. 아이템은 뽑기 연출(`RandomGacha`)에 묶여 있어서 넣지 않았다
 - `EnemyDataSO.enemyMoveDeley` 는 적이 걸음 수에 맞춰 움직이던 때의 값으로, 지금은 쓰이지 않는다 (간격은 `GameBalance.EnemyPatrolInterval`)
 - 씬의 `Setting.enemycount / bosscount` 도 쓰이지 않는다 (적의 수는 `GameBalance.CaveEnemyCount`, 보스는 보스 칸에서만 나온다)
