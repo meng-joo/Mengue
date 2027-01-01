@@ -5,8 +5,8 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// Esc 일시정지 메뉴. 씬 파일을 건드리지 않도록 화면은 처음 열 때 코드로 만든다.
-/// 열려 있는 동안 게임 시간(Time.timeScale)과 소리를 멈춘다.
+/// Esc 일시정지 메뉴이자 설정 창 (소리, 화면, 전투 속도). 시작 화면에서는 "설정" 아이콘으로도 열린다.
+/// 씬 파일을 건드리지 않도록 화면은 처음 열 때 코드로 만든다. 열려 있는 동안 게임 시간(Time.timeScale)과 소리를 멈춘다.
 /// </summary>
 public class PauseMenu : MonoBehaviour
 {
@@ -14,9 +14,22 @@ public class PauseMenu : MonoBehaviour
 
     private const int UiLayer = 5;
 
+    // 줄의 간격과 높이. 판을 더 키우면 가로로 넓은 화면(21:9. 세로가 935칸뿐이다)에서 위아래가 잘린다
+    private const float RowGap = 74f;
+    private const float RowHeight = 62f;
+    private const float SlotWidth = 33f;        // 소리 크기 한 칸의 간격
+
+    private static readonly Color FilledBlock = new Color(1f, 0.78f, 0.15f, 1f);
+    private static readonly Color EmptyBlock = new Color(1f, 1f, 1f, 0.15f);
+
     private GameObject _root;
     private TMP_FontAsset _font;
+    private TextMeshProUGUI _title;
     private Button _resumeButton;
+    private TextMeshProUGUI _resumeLabel;
+    private readonly Slider[] _soundSliders = new Slider[SoundSettings.Count];
+    private readonly Image[] _soundIcons = new Image[SoundSettings.Count];
+    private readonly Image[][] _soundBlocks = new Image[SoundSettings.Count][];
     private TextMeshProUGUI _fullScreenValue;
     private TextMeshProUGUI _resolutionValue;
     private TextMeshProUGUI _vSyncValue;
@@ -94,6 +107,7 @@ public class PauseMenu : MonoBehaviour
         IsOpen = false;
 
         BattleSpeed.Refresh();
+        if (SoundClips.instance != null) SoundClips.instance.StopSample();
         AudioListener.pause = false;
         if (_root != null) _root.SetActive(false);
 
@@ -125,8 +139,30 @@ public class PauseMenu : MonoBehaviour
 #endif
     }
 
+    // 소리 크기를 바꾸고 그 크기로 들려준다
+    private void SetSound(int kind, int level)
+    {
+        SoundSettings.SetLevel(kind, level);
+        Refresh();
+        if (RetroDesktop.Instance != null) RetroDesktop.Instance.PlaySample(kind);
+        else if (SoundClips.instance != null) SoundClips.instance.PlaySample(kind);
+    }
+
     private void Refresh()
     {
+        // 시작 화면에는 멈출 게임이 없다
+        bool startScreen = RetroDesktop.Instance != null;
+        _title.text = startScreen ? "설정" : "일시정지";
+        _resumeLabel.text = startScreen ? "닫기" : "계속하기";
+
+        for (int kind = 0; kind < SoundSettings.Count; kind++)
+        {
+            int level = SoundSettings.Level(kind);
+            _soundSliders[kind].SetValueWithoutNotify(level);
+            _soundIcons[kind].sprite = level > 0 ? PixelArt.Speaker : PixelArt.SpeakerOff;
+            for (int i = 0; i < _soundBlocks[kind].Length; i++) _soundBlocks[kind][i].color = i < level ? FilledBlock : EmptyBlock;
+        }
+
         Vector2Int resolution = DisplaySettings.Resolution;
         _fullScreenValue.text = DisplaySettings.FullScreen ? "켜짐" : "꺼짐";
         _resolutionValue.text = resolution.x + " x " + resolution.y;
@@ -168,56 +204,68 @@ public class PauseMenu : MonoBehaviour
         Place(panel.rectTransform, Vector2.zero, new Vector2(860f, 880f));
         Transform parent = panel.transform;
 
-        TextMeshProUGUI title = NewText("Title", parent, "일시정지", 64f, TextAlignmentOptions.Center);
-        Place(title.rectTransform, new Vector2(0f, 350f), new Vector2(700f, 90f));
+        _title = NewText("Title", parent, "", 60f, TextAlignmentOptions.Center);
+        Place(_title.rectTransform, new Vector2(0f, 370f), new Vector2(700f, 80f));
 
-        _resumeButton = NewButton("ResumeButton", parent, "계속하기", new Vector2(0f, 240f), new Vector2(560f, 84f), RequestClose, out _);
+        _resumeButton = NewButton("ResumeButton", parent, "", new Vector2(0f, 278f), new Vector2(560f, 74f), RequestClose, out _resumeLabel);
 
-        NewRowLabel(parent, "전체화면", 135f);
-        Button fullScreen = NewButton("FullScreenButton", parent, "", new Vector2(170f, 135f), new Vector2(320f, 70f), () =>
+        float y = 186f;
+        Slider bgm = NewSoundRow(parent, "배경음", SoundSettings.Bgm, y);
+
+        y -= RowGap;
+        Slider effect = NewSoundRow(parent, "효과음", SoundSettings.Effect, y);
+
+        y -= RowGap;
+        NewRowLabel(parent, "전체화면", y);
+        Button fullScreen = NewButton("FullScreenButton", parent, "", new Vector2(170f, y), new Vector2(320f, RowHeight), () =>
         {
             DisplaySettings.SetFullScreen(!DisplaySettings.FullScreen);
             Refresh();
         }, out _fullScreenValue);
 
-        NewRowLabel(parent, "해상도", 40f);
-        Button resolutionDown = NewButton("ResolutionDownButton", parent, "◀", new Vector2(45f, 40f), new Vector2(70f, 70f), () =>
+        y -= RowGap;
+        NewRowLabel(parent, "해상도", y);
+        Button resolutionDown = NewButton("ResolutionDownButton", parent, "◀", new Vector2(45f, y), new Vector2(70f, RowHeight), () =>
         {
             DisplaySettings.StepResolution(-1);
             Refresh();
         }, out _);
         _resolutionValue = NewText("ResolutionValue", parent, "", 36f, TextAlignmentOptions.Center);
-        Place(_resolutionValue.rectTransform, new Vector2(170f, 40f), new Vector2(180f, 70f));
-        Button resolutionUp = NewButton("ResolutionUpButton", parent, "▶", new Vector2(295f, 40f), new Vector2(70f, 70f), () =>
+        Place(_resolutionValue.rectTransform, new Vector2(170f, y), new Vector2(180f, RowHeight));
+        Button resolutionUp = NewButton("ResolutionUpButton", parent, "▶", new Vector2(295f, y), new Vector2(70f, RowHeight), () =>
         {
             DisplaySettings.StepResolution(1);
             Refresh();
         }, out _);
 
-        NewRowLabel(parent, "수직동기화", -55f);
-        Button vSync = NewButton("VSyncButton", parent, "", new Vector2(170f, -55f), new Vector2(320f, 70f), () =>
+        y -= RowGap;
+        NewRowLabel(parent, "수직동기화", y);
+        Button vSync = NewButton("VSyncButton", parent, "", new Vector2(170f, y), new Vector2(320f, RowHeight), () =>
         {
             DisplaySettings.SetVSync(!DisplaySettings.VSync);
             Refresh();
         }, out _vSyncValue);
 
-        NewRowLabel(parent, "전투 속도", -150f);
-        Button battleSpeed = NewButton("BattleSpeedButton", parent, "", new Vector2(170f, -150f), new Vector2(320f, 70f), () =>
+        y -= RowGap;
+        NewRowLabel(parent, "전투 속도", y);
+        Button battleSpeed = NewButton("BattleSpeedButton", parent, "", new Vector2(170f, y), new Vector2(320f, RowHeight), () =>
         {
             // 전투 중에 바꿨으면 메뉴를 닫을 때 새 속도로 돌아간다 (시간 배율은 BattleSpeed 가 정한다)
             BattleSpeed.Step();
             Refresh();
         }, out _battleSpeedValue);
 
-        Button quit = NewButton("QuitButton", parent, "게임 종료", new Vector2(0f, -260f), new Vector2(560f, 84f), QuitGame, out _);
+        Button quit = NewButton("QuitButton", parent, "게임 종료", new Vector2(0f, -276f), new Vector2(560f, 74f), QuitGame, out _);
 
-        TextMeshProUGUI hint = NewText("Hint", parent, "Esc : 닫기 / 연출 건너뛰기     클릭 : 대사 바로 보기\nTab : 상태창 접기     Shift+클릭 : 스킬 가득 채우기", 26f, TextAlignmentOptions.Center);
+        TextMeshProUGUI hint = NewText("Hint", parent, "Esc : 닫기 / 연출 건너뛰기     클릭 : 대사 바로 보기\nTab : 상태창     Shift+클릭 : 스킬 가득 채우기", 26f, TextAlignmentOptions.Center);
         hint.color = new Color(1f, 1f, 1f, 0.6f);
-        Place(hint.rectTransform, new Vector2(0f, -370f), new Vector2(820f, 84f));
+        Place(hint.rectTransform, new Vector2(0f, -374f), new Vector2(820f, 84f));
 
-        // 방향키로는 이 메뉴의 버튼 사이에서만 움직인다
-        Link(_resumeButton, quit, fullScreen, null, null);
-        Link(fullScreen, _resumeButton, resolutionDown, null, null);
+        // 방향키로는 이 메뉴의 버튼 사이에서만 움직인다. 소리 줄은 좌우가 비어 있어서, 좌우 키가 크기를 바꾼다
+        Link(_resumeButton, quit, bgm, null, null);
+        Link(bgm, _resumeButton, effect, null, null);
+        Link(effect, bgm, fullScreen, null, null);
+        Link(fullScreen, effect, resolutionDown, null, null);
         Link(resolutionDown, fullScreen, vSync, null, resolutionUp);
         Link(resolutionUp, fullScreen, vSync, resolutionDown, null);
         Link(vSync, resolutionDown, battleSpeed, null, null);
@@ -247,7 +295,7 @@ public class PauseMenu : MonoBehaviour
         rect.sizeDelta = size;
     }
 
-    private static void Link(Button button, Button up, Button down, Button left, Button right)
+    private static void Link(Selectable target, Selectable up, Selectable down, Selectable left, Selectable right)
     {
         Navigation navigation = new Navigation();
         navigation.mode = Navigation.Mode.Explicit;
@@ -255,7 +303,7 @@ public class PauseMenu : MonoBehaviour
         navigation.selectOnDown = down;
         navigation.selectOnLeft = left;
         navigation.selectOnRight = right;
-        button.navigation = navigation;
+        target.navigation = navigation;
     }
 
     private static Image NewImage(string objectName, Transform parent, Color color)
@@ -288,7 +336,59 @@ public class PauseMenu : MonoBehaviour
     private void NewRowLabel(Transform parent, string content, float y)
     {
         TextMeshProUGUI label = NewText(content, parent, content, 40f, TextAlignmentOptions.Left);
-        Place(label.rectTransform, new Vector2(-200f, y), new Vector2(300f, 70f));
+        Place(label.rectTransform, new Vector2(-200f, y), new Vector2(300f, RowHeight));
+    }
+
+    // 소리 크기 한 줄: 스피커(누르면 꺼진다)와 8칸. 그 자리를 누르거나 끌고, 골라 둔 채 좌우 키를 눌러도 바뀐다
+    private Slider NewSoundRow(Transform parent, string label, int kind, float y)
+    {
+        NewRowLabel(parent, label, y);
+
+        Image box = NewImage(label + "Slider", parent, Color.white);
+        Place(box.rectTransform, new Vector2(170f, y), new Vector2(320f, RowHeight));
+        box.raycastTarget = true;
+
+        float half = SlotWidth * SoundSettings.MaxLevel * 0.5f;
+        const float shift = 4f;     // 스피커가 칸보다 넓다. 사이가 좁아지지 않게 칸은 조금 오른쪽에서 시작한다
+        Image icon = NewImage("Icon", box.transform, Color.white);
+        Place(icon.rectTransform, new Vector2(-half, 0f), new Vector2(33f, 33f));
+
+        Image[] blocks = new Image[SoundSettings.MaxLevel];
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            blocks[i] = NewImage("Block_" + (i + 1), box.transform, Color.white);
+            Place(blocks[i].rectTransform, new Vector2(SlotWidth * (i + 1) - half + shift, 0f), new Vector2(24f, 33f));
+        }
+
+        // 누른 자리에서 가장 가까운 칸이 되도록, Slider 가 재는 자의 양 끝을 스피커와 마지막 칸의 가운데에 맞춘다
+        RectTransform ruler = UiKit.NewRect("Ruler", box.transform);
+        Place(ruler, new Vector2(shift, 0f), new Vector2(half * 2f, RowHeight));
+
+        Slider slider = box.gameObject.AddComponent<Slider>();
+        Tint(slider, box);
+        slider.minValue = 0f;
+        slider.maxValue = SoundSettings.MaxLevel;
+        slider.wholeNumbers = true;
+        slider.fillRect = UiKit.NewRect("Fill", ruler);     // 보이지 않는다. 칸은 Refresh 가 칠한다
+        slider.onValueChanged.AddListener(value => SetSound(kind, Mathf.RoundToInt(value)));
+
+        _soundSliders[kind] = slider;
+        _soundIcons[kind] = icon;
+        _soundBlocks[kind] = blocks;
+        return slider;
+    }
+
+    // 비치는 상자. 마우스를 올리거나 골라 두면 밝아진다
+    private static void Tint(Selectable target, Image box)
+    {
+        ColorBlock colors = target.colors;
+        colors.normalColor = new Color(1f, 1f, 1f, 0.12f);
+        colors.highlightedColor = new Color(1f, 1f, 1f, 0.32f);
+        colors.selectedColor = new Color(1f, 1f, 1f, 0.32f);
+        colors.pressedColor = new Color(1f, 1f, 1f, 0.5f);
+        colors.fadeDuration = 0.08f;
+        target.colors = colors;
+        target.targetGraphic = box;
     }
 
     private Button NewButton(string objectName, Transform parent, string label, Vector2 position, Vector2 size, UnityAction onClick, out TextMeshProUGUI labelText)
@@ -298,14 +398,7 @@ public class PauseMenu : MonoBehaviour
         image.raycastTarget = true;
 
         Button button = image.gameObject.AddComponent<Button>();
-        ColorBlock colors = button.colors;
-        colors.normalColor = new Color(1f, 1f, 1f, 0.12f);
-        colors.highlightedColor = new Color(1f, 1f, 1f, 0.32f);
-        colors.selectedColor = new Color(1f, 1f, 1f, 0.32f);
-        colors.pressedColor = new Color(1f, 1f, 1f, 0.5f);
-        colors.fadeDuration = 0.08f;
-        button.colors = colors;
-        button.targetGraphic = image;
+        Tint(button, image);
         button.onClick.AddListener(onClick);
         UiJuice.Attach(button);
 

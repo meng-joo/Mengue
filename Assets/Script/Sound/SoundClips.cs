@@ -159,6 +159,7 @@ public class SoundClips : MonoBehaviour
     private void PlayClip(AudioClip clip, float volume, float pitch)
     {
         if (clip == null || _effectAudio == null) return;
+        if (AudioListener.pause) return;        // 멈춘 동안 낸 소리는 메뉴를 닫는 순간 한꺼번에 난다
 
         if (_voices == null)
         {
@@ -191,6 +192,73 @@ public class SoundClips : MonoBehaviour
     public void HoverSound()
     {
         PlayExtra(2, 1, 0.25f, 1.5f);
+    }
+    #endregion
+
+    #region 소리 크기를 바꿀 때 들려주는 소리 (일시정지 메뉴)
+    private const float SampleDelay = 0.05f;
+    private const float MusicSampleTime = 2.5f;
+    private const float SampleFade = 0.4f;
+    private AudioSource _sample;
+    private Coroutine _sampleRoutine;
+
+    /// <summary>
+    /// 바꾼 크기로 잠깐 들려준다. 배경음은 듣고 있던 음악을 멈춘 자리부터, 효과음은 코인 소리.
+    /// 메뉴가 열려 있는 동안에는 모든 소리가 멈춰 있어서(AudioListener.pause) 멈추지 않는 소리를 따로 쓴다.
+    /// </summary>
+    public void PlaySample(int kind)
+    {
+        if (_audioSource == null || _effectAudio == null) return;
+        if (_sample == null)
+        {
+            _sample = _effectAudio.gameObject.AddComponent<AudioSource>();
+            _sample.playOnAwake = false;
+            _sample.ignoreListenerPause = true;
+        }
+
+        if (_sampleRoutine != null) StopCoroutine(_sampleRoutine);
+        _sampleRoutine = StartCoroutine(Sample(kind == SoundSettings.Bgm));
+    }
+
+    public void StopSample()
+    {
+        if (_sampleRoutine != null) StopCoroutine(_sampleRoutine);
+        _sampleRoutine = null;
+        if (_sample != null) _sample.Stop();
+    }
+
+    private IEnumerator Sample(bool music)
+    {
+        // 믹서에 넣은 크기는 조금 늦게 적용된다. 바로 내면 소리의 첫머리가 예전 크기로 나온다
+        yield return new WaitForSecondsRealtime(SampleDelay);
+
+        AudioSource from = music ? _audioSource : _effectAudio;
+        AudioClip clip = music ? _audioSource.clip : _effectSound[0];
+        _sample.volume = from.volume;
+
+        // 음악은 들려주던 중이면 처음부터 다시 틀지 않는다 (크기만 달라진다)
+        if (!music || !_sample.isPlaying || _sample.clip != clip)
+        {
+            _sample.Stop();
+            _sample.outputAudioMixerGroup = from.outputAudioMixerGroup;
+            _sample.spatialBlend = from.spatialBlend;       // 배경음은 씬에서 반쯤 먼 곳의 소리다. 맞추지 않으면 진짜보다 크게 들린다
+            _sample.clip = clip;
+            _sample.loop = music;       // 곡이 끝나 가던 참이어도 끊기지 않게
+            _sample.timeSamples = music ? _audioSource.timeSamples : 0;
+            _sample.Play();
+        }
+
+        if (music)
+        {
+            yield return new WaitForSecondsRealtime(MusicSampleTime);
+            for (float left = SampleFade; left > 0f; left -= Time.unscaledDeltaTime)
+            {
+                _sample.volume = from.volume * left / SampleFade;
+                yield return null;
+            }
+            _sample.Stop();
+        }
+        _sampleRoutine = null;
     }
     #endregion
 

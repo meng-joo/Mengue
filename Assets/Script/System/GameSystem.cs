@@ -64,6 +64,12 @@ public class GameSystem : MonoBehaviour
         SaveGame.Save();
     }
 
+    /// <summary>Esc 를 누른 것처럼 설정(일시정지 메뉴)을 연다. (시작 화면의 "설정")</summary>
+    public void OpenSettings()
+    {
+        _pauseMenu.Open();
+    }
+
     private void Update()
     {
         BattleSpeed.Tick();

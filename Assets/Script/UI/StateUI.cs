@@ -317,6 +317,8 @@ public class StateUI : MonoBehaviour
         if (PlayerBehave._playerState != PlayerBehave.PlayerState.IDLE) return;
 
         PlayerBehave._playerState = PlayerBehave.PlayerState.INSETTING;
+        SettingUI setting = settingBackGround.GetComponent<SettingUI>();
+        if (setting != null) setting.ShowVolume();
         settingBackGround.transform.DOLocalMoveX(0, 0.2f).SetLink(gameObject);
         if (PlayerBehave.instance != null) PlayerBehave.instance._setting.StopCoinSpawn();
     }

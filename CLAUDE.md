@@ -11,7 +11,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 **화면은 Built-in 때와 같게 나와야 한다** — 아래 "렌더링 (URP)"의 전용 셰이더·후처리가 그 역할을 한다.
 
 ## 게임 흐름
-- 시작 화면: 옛날 PC 가 켜진다 (부팅 글자 → 로고 → 바탕화면). 바탕화면의 MENGUE.exe 를 두 번 누르거나 Enter → 새 게임 / 이어하기 / 끝내기
+- 시작 화면: 옛날 PC 가 켜진다 (부팅 글자 → 로고 → 바탕화면). 바탕화면의 MENGUE.exe 를 누르거나 Enter → 새 게임 / 이어하기 / 끝내기
 - 새 게임이면 **캐릭터 선택**부터 한다. 7명이고 처음에는 맹그만 쓸 수 있다. 나머지는 도전 과제로 하나씩 풀리고, 죽어도 풀린 채로 남는다.
   고른 캐릭터는 그 판이 끝날 때까지 바꿀 수 없다
 - 집(11x11): 상점 블록(위 가운데), 설정 블록(왼쪽 위), 의뢰 게시판(오른쪽 위), 계단(아래 가운데). 적과 코인이 없다
@@ -67,7 +67,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
     시작 화면은 `UI/RetroDesktop`, 캐릭터 선택은 `UI/CharacterSelect`, 전투의 커맨드 상자는 `UI/CommandBar`
   - `Effect/` — 연출. `Fx`(픽셀 이펙트: 클립·아이콘·조각), `FxIcon`(튀어나온 아이콘 하나), `BattleFx`(전투 이펙트 묶음),
     `PixelArt`(글자로 그린 아이콘과 캐릭터 얼굴), `FloatingText`(떠오르는 글자), `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛)
-  - `System/` — 편의 기능 (일시정지, 화면 옵션, 전투 속도, 저장·이어하기), `Profile`(판이 끝나도 남는 기록: 해금·숙련)
+  - `System/` — 편의 기능 (일시정지·설정, 화면 옵션, 소리 크기, 전투 속도, 저장·이어하기), `Profile`(판이 끝나도 남는 기록: 해금·숙련)
   - `Util/` — `Waits`, `Pace`, `Josa`(을/를 붙이기)
   - `Rendering/` — URP 용 후처리 (`MengueBloom`, `MengueVignette`, `MenguePostFeature`)
   - `Editor/` — `MengueSetup` (에디터 메뉴 "Mengue"), `PixelFxImport` (픽셀 이펙트 그림의 들여오기 설정)
@@ -240,25 +240,31 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - `GamePrefs`: PlayerPrefs 래퍼 (접두어 `Mengue.`). `PlayerPrefs`를 직접 쓰지 말고 여기에 키를 추가해서 쓴다
 - `GameInput`: Esc 한 번이 한 프레임에 두 가지 일을 하지 않게 한다.
   우선순위: 설정 닫기·인벤토리 닫기·상점 나가기 → 연출 건너뛰기(`Update`) → 일시정지(`LateUpdate`)
-- `PauseMenu`: 열려 있는 동안 `Time.timeScale = 0`, `AudioListener.pause = true`. 상점·설정 창에서는 열리지 않는다.
+- `PauseMenu`: 일시정지 메뉴이자 설정 창 (소리, 화면, 전투 속도). 시작 화면에서는 "설정" 아이콘과 시작 메뉴로도 열리고 제목이 "설정"이 된다.
+  열려 있는 동안 `Time.timeScale = 0`, `AudioListener.pause = true`. 상점·설정 창에서는 열리지 않는다.
+  판의 높이(880)는 더 키우지 않는다 (21:9 화면은 캔버스 세로가 935칸뿐이라 위아래가 잘린다)
   "계속하기"와 "게임 종료"를 누르면 그 프레임의 `LateUpdate` 에서 닫힌다 (`RequestClose`). 버튼의 콜백은 다른 `Update` 보다 먼저 불리므로,
   그 자리에서 `Close()` 하면 방금 누른 Enter·Space 가 같은 프레임에 뒤쪽 화면까지 누른다 (캐릭터가 확정되고 예전 저장이 덮인다)
   키 입력을 읽는 `Update`를 새로 만들면 맨 위에 `if (PauseMenu.IsOpen) return;`을 넣는다
 - `BattleSpeed`: 전투 속도 x1 / x1.5 / x2 (일시정지 메뉴에서 바꾸고 저장된다). 전투 중에만 `Time.timeScale`에 적용된다
 - `DisplaySettings`: 전체화면·해상도(16:9)·수직동기화. 저장된 값이 있을 때만 적용한다
+- `SoundSettings`: 배경음·효과음 크기. 8칸, 한 칸에 5dB, 0칸이면 완전히 끈다(-80dB). 일시정지 메뉴와 집의 설정 창(`SettingUI` 의 "설정" 탭)이
+  함께 쓰고, 바꿀 때마다 저장한다. MainGame 의 소리는 믹서로(`SettingUI.Start` 가 믹서를 넘긴다), 믹서를 거치지 않는 Start 씬의 소리는 `Gain` 을 곱해서 맞춘다.
+  일시정지 중에는 소리가 모두 멈춰 있어서, 바꾼 크기는 멈추지 않는 소리를 따로 내서 들려준다 (`SoundClips.PlaySample`, 시작 화면은 `RetroDesktop.PlaySample`).
+  일시정지 중에 보통 소리를 `Play` 하면 메뉴를 닫는 순간 한꺼번에 난다
 - 시작 화면(`RetroDesktop`): Start 씬이 열리면 `GameSystem` 이 만든다. 씬에 있던 2022년의 시작 화면은 실행 중에만 끈다 (씬 파일은 그대로다).
   그림은 단색 상자의 도드라진 테두리와 `PixelArt` 아이콘뿐이고, **실제 Windows 의 로고·배경·소리·이름은 쓰지 않는다** (가짜 이름 "MENG OS 98").
   부팅은 아무 키나 누르면 건너뛴다. 한 번 본 뒤(`GamePrefs.BootSeen`)에는 빠르게 지나가고, 엔딩에서 돌아왔을 때는 건너뛴다.
   저장이 있을 때 새 게임을 고르면 지워도 되는지 묻는다. 새로 풀린 캐릭터는 게임 창 아래의 기록 줄에 NEW 로 나온다
   (클리어로 풀린 것은 바로 엔딩으로 넘어가서 게임 안의 안내를 볼 수 없다). 화면 가장자리의 색 번짐과 어둠은 이 화면에서만 줄인다 (후처리 프로필의 복사본).
-  Start 씬의 소리는 믹서를 거치지 않아서 저장된 효과음 크기(`SettingUI.SavedEffectVolume`)를 직접 곱한다.
+  아이콘은 한 번 누르면 열린다. 버릇처럼 두 번 누른 둘째 클릭은 아무 일도 하지 않는다 (`IsSecondClick`. 시작 메뉴의 줄을 두 번 누르면
+  둘째 클릭은 메뉴가 닫힌 자리의 아이콘에 떨어진다). 바탕화면에서 누르면 열리는 것을 더하면 `MarkOpened()` 를 부른다
   메뉴의 줄은 마우스가 **움직일 때만** 골라진다 (멈춰 있는 마우스 밑에 창이 나타나는 것만으로 "예"가 골라지지 않게)
 - 연출 건너뛰기(Esc): `RetroDesktop.SkipBoot()`, `PlayerBehave.SkipBattleIntro()` + `BattleEffect.Skip()`
 - 대사 즉시 완성(클릭): `SkillUI.CompleteTyping()`, `StoreUI.CompleteTyping()`
 - 버튼 반응: `UiJuice` (마우스를 올리면 커지고 소리, 누르면 눌림). 씬이 열릴 때 모든 `Button` 에 붙는다 (`UiJuice.AttachAll`).
   코드로 버튼을 만들면 `UiJuice.Attach(button)` 을 부른다. 자기가 만든 크기 트윈만 끈다
   (`transform.DOKill()` 로 끄면 그 버튼을 옮기는 움직임까지 멈춰서, 마우스가 벗어나는 순간 버튼이 중간에 선다)
-- 볼륨(`SettingUI`): 8칸, 한 칸에 5dB. 0칸이면 완전히 끈다(-80dB). 칸 표시 값을 저장하고 시작할 때 믹서에 다시 적용한다
 - 상점 미리 보기: 버튼에 마우스를 올리면 사기 전의 효과가 말풍선에 나온다 (`StoreUI.UpgradeHint/SkillHint`). Shift+클릭은 스킬 가득 채우기
 - 왼쪽 위의 작은 상태 표시(`PlayerHud`): 돈, 체력 막대, 능력치, 장착한 아이템, 캐릭터와 콤보, 커맨드의 숙련, 있는 곳·위험도·플레이 시간.
   늘 보이고, 값은 매 프레임 `GameManager.Run` 에서 읽는다. 공격력은 지금 이 순간의 값(`GameManager.AttackNow`)이라 파괴하는 자는 체력에 따라 바뀐다

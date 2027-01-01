@@ -35,7 +35,8 @@ public class RetroDesktop : MonoBehaviour
     private const float BarHeight = 42f;        // 창의 제목 줄
     private const float IconSize = 64f;         // 16x16 그림을 4배로
     private const float IconGap = 150f;
-    private const float DoubleClick = 0.45f;
+    private const float SecondClick = 0.45f;    // 버릇처럼 두 번 누른 것의 둘째 클릭으로 보는 시간과 거리(픽셀)
+    private const float SecondClickRange = 20f;
     private const float Step = 0.045f;          // 계단 한 칸의 시간
 
     private static readonly Color Face = new Color(0.75f, 0.75f, 0.75f, 1f);
@@ -47,7 +48,6 @@ public class RetroDesktop : MonoBehaviour
     private static readonly Color Ink = new Color(0.05f, 0.05f, 0.05f, 1f);
     private static readonly Color TealA = new Color(0f, 0.43f, 0.43f, 1f);
     private static readonly Color TealB = new Color(0f, 0.39f, 0.4f, 1f);
-    private static readonly Color Note = new Color(1f, 1f, 0.86f, 1f);
     private static readonly Color BootGrey = new Color(0.78f, 0.78f, 0.78f, 1f);
     #endregion
 
@@ -79,10 +79,11 @@ public class RetroDesktop : MonoBehaviour
     }
 
     private Canvas _canvas;
-    private RectTransform _desktop, _windowLayer, _taskbar, _startMenu, _boot, _splash, _cover, _tip;
+    private RectTransform _desktop, _windowLayer, _taskbar, _startMenu, _boot, _splash, _cover;
     private TextMeshProUGUI _clock, _bootText;
     private readonly List<GameObject> _splashBlocks = new List<GameObject>();
     private AudioSource _tick, _thud;
+    private float _tickVolume, _thudVolume;     // 씬에서 정해 둔 크기. 낼 때마다 설정한 크기를 곱한다
     private Action _hover;      // 마우스가 올라가 있는 줄을 고르는 일
     private int _shownMinute = -1;
 
@@ -90,8 +91,8 @@ public class RetroDesktop : MonoBehaviour
     private Window _focused;
     private readonly List<DesktopIcon> _icons = new List<DesktopIcon>();
     private int _selectedIcon;
-    private int _lastIconClicked = -1;
-    private float _lastIconClick;
+    private float _openedAt = -1f;      // 아이콘이나 시작 메뉴의 줄을 눌러 무엇을 연 때와 그 자리
+    private Vector3 _openedFrom;
     private readonly List<Image> _startRows = new List<Image>();                    // 시작 메뉴의 줄과 글자 (강조를 되돌리려고)
     private readonly List<TextMeshProUGUI> _startLabels = new List<TextMeshProUGUI>();
 
@@ -160,9 +161,9 @@ public class RetroDesktop : MonoBehaviour
         if (oldTitle != null) _thud = oldTitle._audio;
         if (oldClient != null) _tick = oldClient._audio;
 
-        // 이 씬의 소리는 믹서를 거치지 않는다. 설정에서 맞춰 둔 효과음 크기를 여기서 곱한다
-        if (_thud != null) _thud.volume *= SettingUI.SavedEffectVolume;
-        if (_tick != null) _tick.volume *= SettingUI.SavedEffectVolume;
+        // 설정 창이 열리면 모든 소리가 멈춘다. 그 창을 여는 딸깍 소리와 크기를 바꿀 때의 소리는 들려야 해서 이 둘은 멈추지 않는다
+        if (_thud != null) { _thudVolume = _thud.volume; _thud.ignoreListenerPause = true; }
+        if (_tick != null) { _tickVolume = _tick.volume; _tick.ignoreListenerPause = true; }
 
         // 2022년의 시작 화면(작업 표시줄, 제목 글자, 게임 창, 배경 그림)은 끈다
         Canvas reference = null;
@@ -244,22 +245,15 @@ public class RetroDesktop : MonoBehaviour
         back.raycastTarget = true;
         _desktop = back.rectTransform;
         UiKit.Stretch(_desktop);
-        On(back.gameObject, EventTriggerType.PointerDown, data => Focus(null));
+        On(back.gameObject, EventTriggerType.PointerDown, data => { if (!IsSecondClick) Focus(null); });
 
         AddIcon("내 컴퓨터", ComputerIcon, OpenSystem);
         AddIcon("읽어보기.txt", NoteIcon, OpenReadme);
         AddIcon("MENGUE.exe", PixelArt.Face(GameBalance.CharMeng), OpenGame);
+        AddIcon("설정", GearIcon, OpenSettings);
         AddIcon("휴지통", TrashIcon, OpenTrash);
         _selectedIcon = 2;
         SelectIcon(_selectedIcon);
-
-        // 무엇을 눌러야 하는지 알려 주는 쪽지 (창이 하나도 없을 때만 보인다)
-        RectTransform inside;
-        Image tip = UiKit.NewBox("Tip", _desktop, Ink, Note, 2f, out inside);
-        _tip = tip.rectTransform;
-        UiKit.PlaceTopLeft(_tip, 222f, 40f + IconGap * 2f + 18f, 330f, 40f);
-        TextMeshProUGUI tipText = UiKit.NewText("Text", inside, "두 번 눌러 실행  (Enter)", 19f, Ink, TextAlignmentOptions.Center);
-        UiKit.Stretch(tipText.rectTransform);
     }
 
     private void AddIcon(string label, Sprite sprite, Action open)
@@ -333,9 +327,9 @@ public class RetroDesktop : MonoBehaviour
     private void BuildStartMenu()
     {
         const float RowHeight = 54f, Stripe = 50f, Width = 340f;
-        string[] labels = { "MENGUE 실행", "읽어보기", "시스템 정보", "시스템 종료" };
-        Sprite[] pictures = { PixelArt.Face(GameBalance.CharMeng), NoteIcon, ComputerIcon, PowerIcon };
-        Action[] actions = { OpenGame, OpenReadme, OpenSystem, Quit };
+        string[] labels = { "MENGUE 실행", "읽어보기", "시스템 정보", "설정", "시스템 종료" };
+        Sprite[] pictures = { PixelArt.Face(GameBalance.CharMeng), NoteIcon, ComputerIcon, GearIcon, PowerIcon };
+        Action[] actions = { OpenGame, OpenReadme, OpenSystem, OpenSettings, Quit };
 
         RectTransform inside;
         _startMenu = Bevel("StartMenu", transform, true, Face, out inside, true);
@@ -376,7 +370,7 @@ public class RetroDesktop : MonoBehaviour
 
             Button button = row.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
-            button.onClick.AddListener(() => { ShowStartMenu(false); Tick(); action(); });
+            button.onClick.AddListener(() => { ShowStartMenu(false); Tick(); MarkOpened(); action(); });
             On(row.gameObject, EventTriggerType.PointerEnter, data => { row.color = Navy; text.color = Color.white; });
             On(row.gameObject, EventTriggerType.PointerExit, data => { row.color = new Color(0f, 0f, 0f, 0f); text.color = Ink; });
             _startRows.Add(row);
@@ -515,14 +509,12 @@ public class RetroDesktop : MonoBehaviour
     {
         Thud();
         for (int i = 0; i < _icons.Count; i++) _icons[i].root.gameObject.SetActive(false);
-        _tip.gameObject.SetActive(false);
         for (int i = 0; i < _icons.Count; i++)
         {
             yield return Waits.Seconds(Step * 2f);
             _icons[i].root.gameObject.SetActive(true);
             Tick();
         }
-        RefreshTip();
     }
     #endregion
 
@@ -568,9 +560,10 @@ public class RetroDesktop : MonoBehaviour
         {
             if (!_menuReady)
             {
-                // 제목이 찍히는 중: 아무 키나 누르면 바로 끝낸다
+                // 제목이 찍히는 중: 아무 키나 누르면 바로 끝낸다. 버릇처럼 두 번 누른 둘째 클릭은 빼고
                 bool escape = GameInput.TakeEscape();
-                if (escape || Input.anyKeyDown) FinishTyping();
+                bool secondClick = Input.GetMouseButtonDown(0) && IsSecondClick;
+                if (escape || (Input.anyKeyDown && !secondClick)) FinishTyping();
                 return;
             }
             if (up) MoveMenu(-1);
@@ -604,22 +597,28 @@ public class RetroDesktop : MonoBehaviour
     #endregion
 
     #region 바탕화면의 아이콘, 시작 메뉴
+    // 한 번 누르면 바로 연다
     private void ClickIcon(int index)
     {
+        if (IsSecondClick) return;
         Focus(null);        // 키보드도 바탕화면으로 온다 (안 그러면 Enter 가 열려 있던 창에 먹는다)
-        bool twice = _lastIconClicked == index && Time.unscaledTime - _lastIconClick < DoubleClick;
         SelectIcon(index);
         Tick();
-        if (twice)
-        {
-            _lastIconClicked = -1;
-            _icons[index].open();
-        }
-        else
-        {
-            _lastIconClicked = index;
-            _lastIconClick = Time.unscaledTime;
-        }
+        MarkOpened();
+        _icons[index].open();
+    }
+
+    private void MarkOpened()
+    {
+        _openedAt = Time.unscaledTime;
+        _openedFrom = Input.mousePosition;
+    }
+
+    // 방금 눌러서 연 자리를 곧바로 또 누른 것. 버릇처럼 두 번 누른 둘째 클릭이므로 아무 일도 하지 않는다
+    // (시작 메뉴의 줄을 두 번 누르면, 둘째 클릭은 메뉴가 닫힌 자리에 있던 아이콘이나 바탕에 떨어진다)
+    private bool IsSecondClick
+    {
+        get { return Time.unscaledTime - _openedAt < SecondClick && (Input.mousePosition - _openedFrom).magnitude < SecondClickRange; }
     }
 
     private void SelectIcon(int index)
@@ -650,9 +649,12 @@ public class RetroDesktop : MonoBehaviour
         }
     }
 
-    private void RefreshTip()
+    // Esc 로 여는 것과 같은 창 (소리, 화면)
+    private void OpenSettings()
     {
-        _tip.gameObject.SetActive(_windows.Count == 0 && !_booting);
+        if (_booting || _launching || GameSystem.Instance == null) return;
+        GameSystem.Instance.OpenSettings();
+        Focus(_dialog != null ? _dialog : TopWindow());     // 닫은 뒤의 키보드는 보고 있던 창으로 돌아간다
     }
 
     private void Quit()
@@ -736,7 +738,6 @@ public class RetroDesktop : MonoBehaviour
         _windows.Add(window);
         LayoutTasks();
         Focus(window);
-        RefreshTip();
         StartCoroutine(Pop(window.root));
         Thud();
         return true;
@@ -830,7 +831,6 @@ public class RetroDesktop : MonoBehaviour
 
         LayoutTasks();
         Focus(_dialog != null ? _dialog : TopWindow());
-        RefreshTip();
     }
 
     private void LayoutTasks()
@@ -1138,7 +1138,7 @@ public class RetroDesktop : MonoBehaviour
             "상태창<pos=30%>Tab\n" +
             "막기<pos=30%>적의 차례에 고리에 맞춰 클릭 / Space\n" +
             "커맨드<pos=30%>전투 중 1, 2  (콤보를 쓴다)\n" +
-            "일시정지<pos=30%>Esc\n" +
+            "설정<pos=30%>Esc  (일시정지, 소리, 화면)\n" +
             "----------------------------------------\n" +
             "동굴에서 적을 잡아 돈을 모으고,\n" +
             "집의 상점에서 강해지세요.\n" +
@@ -1265,17 +1265,31 @@ public class RetroDesktop : MonoBehaviour
 
     private void Tick()
     {
-        if (_tick != null && _tick.isActiveAndEnabled) _tick.Play();
+        Play(_tick, _tickVolume, SoundSettings.Effect);
     }
 
     private void Thud()
     {
-        if (_thud != null && _thud.isActiveAndEnabled) _thud.Play();
+        Play(_thud, _thudVolume, SoundSettings.Effect);
+    }
+
+    /// <summary>설정에서 바꾼 크기로 한 번 들려준다. 이 화면에는 음악이 없어서 배경음도 딸깍 소리로 들려준다.</summary>
+    public void PlaySample(int kind)
+    {
+        Play(_tick, _tickVolume, kind);
+    }
+
+    // 이 씬의 소리는 믹서를 거치지 않는다. 설정한 크기를 직접 곱한다
+    private static void Play(AudioSource source, float volume, int kind)
+    {
+        if (source == null || !source.isActiveAndEnabled) return;
+        source.volume = volume * SoundSettings.Gain(kind);
+        source.Play();
     }
     #endregion
 
     #region 아이콘 그림 (16x16)
-    private static Sprite _computerIcon, _noteIcon, _trashIcon, _powerIcon;
+    private static Sprite _computerIcon, _noteIcon, _gearIcon, _trashIcon, _powerIcon;
 
     private static Sprite ComputerIcon
     {
@@ -1334,6 +1348,36 @@ public class RetroDesktop : MonoBehaviour
                 }, Dark, Color.white, new Color(0.35f, 0.4f, 0.6f, 1f));
             }
             return _noteIcon;
+        }
+    }
+
+    private static Sprite GearIcon
+    {
+        get
+        {
+            if (_gearIcon == null)
+            {
+                _gearIcon = PixelArt.Make(new[]
+                {
+                    "......1111......",
+                    "..11..1221..11..",
+                    ".12211122111221.",
+                    ".12222222222221.",
+                    "..122222222221..",
+                    "..122211112221..",
+                    "1112213333122111",
+                    "1222213333122221",
+                    "1222213333122221",
+                    "1112213333122111",
+                    "..122211112221..",
+                    "..122222222221..",
+                    ".12222222222221.",
+                    ".12211122111221.",
+                    "..11..1221..11..",
+                    "......1111......",
+                }, Dark, Face, Shade);
+            }
+            return _gearIcon;
         }
     }
 

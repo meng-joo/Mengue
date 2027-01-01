@@ -25,6 +25,7 @@ public static class PixelArt
     private static Sprite _star;
     private static Sprite _up;
     private static Sprite _zap;
+    private static Sprite _speaker, _speakerOff;
 
     public static Sprite Make(string[] rows, params Color[] palette)
     {
@@ -692,4 +693,56 @@ public static class PixelArt
         }
     }
     #endregion
+
+    /// <summary>소리 크기 (스피커).</summary>
+    public static Sprite Speaker
+    {
+        get
+        {
+            if (_speaker == null)
+            {
+                _speaker = Make(new[]
+                {
+                    "....1......",
+                    "...11...1..",
+                    "..111....1.",
+                    "11111.1..1.",
+                    "11111..1..1",
+                    "11111..1..1",
+                    "11111..1..1",
+                    "11111.1..1.",
+                    "..111....1.",
+                    "...11...1..",
+                    "....1......",
+                }, Color.white);
+            }
+            return _speaker;
+        }
+    }
+
+    /// <summary>소리를 껐다 (X 표시가 붙은 스피커).</summary>
+    public static Sprite SpeakerOff
+    {
+        get
+        {
+            if (_speakerOff == null)
+            {
+                _speakerOff = Make(new[]
+                {
+                    "....1......",
+                    "...11......",
+                    "..111......",
+                    "11111.1...1",
+                    "11111..1.1.",
+                    "11111...1..",
+                    "11111..1.1.",
+                    "11111.1...1",
+                    "..111......",
+                    "...11......",
+                    "....1......",
+                }, Color.white);
+            }
+            return _speakerOff;
+        }
+    }
 }

@@ -30,27 +30,9 @@ public class SettingUI : MonoBehaviour
         _helpPanel = transform.Find("HelpPanel").gameObject;
         _settingPanel = transform.Find("SettingPanel").gameObject;
 
-        RestoreVolume(0, GamePrefs.AudioBgm, "Background");
-        RestoreVolume(1, GamePrefs.AudioEffect, "Effect");
+        SoundSettings.Use(masterMixer);
+        ShowVolume();
     }
-
-    #region 볼륨 저장
-    // 지난번에 맞춰 둔 볼륨이 있으면 칸 표시와 믹서 값에 다시 적용한다. 저장된 값이 없으면 손대지 않는다.
-    private void RestoreVolume(int index, string key, string parameter)
-    {
-        if (!GamePrefs.HasKey(key)) return;
-
-        float fill = Mathf.Clamp01(GamePrefs.GetFloat(key, 1f));
-        _soundFillImage[index].fillAmount = fill;
-        masterMixer.SetFloat(parameter, VolumeOf(fill));
-    }
-
-    private void SaveVolume(int index, string key)
-    {
-        GamePrefs.SetFloat(key, _soundFillImage[index].fillAmount);
-        GamePrefs.Save();
-    }
-    #endregion
 
     private void Update()
     {
@@ -88,49 +70,39 @@ public class SettingUI : MonoBehaviour
     }
 
     #region 볼륨 조절
-    // 칸 표시(0~8칸)를 믹서 값으로 바꾼다. 한 칸도 없으면 완전히 끈다
-    private static float VolumeOf(float fill)
+    /// <summary>막대를 지금 크기에 맞춘다. 일시정지 메뉴에서도 바꿀 수 있어서 이 창을 열 때마다 부른다.</summary>
+    public void ShowVolume()
     {
-        return fill <= 0.001f ? -80f : -40f + fill * 40f;
-    }
-
-    /// <summary>저장된 효과음 크기 (0~1 배율). 믹서를 거치지 않는 소리(시작 화면)에 직접 곱한다.</summary>
-    public static float SavedEffectVolume
-    {
-        get
+        for (int kind = 0; kind < SoundSettings.Count; kind++)
         {
-            float fill = Mathf.Clamp01(GamePrefs.GetFloat(GamePrefs.AudioEffect, 1f));
-            return fill <= 0.001f ? 0f : Mathf.Pow(10f, VolumeOf(fill) / 20f);
+            _soundFillImage[kind].fillAmount = SoundSettings.Level(kind) / (float)SoundSettings.MaxLevel;
         }
     }
 
-    private void StepVolume(int index, int direction, string parameter, string key)
+    private void StepVolume(int kind, int direction)
     {
-        // 8칸 단위로 맞춰서 여러 번 눌러도 값이 조금씩 어긋나지 않게 한다
-        float fill = Mathf.Clamp01(Mathf.Round((_soundFillImage[index].fillAmount + direction / 8f) * 8f) / 8f);
-        _soundFillImage[index].fillAmount = fill;
-        masterMixer.SetFloat(parameter, VolumeOf(fill));
-        SaveVolume(index, key);
+        SoundSettings.SetLevel(kind, SoundSettings.Level(kind) + direction);
+        ShowVolume();
     }
 
     public void AddBGBTN()
     {
-        StepVolume(0, 1, "Background", GamePrefs.AudioBgm);
+        StepVolume(SoundSettings.Bgm, 1);
     }
 
     public void DECBGBTN()
     {
-        StepVolume(0, -1, "Background", GamePrefs.AudioBgm);
+        StepVolume(SoundSettings.Bgm, -1);
     }
 
     public void AddEffectBTN()
     {
-        StepVolume(1, 1, "Effect", GamePrefs.AudioEffect);
+        StepVolume(SoundSettings.Effect, 1);
     }
 
     public void DECEffectBTN()
     {
-        StepVolume(1, -1, "Effect", GamePrefs.AudioEffect);
+        StepVolume(SoundSettings.Effect, -1);
     }
     #endregion
 }
