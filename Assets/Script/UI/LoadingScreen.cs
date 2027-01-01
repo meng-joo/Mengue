@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 로딩창: 검은 화면에서 캐릭터가 통통 뛰고, 그 아래에 "로딩 중..." 과 칸이 차오르는 막대가 있다.
-/// <see cref="RetroDesktop"/> 이 하나만 만들어 두고, 떠 있는 동안 게임은 멈춰 있다 (그래서 모든 움직임은 실제 시간으로 한다).
+/// <see cref="RetroDesktop"/> 이 띄울 때마다 새로 만들고, 떠 있는 동안 게임은 멈춰 있다 (그래서 모든 움직임은 실제 시간으로 한다).
 /// 다 차면 검은 화면이 위아래로 갈라지며 그 뒤에 준비해 둔 화면이 나타난다.
 /// </summary>
 public class LoadingScreen : MonoBehaviour
@@ -100,7 +100,7 @@ public class LoadingScreen : MonoBehaviour
     /// <summary>검은 화면을 위아래로 갈라 뒤의 화면을 보여 준다. 그동안 클릭은 뒤로 지나간다.</summary>
     public void Open()
     {
-        if (!gameObject.activeSelf) return;
+        if (!gameObject.activeInHierarchy) { Hide(); return; }
         _back.raycastTarget = false;
         _root.gameObject.SetActive(false);
         StartCoroutine(Split());
@@ -116,9 +116,11 @@ public class LoadingScreen : MonoBehaviour
         Hide();
     }
 
+    /// <summary>로딩창을 없앤다.</summary>
     public void Hide()
     {
         gameObject.SetActive(false);
+        Destroy(gameObject);
     }
 
     // 가운데에서 벌어진 정도 (0 = 다 덮음, 1 = 다 열림)

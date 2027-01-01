@@ -217,9 +217,6 @@ public class RetroDesktop : MonoBehaviour
         UiKit.Stretch(_cover, -40f);
         _cover.gameObject.SetActive(false);
 
-        _loading = LoadingScreen.Create(transform);
-        On(_loading.Panel, EventTriggerType.PointerDown, data => { if (_game != null) Focus(_game); });
-
         // 게임이 화면을 가득 채운 채로 설정이나 물음 창이 뜨면 뒤의 게임을 어둡게 가리고 클릭도 막는다
         Image dim = UiKit.NewImage("Dim", transform, new Color(0f, 0f, 0f, 0.6f));
         dim.raycastTarget = true;
@@ -1088,8 +1085,6 @@ public class RetroDesktop : MonoBehaviour
         if (window == _game)
         {
             ClearMenu();
-            _loading.Hide();
-            _loading.transform.SetParent(transform, false);     // 창과 함께 사라지지 않게
             _game = null;
             _client = null;
             _picture = null;
@@ -1620,8 +1615,7 @@ public class RetroDesktop : MonoBehaviour
     private void LoadGame(RunData saved, int character)
     {
         _launching = true;
-        _loading.Show(character);
-        PlaceLoading();
+        NewLoading(character);
         Hold();
         _loadRoutine = StartCoroutine(LoadScene(saved));
     }
@@ -1630,10 +1624,19 @@ public class RetroDesktop : MonoBehaviour
     public void ShowLoading(int character)
     {
         _launching = true;
-        _loading.Show(character);
-        PlaceLoading();
+        NewLoading(character);
         Hold();
         _loadRoutine = StartCoroutine(FillLoading(0f));
+    }
+
+    // 띄울 때마다 새로 만든다. 하나를 돌려쓰면, 닫힌 게임 창에서 빼내 새 창에 넣은 뒤로는 켜져 있어도 그려지지 않는다
+    private void NewLoading(int character)
+    {
+        if (_loading != null) _loading.Hide();
+        _loading = LoadingScreen.Create(transform);
+        On(_loading.Panel, EventTriggerType.PointerDown, data => { if (_game != null) Focus(_game); });
+        PlaceLoading();
+        _loading.Show(character);
     }
 
     // 막대의 앞쪽 절반은 씬을 읽는 동안, 뒤쪽 절반은 열린 씬이 자리 잡는 동안 찬다
@@ -1672,7 +1675,7 @@ public class RetroDesktop : MonoBehaviour
         yield return null;      // 그동안 집에 캐릭터와 상태 표시가 나타난다
         yield return null;
         // 그 사이에 캐릭터를 골라 로딩창이 다시 떴으면 그쪽이 걷는다
-        if (_loadRoutine == null) _loading.Open();
+        if (_loadRoutine == null && _loading != null) _loading.Open();
     }
 
     // 씬이 열리는 순간의 긴 프레임에 막대가 한꺼번에 차지 않게 한다
@@ -1684,6 +1687,7 @@ public class RetroDesktop : MonoBehaviour
     // 창일 때는 게임 창 안에, 화면 가득일 때는 게임 위에 (2022년의 제목 줄은 남겨 두고) 놓는다
     private void PlaceLoading()
     {
+        if (_loading == null) return;
         RectTransform rect = (RectTransform)_loading.transform;
         bool covered = IsCovered || _client == null;
         rect.SetParent(covered ? transform : _client, false);
