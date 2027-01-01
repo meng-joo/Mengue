@@ -12,8 +12,12 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 
 ## 게임 흐름
 - 집(11x11): 상점 블록(위 가운데), 설정 블록(왼쪽 위), 계단(아래 가운데). 적과 코인이 없다
-- 동굴(25x25): 적·보스가 돌아다니고 코인이 생긴다. 계단을 밟으면 집으로
-- 적의 시야(바닥에 보이는 범위)에 들어가면 전투. 이기면 돈, 도망치면 가진 돈의 1/3을 잃는다
+- 동굴(25x25): 적·보스가 돌아다니고 코인이 생긴다. 계단에서 E 를 누르면 집으로
+- 상점·설정·계단 칸은 밟기만 해서는 아무 일도 없다. 칸 위에 이름이 떠 있고, 올라서면 "[E] 상점 들어가기" 같은 안내가 나온다. **E 를 눌러야 쓴다**
+- 적은 실시간으로 순찰한다. 바닥에 보이는 부채꼴이 시야다. 시야에 들어가면 "!" 를 띄우고 잠깐 뒤 쫓아온다 (곧게 달리면 따돌릴 수 있다)
+- 적과 닿으면 전투. 쫓기다 잡히면 적이 먼저 공격하고("들켰다!"), 눈치채지 못한 적에게 내가 먼저 부딪치면 내 차례부터다("기습!")
+- 적의 차례에는 줄어드는 고리에 맞춰 클릭/Space 로 막는다 (패링). 딱 맞추면 피해 0 + 반격 기회, 조금 이르면 피해 절반, 놓치면 그대로 맞는다
+- 이기면 돈, 도망치면 가진 돈의 1/3을 잃는다
 - 죽으면 모든 것을 잃고 처음부터. 100만 원을 모으면 END
 
 ## 기술 스택
@@ -48,6 +52,8 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 - `Assets/Script/` — 직접 작성한 코드 (폴더명이 단수형 `Script`임에 주의)
   - `Data/` — `GameBalance`(공식·상수), `RunData`(한 판의 상태), `ItemInfo`(아이템 번호), `EnemyDataSO`
   - `Player/`, `Enemy/`, `UI/`, `Sound/` — 게임 본체. `GameManager`, `Setting`, `RandomGacha`는 `Script/` 바로 아래
+  - `Effect/` — 코드로 만드는 연출. `Fx`(도형·파티클), `BattleFx`(전투 이펙트 묶음), `FloatingText`(떠오르는 글자),
+    `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛)
   - `System/` — 편의 기능 (일시정지, 화면 옵션, 전투 속도, 저장·이어하기)
   - `Util/` — `Waits`, `Pace`, `Josa`(을/를 붙이기)
   - `Rendering/` — URP 용 후처리 (`MengueBloom`, `MengueVignette`, `MenguePostFeature`)
@@ -119,10 +125,25 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - **수치와 공식은 `GameBalance` 한 곳에 있다.** 스크립트에 숫자를 직접 쓰지 않는다.
   플레이어·적의 처음 값과 성장 값은 `Assets/So` 에셋에 있고, 그 기본값은 `MengueSetup.ApplyDefaultBalance()`가 넣는다
 - 위치는 격자 좌표다. 플레이어는 `PlayerBehave.TryStep(dx, dz)`로 한 칸씩 움직이고, 물리 충돌을 쓰지 않는다.
-  상점·계단·설정 블록은 `GameManager.blockInfo`의 좌표로, 적과의 만남은 `Setting.FindEnemySeeing(x, z)`(적의 시야 범위)로 판정한다
-- `Setting`: 집·동굴 블록 생성과 전환, 코인(동굴 칸마다 미리 만들어 두고 켜고 끈다. `TryPickCoin`), 적 생성·이동(`SpawnEnemy`, `StepEnemies`, `ReplaceEnemy`)
-- 적은 플레이어가 `MoveInterval` 걸음 걸을 때마다 한 칸 움직인다. 적 한 마리의 능력치는 생성될 때의 적 강화 단계로 정해진다
-- 전투 진행은 `SkillUI`의 코루틴 한 줄기다 (플레이어 행동 → 적 차례 → 다음 턴). 턴 여부는 `SkillUI`가 들고 있다
+  상점·계단·설정 블록은 `GameManager.blockInfo`의 좌표로 찾고 `PlayerBehave.Interact()`(E 키)가 쓴다. 안내 글자는 `InteractPrompt`
+- `Setting`: 집·동굴 블록 생성과 전환, 코인(동굴 칸마다 미리 만들어 두고 켜고 끈다. `TryPickCoin`),
+  적 생성·배치(`SpawnEnemy`, `ReplaceEnemy`, `CanEnemyEnter`, `FindEnemyTouching`, `CalmEnemies`)
+- 적은 스스로 움직인다 (`Enemy.Update`: 순찰 → 발견 → 추격 → 놓침). 간격·시야·추격 시간은 `GameBalance`의 "필드의 적" 구역.
+  `Enemy._canEnemyMove` 가 false 면 멈춘다 (전투·상점·연출 중). 시야 표시는 `EnemySight`. 전투는 플레이어나 적이 움직여 서로 닿았을 때
+  `PlayerBehave.BeginEncounter(enemy)` 로 시작하고, 그때 적이 플레이어를 알고 있었는지(`Enemy.IsAware`)가 선공을 정한다.
+  적 한 마리의 능력치는 생성될 때의 적 강화 단계로 정해진다
+- 전투 진행은 `SkillUI`의 코루틴 한 줄기다 (플레이어 행동 → 적 차례 → 다음 턴). 턴 여부는 `SkillUI`가 들고 있다.
+  적의 차례에는 `ParryUI`(고리)가 입력을 받고 결과(Perfect/Good/Miss)에 따라 피해와 반격이 정해진다
+- 전투 연출: 플레이어 공격은 칼 없이 제자리 점프 → 내려찍기(`BattleActor.JumpSlam`) + `BattleFx` 의 이펙트
+  (기본·치명타·아이템 효과마다 다르다). 이펙트는 전부 코드로 만든 도형과 파티클이다 (`Fx`. 외부 에셋 없음)
+- `BattleCamera`: 각도는 `Shot`(Wide 어깨 너머 / High 위 / Side 옆 / EnemyFocus / PlayerFocus / Clash 적의 차례) 으로 고른다 (`Cut`, `Blend`).
+  전투 화면은 왼쪽(상태창)과 아래(대사·스킬 창)가 UI 로 덮여서, 바라보는 곳이 화면 한가운데가 아니라 **남은 부분(무대)의 가운데**에 오도록
+  카메라를 돌린다 (`StageCenterX/Y`). 각도를 새로 만들거나 UI 배치를 바꾸면 캡처로 구도를 확인한다.
+  서 있는 판의 앞면에는 필드의 빛이 닿지 않아서 카메라에 전투용 빛(`BattleLight`)이 붙어 있다
+- `Time.timeScale` 은 `BattleSpeed.Refresh()` 만 바꾼다 (일시정지 0 → 타격 멈춤 → 전투 속도. 패링 고리가 도는 동안은 전투 속도를 적용하지 않는다)
+- `FloatingText` 는 어느 카메라에서 보든 화면에서 같은 크기로 나온다 (`ViewScale`). 크기 값은 "화면 높이의 몇 %"에 가깝다
+- 게임 오브젝트에 `TextMeshPro` 를 붙이면 그 오브젝트의 `Transform` 이 `RectTransform` 으로 **바뀐다**.
+  붙이기 전에 잡아 둔 `transform` 은 파괴된 것이 되므로, 붙인 뒤에 `text.transform` 을 잡는다
 - `RandomGacha`: 아직 없는 아이템 중에서 가중치로 뽑는다(중복 없음). 빈 장착 칸이 있으면 바로 장착, 없으면 보관함으로
 - `InventoryUI`: 씬의 `HomeCanvas/HomeImage` 위에 코드로 칸을 만들어 쓴다 (씬에는 칸이 없다)
 - 싱글턴: `GameManager.instance`, `PlayerBehave.instance`, `SoundClips.instance`
@@ -147,6 +168,8 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - `DisplaySettings`: 전체화면·해상도(16:9)·수직동기화. 저장된 값이 있을 때만 적용한다
 - 연출 건너뛰기(Esc): `StartMengueTitle.SkipTitle()`, `GameClient.SkipIntro()`, `PlayerBehave.SkipBattleIntro()` + `BattleEffect.Skip()`
 - 대사 즉시 완성(클릭): `SkillUI.CompleteTyping()`, `StoreUI.CompleteTyping()`
+- 버튼 반응: `UiJuice` (마우스를 올리면 커지고 소리, 누르면 눌림). 씬이 열릴 때 모든 `Button` 에 붙는다 (`UiJuice.AttachAll`).
+  코드로 버튼을 만들면 `UiJuice.Attach(button)` 을 부른다
 - 볼륨(`SettingUI`): 8칸, 한 칸에 5dB. 0칸이면 완전히 끈다(-80dB). 칸 표시 값을 저장하고 시작할 때 믹서에 다시 적용한다
 - 상점 미리 보기: 버튼에 마우스를 올리면 사기 전의 효과가 말풍선에 나온다 (`StoreUI.UpgradeHint/SkillHint`). Shift+클릭은 스킬 가득 채우기
 - 상태창: Tab으로 접고 편다(저장됨). 장착 칸에 마우스를 올리면 아이템 설명. `StateUI.ShowInfo(text)`는 오른쪽 위 안내 문구
@@ -162,7 +185,11 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - `MainGame 씬 연결 맞추기`: 스크립트 사이의 참조, 프리팹, 전투 배경 재질 등을 씬에 연결하고 저장한다 (여러 번 실행해도 같다)
 - `밸런스 수치를 기본값으로`: `Assets/So`의 세 에셋을 코드에 적힌 기본값으로 되돌린다
 - `저장된 진행 상황 지우기`
-- 배치 모드에서는 `-executeMethod MengueSetup.RunAll` (위 두 가지를 함께 실행)
+- `UI 글씨 한 단계 작게 / 크게 (MainGame)`: MainGame 씬의 모든 UI 글씨 크기에 x0.86 (또는 그 반대)을 곱하고 저장한다.
+  **누를 때마다 한 단계씩 더 바뀐다** (여러 번 실행해도 같은 메뉴가 아니다). 전투 시작의 VS 글자는 빼고 바꾼다
+- 배치 모드에서는 `-executeMethod MengueSetup.RunAll` (위의 "씬 연결"과 "밸런스 기본값" 두 가지를 함께 실행)
+- "씬 연결"은 추가 효과음(`SoundClips._extraSound`)과, 코드로 만든 재질이 빌드에서도 나오게 하는 셰이더 목록
+  (`ProjectSettings/GraphicsSettings.asset` 의 Always Included Shaders 에 `Mengue/Particles/...`)도 맞춘다
 
 ## 밸런스
 공식은 `GameBalance.cs`, 처음 값·성장 값은 `MengueSetup.ApplyDefaultBalance()`가 원본이다. 아래는 요약.
@@ -172,8 +199,11 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 | 시작 | 돈 $30, 공격력 3, 체력 20, 방어력 3, 공격 스킬 10개, 회복 스킬 3개 |
 | 강화 (1단계마다) | 공격력 +2, 체력 +10, 방어력 +1, 돈가치 +1 |
 | 강화 값 | 공격·체력·방어 $10, 적 $15 에서 시작해 단계마다 x1.24 / 돈가치 $20 에서 x1.5 (최대 30단계) |
-| 일반 적 (Lv.L) | 체력 8+5L, 공격력 4+2L, 방어력 0.75L, 보상 $10 x 1.22^L |
-| 보스 (Lv.L) | 체력 20+7.5L, 공격력 6+2.3L, 방어력 2+0.75L, 보상 $80 x 1.22^L, 체력 1/3 아래에서 15% 회복(2번까지) |
+| 일반 적 (Lv.L) | 체력 10+6.5L, 공격력 5+2.4L, 방어력 0.75L, 보상 $10 x 1.22^L |
+| 보스 (Lv.L) | 체력 26+9.5L, 공격력 7+2.8L, 방어력 2+0.75L, 보상 $80 x 1.22^L, 체력 1/3 아래에서 15% 회복(2번까지) |
+| 패링 | 고리 0.8~1.35초(보스 x1.15 빠름). 닿기 0.09초 전부터 = 완벽(피해 0 + 반격 기회), 0.24초 전부터 = 막기(피해 50%), 그 밖 = 실패 |
+| 반격 | 완벽한 패링 뒤 0.6초, 앞뒤 0.13초 안에 누르면 내 기본 공격 피해의 60% (스킬을 쓰지 않는다) |
+| 필드의 적 | 순찰 0.6초/칸(보스 0.85), 추격 0.17초/칸(보스 0.26), 시야 4칸(보스 5), 발견 뒤 0.5초 움찔, 놓친 뒤 3초 더 쫓음 |
 | 피해 | 내 공격 = 공격력 − 적 방어력 (최소 공격력의 15%) / 적 공격 = 공격력 x 0.8~1.3 (보스 ~1.5) − 내 방어력 (최소 10%, 보스 15%) |
 | 스킬 | 가질 수 있는 수 14개(가방 24개). 회복 스킬 = 최대 체력의 40%, 상점 회복약 = 50% |
 | 값 (적 보상 기준) | 공격 스킬 6%, 회복 스킬 12%, 회복약 80% |
@@ -182,11 +212,15 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 | 도망 | 가진 돈의 1/3 (신속함 1/12) |
 
 수치를 바꾸면 `Tools/balance_sim.py`의 `class B`도 같이 맞추고 돌려 본다
-(`python Tools/balance_sim.py` → 클리어까지의 시간·전투 수. `SPEED=2`, `ITEMS=0`, `BOSS=0` 같은 인자로 플레이 성향을 바꾼다).
-확정 당시 결과: 아이템·보스를 활용하는 플레이어 기준 약 38분(전투 속도 x2에서 약 29분), 전투 38회 + 보스 6회.
+(`python Tools/balance_sim.py` → 클리어까지의 시간·전투 수. `SPEED=2`, `ITEMS=0`, `BOSS=0` 같은 인자로 플레이 성향을 바꾼다.
+패링 실력은 `PERFECT=0.3 GUARD=0.4 COUNTER=0.7`(완벽·막기·반격 성공률), 쫓기다 잡히는 비율은 `CAUGHT=0.3`).
+적이 패링을 전제로 약 20% 강해졌다. 확정 당시 결과: 보통 실력(완벽 30%, 막기 40%) 기준 약 36분(전투 속도 x2에서 약 27분),
+전투 43회 + 보스 6회. 패링을 전혀 하지 않으면 약 39분, 잘하면(완벽 60%) 약 32분.
 
 ## 알려진 한계
 - 이어하기는 집에서 시작한다 (동굴 안의 위치, 적, 코인은 저장하지 않는다)
+- `EnemyDataSO.enemyMoveDeley` 는 적이 걸음 수에 맞춰 움직이던 때의 값으로, 지금은 쓰이지 않는다 (간격은 `GameBalance.EnemyPatrolInterval`)
+- 예전 전투의 칼(`MoonSword`)과 그 연출은 쓰지 않는다. 오브젝트와 재질은 씬에 남아 있고, 시작할 때 `PlayerBehave` 가 끈다
 - 플레이어가 나타날 때의 번쩍임(`ActiveEffect`)은 재질 에셋의 색을 직접 바꾼다. 꺼질 때 끝난 값으로 되돌리지만,
   에디터가 강제로 종료되면 `Assets/Mat/Player2.mat`이 밝은 채로 남을 수 있다 (git으로 되돌리면 된다)
 - `Store/Store.cs`, `Enemy/BlockInformation.cs`의 일부 필드는 2022년 코드의 흔적으로, 지금은 쓰이지 않는다
