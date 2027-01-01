@@ -667,6 +667,72 @@ Shader "Mengue/Standard (Built-in Look)"
         }
 
         // ------------------------------------------------------------------
+        // 움직인 오브젝트의 모션 벡터 (MengueMotionBlur 가 읽는다). 식은 URP 의 ObjectMotionVectors.hlsl 과 같다.
+        // Built-in 에서는 엔진이 알아서 그려 주던 것이다. 움직이지 않은 오브젝트는 카메라 움직임만으로 계산된다
+        Pass
+        {
+            Name "MotionVectors"
+            Tags { "LightMode" = "MotionVectors" }
+
+            ColorMask RG
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex MotionVertex
+            #pragma fragment MotionFragment
+
+            #pragma shader_feature_local_fragment _ _ALPHATEST_ON _ALPHABLEND_ON _ALPHAPREMULTIPLY_ON
+            #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MotionVectorsCommon.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS  : POSITION;
+                float2 uv0         : TEXCOORD0;
+                float3 positionOld : TEXCOORD4;     // 스킨 메시의 직전 프레임 위치
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS                 : SV_POSITION;
+                float4 positionCSNoJitter         : POSITION_CS_NO_JITTER;
+                float4 previousPositionCSNoJitter : PREV_POSITION_CS_NO_JITTER;
+                float2 uv                         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings MotionVertex(Attributes v)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, mul(UNITY_MATRIX_M, v.positionOS));
+
+                float4 prevPos = (unity_MotionVectorsParams.x == 1) ? float4(v.positionOld, 1) : v.positionOS;
+                o.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, mul(UNITY_PREV_MATRIX_M, prevPos));
+                o.uv = TRANSFORM_TEX(v.uv0, _MainTex);
+                return o;
+            }
+
+            float4 MotionFragment(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+            #if defined(_ALPHATEST_ON)
+                clip(StdAlpha(i.uv) - _Cutoff);
+            #endif
+                return float4(CalcNdcMotionVectorFromCsPositions(i.positionCSNoJitter, i.previousPositionCSNoJitter), 0, 0);
+            }
+            ENDHLSL
+        }
+
+        // ------------------------------------------------------------------
         // 깊이 + 법선 텍스처용 (SSAO 같은 렌더러 기능을 켰을 때 쓰인다)
         Pass
         {
