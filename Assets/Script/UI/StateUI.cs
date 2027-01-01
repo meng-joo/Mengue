@@ -141,7 +141,7 @@ public class StateUI : MonoBehaviour
     private void OnCharacterUnlocked(int character)
     {
         ShowInfo($"새 캐릭터 해금!\n<color=#{ColorUtility.ToHtmlStringRGB(Characters.Color(character))}>{Characters.Name(character)}</color>");
-        if (SoundClips.instance != null) SoundClips.instance.PlayEffect(0, 1f, 1.5f);
+        SoundClips.Play(Sfx.Unlock);
     }
 
     private void Start()
@@ -351,7 +351,11 @@ public class StateUI : MonoBehaviour
         if (PauseMenu.IsOpen) return;
 
         // 인벤토리도 Tab 으로 닫힌다. 그쪽이 먼저 닫혀서 상태가 이미 바뀌었어도, 그 Tab 으로 이 창까지 여닫지는 않는다
-        if (Input.GetKeyDown(KeyCode.Tab) && CanOpen(state) && CanOpen(before)) TogglePanel();
+        if (Input.GetKeyDown(KeyCode.Tab) && CanOpen(state) && CanOpen(before))
+        {
+            TogglePanel();
+            SoundClips.Play(IsPanelOpen ? Sfx.Open : Sfx.Close);
+        }
 
         // 열려 있는 동안 값이 바뀌면 바로 반영한다
         if (IsPanelOpen && _shownKey != PanelKey()) UpdateStateText();
@@ -382,6 +386,7 @@ public class StateUI : MonoBehaviour
         if (PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE)
         {
             ShowInfo("전투 중에는 아이템을\n바꿔 낄 수 없다");
+            SoundClips.Play(Sfx.Denied);
             return;
         }
         if (PlayerBehave._playerState != PlayerBehave.PlayerState.IDLE || player._setting.IsTransitioning) return;
@@ -389,7 +394,6 @@ public class StateUI : MonoBehaviour
         InventoryUI inventory = player._storeUI.Inventory;
         if (inventory == null) return;
 
-        if (SoundClips.instance != null) SoundClips.instance.EffectSound(1);
         PlayerBehave._playerState = PlayerBehave.PlayerState.INEVENT;
         inventory.Open(() => PlayerBehave._playerState = PlayerBehave.PlayerState.IDLE);
     }

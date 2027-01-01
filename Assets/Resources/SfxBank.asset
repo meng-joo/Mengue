@@ -1,0 +1,484 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fa9481806e4e9d4fb4330a4a56bbf3c, type: 3}
+  m_Name: SfxBank
+  m_EditorClassIdentifier: Assembly-CSharp::SfxBank
+  entries:
+  - note: "\uB2E8\uCD94\uC5D0 \uB9C8\uC6B0\uC2A4\uB97C \uC62C\uB9BC, \uC120\uD0DD\uC9C0\uB97C \uC62E\uAE40"
+    sound: 0
+    clip: {fileID: 8300000, guid: 0994c12e202f342459a4212e7287f7e8, type: 3}
+    volume: 0.9
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uB2E8\uCD94\uB97C \uB204\uB984"
+    sound: 1
+    clip: {fileID: 8300000, guid: ffb159a21c8a04135a5616979c828fab, type: 3}
+    volume: 0.9
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uCC3D\uC774 \uC5F4\uB9BC (\uC815\uBCF4\uCC3D, \uC778\uBCA4\uD1A0\uB9AC, \uC0C1\uC810)"
+    sound: 2
+    clip: {fileID: 8300000, guid: 2c5292ba5cf254919a6b9e2b18e04f49, type: 3}
+    volume: 0.5
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uCC3D\uC774 \uB2EB\uD798"
+    sound: 3
+    clip: {fileID: 8300000, guid: 724131bc8a7f34041bb9f1701f0cb58d, type: 3}
+    volume: 1
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC548 \uB41C\uB2E4 (\uB3C8 \uBD80\uC871, \uC7A0\uAE40, \uAC00\uB4DD \uCC38)"
+    sound: 4
+    clip: {fileID: 8300000, guid: df729d213c4be44a9b55cd109f5cd4f9, type: 3}
+    volume: 0.9
+    pitch: 1
+    spread: 0
+    start: 0.03
+  - note: "\uCE90\uB9AD\uD130 \uCE74\uB4DC\uB97C \uB118\uAE40"
+    sound: 5
+    clip: {fileID: 8300000, guid: 6e8772b49f34d402a90016ed445d8a2f, type: 3}
+    volume: 1.05
+    pitch: 1
+    spread: 0.05
+    start: 0
+  - note: "\uC2A4\uD0AC\xB7\uD68C\uBCF5\uC57D\uC744 \uC0BC"
+    sound: 10
+    clip: {fileID: 8300000, guid: 79180f511d89441b9aa23ccae1992fe0, type: 3}
+    volume: 1.2
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uAC15\uD654\uB97C \uC0BC"
+    sound: 11
+    clip: {fileID: 8300000, guid: 7bd6b897eb5ca4b7d88a205c4a51640c, type: 3}
+    volume: 0.6
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC544\uC774\uD15C\uC744 \uB08C"
+    sound: 12
+    clip: {fileID: 8300000, guid: 38a17a92b9d9748c6a1e67972041b833, type: 3}
+    volume: 1
+    pitch: 1
+    spread: 0
+    start: 0.1
+  - note: "\uC544\uC774\uD15C\uC744 \uBE8C"
+    sound: 13
+    clip: {fileID: 8300000, guid: d8d04c6f80a1140db85ede568dab1f51, type: 3}
+    volume: 0.75
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC544\uC774\uD15C\uC744 \uC9D1\uC74C, \uBC14\uAFC0 \uAC83\uC744 \uACE0\uB984"
+    sound: 14
+    clip: {fileID: 8300000, guid: 29bde6326b4c34ad8a12da475f79b50a, type: 3}
+    volume: 0.6
+    pitch: 1.15
+    spread: 0
+    start: 0
+  - note: "\uBF51\uC740 \uC544\uC774\uD15C\uC758 \uC774\uB984\uC774 \uB098\uC634"
+    sound: 15
+    clip: {fileID: 8300000, guid: 52320e590bf774734a288886eba557ba, type: 3}
+    volume: 0.65
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uD55C \uCE78 \uAC78\uC74C"
+    sound: 20
+    clip: {fileID: 8300000, guid: 29bde6326b4c34ad8a12da475f79b50a, type: 3}
+    volume: 0.35
+    pitch: 1
+    spread: 0.1
+    start: 0
+  - note: "\uCF54\uC778\uC744 \uC8FC\uC6C0"
+    sound: 21
+    clip: {fileID: 8300000, guid: dd4080e18783f1c40b11602a0cbe7186, type: 3}
+    volume: 0.85
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uCF54\uC778\uC774 \uB098\uD0C0\uB0A8 (\uC9E4\uB791)"
+    sound: 22
+    clip: {fileID: 8300000, guid: 881e3f52c86c94f26a60718d35627cd8, type: 3}
+    volume: 0.8
+    pitch: 1
+    spread: 0.04
+    start: 0
+  - note: "\uC801\uC774 \uB098\uB97C \uBC1C\uACAC\uD568 (!)"
+    sound: 23
+    clip: {fileID: 8300000, guid: 89e6bc608da7b47d4914f3d9c2484e48, type: 3}
+    volume: 0.75
+    pitch: 1.45
+    spread: 0
+    start: 0
+  - note: "\uC9D1\uACFC \uB3D9\uAD74\uC744 \uC624\uAC10"
+    sound: 24
+    clip: {fileID: 8300000, guid: a0010a1a0c474473b81729eb770c485f, type: 3}
+    volume: 0.45
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC801\uACFC \uB9DE\uB2E5\uB728\uB9BC"
+    sound: 25
+    clip: {fileID: 8300000, guid: 4b4dd7245f6104c8c8eb07ccf6b386ed, type: 3}
+    volume: 1.75
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC0C1\uC790\uB97C \uC5F6"
+    sound: 26
+    clip: {fileID: 8300000, guid: d8d04c6f80a1140db85ede568dab1f51, type: 3}
+    volume: 0.95
+    pitch: 0.8
+    spread: 0
+    start: 0
+  - note: "\uD589\uC6B4 \uCE78\uC758 \uAE00\uC790\uAC00 \uB3CE"
+    sound: 27
+    clip: {fileID: 8300000, guid: b43d102aac6b145468dcaa94a5cccae1, type: 3}
+    volume: 0.6
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uB300\uBC15"
+    sound: 28
+    clip: {fileID: 8300000, guid: 52320e590bf774734a288886eba557ba, type: 3}
+    volume: 0.9
+    pitch: 1.1
+    spread: 0
+    start: 0
+  - note: "\uAF5D, \uBC18\uACA9\uC744 \uB193\uCE68"
+    sound: 29
+    clip: {fileID: 8300000, guid: 130a177e727814a2ea78a886ab72213d, type: 3}
+    volume: 0.75
+    pitch: 0.9
+    spread: 0
+    start: 0
+  - note: "\uB3C8\uC744 \uC783\uC74C"
+    sound: 30
+    clip: {fileID: 8300000, guid: 5fdb13d3756c84fecac96f5a2d124370, type: 3}
+    volume: 1.05
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC804\uD22C \uBC16\uC5D0\uC11C \uB2E4\uCE68"
+    sound: 31
+    clip: {fileID: 8300000, guid: 80e397195ea2940b69ee7bdbded856a5, type: 3}
+    volume: 1.75
+    pitch: 1.1
+    spread: 0
+    start: 0.08
+  - note: "\uC774\uBCA4\uD2B8 \uCE78, \uC758\uB8B0 \uAC8C\uC2DC\uD310\uC774 \uC5F4\uB9BC"
+    sound: 32
+    clip: {fileID: 8300000, guid: dc6614beca09347ec9b258f12d154bdd, type: 3}
+    volume: 0.85
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uBCF4\uC2A4 \uCE78\uC774 \uB098\uD0C0\uB0A8"
+    sound: 33
+    clip: {fileID: 8300000, guid: ff5f85da24bc943d1abdc5760a22bc81, type: 3}
+    volume: 2.4
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC758\uB8B0\uC758 \uC870\uAC74\uC744 \uCC44\uC6C0"
+    sound: 34
+    clip: {fileID: 8300000, guid: a0ca8964c08d54c5dbebf245bdc474ca, type: 3}
+    volume: 1.15
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC758\uB8B0\uC758 \uBCF4\uC0C1\uC744 \uBC1B\uC74C"
+    sound: 35
+    clip: {fileID: 8300000, guid: 52320e590bf774734a288886eba557ba, type: 3}
+    volume: 0.8
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uC0C8 \uCE90\uB9AD\uD130\xB7\uC0C8 \uCEE4\uB9E8\uB4DC\uAC00 \uC5F4\uB9BC"
+    sound: 36
+    clip: {fileID: 8300000, guid: 4e1ff8faed12a475eba9be0e46072269, type: 3}
+    volume: 0.7
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uB3C8\uC744 \uC5BB\uC74C (\uC0C1\uC790, \uD589\uC6B4, \uC774\uBCA4\uD2B8)"
+    sound: 37
+    clip: {fileID: 8300000, guid: 79180f511d89441b9aa23ccae1992fe0, type: 3}
+    volume: 1.3
+    pitch: 1.05
+    spread: 0
+    start: 0
+  - note: "\uC2A4\uD0AC\uC744 \uC5BB\uC74C"
+    sound: 38
+    clip: {fileID: 8300000, guid: 7bd6b897eb5ca4b7d88a205c4a51640c, type: 3}
+    volume: 0.65
+    pitch: 1.1
+    spread: 0
+    start: 0
+  - note: "VS \uD654\uBA74\uC5D0\uC11C \uBD80\uB52A\uCE68"
+    sound: 50
+    clip: {fileID: 8300000, guid: 79e6baad2fd414b82a6d49ce1568d2e5, type: 3}
+    volume: 1.65
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uB0B4 \uCC28\uB840\uAC00 \uB428"
+    sound: 51
+    clip: {fileID: 8300000, guid: cf6c0e7fbef9449c98a0cdb5ea0c4d9f, type: 3}
+    volume: 0.65
+    pitch: 1.2
+    spread: 0
+    start: 0
+  - note: "\uB6F0\uC5B4\uC624\uB984, \uD280\uC5B4 \uB098\uAC10"
+    sound: 52
+    clip: {fileID: 8300000, guid: fe0b1f9aeb45b41b089175aeeabd5d95, type: 3}
+    volume: 0.55
+    pitch: 1
+    spread: 0.04
+    start: 0.06
+  - note: "\uB0B4\uB824\uCC0D\uC74C"
+    sound: 53
+    clip: {fileID: 8300000, guid: 7bef0064f8567430cac22499c6b93d4f, type: 3}
+    volume: 2.05
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uB0B4\uAC00 \uB54C\uB9BC"
+    sound: 54
+    clip: {fileID: 8300000, guid: 3becec1909f194046945d85ac1077772, type: 3}
+    volume: 2.5
+    pitch: 1
+    spread: 0.06
+    start: 0.05
+  - note: "\uCE58\uBA85\uD0C0\xB7\uAC15\uD55C \uCEE4\uB9E8\uB4DC (\uB54C\uB9AC\uB294 \uC18C\uB9AC\uC640 \uD568\uAED8)"
+    sound: 55
+    clip: {fileID: 8300000, guid: 7e26c9daf4c32483b9c2790e662d3f1b, type: 3}
+    volume: 2.15
+    pitch: 1.25
+    spread: 0
+    start: 0
+  - note: "\uD68C\uBCF5"
+    sound: 56
+    clip: {fileID: 8300000, guid: 2667a0a008b044e218b63df62e2be749, type: 3}
+    volume: 0.7
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uCCA0\uBCBD \uC790\uC138"
+    sound: 57
+    clip: {fileID: 8300000, guid: 38a17a92b9d9748c6a1e67972041b833, type: 3}
+    volume: 1.15
+    pitch: 0.75
+    spread: 0
+    start: 0.1
+  - note: "\uBD84\uB178\xB7\uD3ED\uC8FC"
+    sound: 58
+    clip: {fileID: 8300000, guid: 4e1ff8faed12a475eba9be0e46072269, type: 3}
+    volume: 0.7
+    pitch: 0.8
+    spread: 0
+    start: 0
+  - note: "\uC801\uC774 \uACF5\uACA9\uC744 \uC900\uBE44\uD568"
+    sound: 59
+    clip: {fileID: 8300000, guid: 7e9ee6dc04a5d40d1a5dfc4beb9865e7, type: 3}
+    volume: 0.35
+    pitch: 0.6
+    spread: 0
+    start: 0
+  - note: "\uC801\uC774 \uB2EC\uB824\uB4E6"
+    sound: 60
+    clip: {fileID: 8300000, guid: d46323e22e74e46baa241cbf48c85671, type: 3}
+    volume: 0.6
+    pitch: 1
+    spread: 0.05
+    start: 0.05
+  - note: "\uC644\uBCBD\uD55C \uD328\uB9C1, \uCCA0\uBCBD\uC73C\uB85C \uBC1B\uC544 \uB0C4"
+    sound: 61
+    clip: {fileID: 8300000, guid: 35fbad8cdde724f11ba6481f1e64af71, type: 3}
+    volume: 0.95
+    pitch: 1
+    spread: 0
+    start: 0.09
+  - note: "\uB9C9\uC74C"
+    sound: 62
+    clip: {fileID: 8300000, guid: d8d04c6f80a1140db85ede568dab1f51, type: 3}
+    volume: 1.25
+    pitch: 1.35
+    spread: 0
+    start: 0
+  - note: "\uADF8\uB300\uB85C \uB9DE\uC74C"
+    sound: 63
+    clip: {fileID: 8300000, guid: 80e397195ea2940b69ee7bdbded856a5, type: 3}
+    volume: 2.1
+    pitch: 1
+    spread: 0.05
+    start: 0.08
+  - note: "\uBCF4\uC2A4\uC5D0\uAC8C \uADF8\uB300\uB85C \uB9DE\uC74C"
+    sound: 64
+    clip: {fileID: 8300000, guid: 7e26c9daf4c32483b9c2790e662d3f1b, type: 3}
+    volume: 2.45
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uD53C\uD568"
+    sound: 65
+    clip: {fileID: 8300000, guid: fe0b1f9aeb45b41b089175aeeabd5d95, type: 3}
+    volume: 0.6
+    pitch: 1.35
+    spread: 0
+    start: 0.06
+  - note: "\uBE44\uB217\uBC29\uC6B8\uC774 \uD130\uC9D0"
+    sound: 66
+    clip: {fileID: 8300000, guid: 2c5292ba5cf254919a6b9e2b18e04f49, type: 3}
+    volume: 0.8
+    pitch: 1.5
+    spread: 0
+    start: 0
+  - note: "\uC2E0\uC740 \uC8FD\uC9C0 \uC54A\uB294\uB2E4"
+    sound: 67
+    clip: {fileID: 8300000, guid: a0010a1a0c474473b81729eb770c485f, type: 3}
+    volume: 0.9
+    pitch: 0.85
+    spread: 0
+    start: 0
+  - note: "\uAC00\uC2DC\uC5D0 \uCC14\uB9BC"
+    sound: 68
+    clip: {fileID: 8300000, guid: 72127805eb2bc4e7fbf2e02eca266cfa, type: 3}
+    volume: 0.9
+    pitch: 1.2
+    spread: 0
+    start: 0
+  - note: "\uC801\uC774 \uB3C5\uC5D0 \uAC78\uB9BC (\uB9E5\uC774 \uD480\uB9BC)"
+    sound: 69
+    clip: {fileID: 8300000, guid: 724131bc8a7f34041bb9f1701f0cb58d, type: 3}
+    volume: 1.3
+    pitch: 0.7
+    spread: 0
+    start: 0
+  - note: "\uC801\uC774 \uC4F0\uB7EC\uC9D0 (\uD718\uC789 \uCFF5)"
+    sound: 70
+    clip: {fileID: 8300000, guid: a235d590ef2a04d1b85b61ef4c21337c, type: 3}
+    volume: 0.55
+    pitch: 1
+    spread: 0
+    start: 0.4
+  - note: "\uBCF4\uC2A4\uAC00 \uC4F0\uB7EC\uC9D0 (\uC801\uC774 \uC4F0\uB7EC\uC9C0\uB294 \uC18C\uB9AC\uC640 \uD568\uAED8)"
+    sound: 71
+    clip: {fileID: 8300000, guid: 7e26c9daf4c32483b9c2790e662d3f1b, type: 3}
+    volume: 2.5
+    pitch: 0.8
+    spread: 0
+    start: 0
+  - note: "\uC774\uACA8\uC11C \uB3C8\uC744 \uBC1B\uC74C"
+    sound: 72
+    clip: {fileID: 8300000, guid: 79180f511d89441b9aa23ccae1992fe0, type: 3}
+    volume: 1.35
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uB3C4\uB9DD\uCE68"
+    sound: 73
+    clip: {fileID: 8300000, guid: fe0b1f9aeb45b41b089175aeeabd5d95, type: 3}
+    volume: 0.65
+    pitch: 0.85
+    spread: 0
+    start: 0.05
+  - note: "\uB0B4\uAC00 \uC4F0\uB7EC\uC9D0"
+    sound: 74
+    clip: {fileID: 8300000, guid: a235d590ef2a04d1b85b61ef4c21337c, type: 3}
+    volume: 0.6
+    pitch: 0.9
+    spread: 0
+    start: 0
+  - note: "\uBAA8\uB4E0 \uAC83\uC744 \uC783\uC74C"
+    sound: 75
+    clip: {fileID: 8300000, guid: 5fdb13d3756c84fecac96f5a2d124370, type: 3}
+    volume: 1.4
+    pitch: 0.8
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uB538\uAE4D"
+    sound: 90
+    clip: {fileID: 8300000, guid: b43d102aac6b145468dcaa94a5cccae1, type: 3}
+    volume: 0.7
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uBD80\uD305 \uAE00\uC790\uAC00 \uCC0D\uD798, \uC904\uC744 \uC62E\uAE40"
+    sound: 91
+    clip: {fileID: 8300000, guid: 32d4b1811dda14a6cb9e059ee8ad17d2, type: 3}
+    volume: 0.85
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uBD80\uD305 \uC091"
+    sound: 92
+    clip: {fileID: 8300000, guid: 19f89c6e740e7447f9e12a8310d3e973, type: 3}
+    volume: 0.75
+    pitch: 2
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uC6B4\uC601\uCCB4\uC81C\uAC00 \uB738"
+    sound: 93
+    clip: {fileID: 8300000, guid: 7478151cf36724a7dada558f746c3633, type: 3}
+    volume: 0.6
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uC544\uC774\uCF58\uC774 \uB193\uC784, \uC81C\uBAA9 \uAE00\uC790\uAC00 \uCC0D\uD798"
+    sound: 94
+    clip: {fileID: 8300000, guid: 29bde6326b4c34ad8a12da475f79b50a, type: 3}
+    volume: 0.6
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uCC3D\uC774 \uC5F4\uB9BC"
+    sound: 95
+    clip: {fileID: 8300000, guid: 2c5292ba5cf254919a6b9e2b18e04f49, type: 3}
+    volume: 0.4
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uCC3D\uC774 \uB2EB\uD798"
+    sound: 96
+    clip: {fileID: 8300000, guid: 724131bc8a7f34041bb9f1701f0cb58d, type: 3}
+    volume: 0.8
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uCC3D\uC744 \uD0A4\uC6B0\uAC70\uB098 \uC904\uC784"
+    sound: 97
+    clip: {fileID: 8300000, guid: d46323e22e74e46baa241cbf48c85671, type: 3}
+    volume: 0.6
+    pitch: 1
+    spread: 0
+    start: 0.05
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uAC8C\uC784\uC744 \uC2DC\uC791\uD568"
+    sound: 98
+    clip: {fileID: 8300000, guid: cf6c0e7fbef9449c98a0cdb5ea0c4d9f, type: 3}
+    volume: 1.4
+    pitch: 1
+    spread: 0
+    start: 0
+  - note: "\uBC14\uD0D5\uD654\uBA74: \uCE90\uB9AD\uD130\uB97C \uACE8\uB77C \uC2DC\uC791\uD568"
+    sound: 99
+    clip: {fileID: 8300000, guid: cf6c0e7fbef9449c98a0cdb5ea0c4d9f, type: 3}
+    volume: 1
+    pitch: 1.15
+    spread: 0
+    start: 0

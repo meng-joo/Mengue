@@ -133,7 +133,7 @@ public class BattleMenu : MonoBehaviour
         items.onClick = new Button.ButtonClickedEvent();
         items.onClick.AddListener(() =>
         {
-            if (SoundClips.instance != null) SoundClips.instance.EffectSound(1);
+            SoundClips.Play(Sfx.Click);
             Show(Page.Items);
         });
 

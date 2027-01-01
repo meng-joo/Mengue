@@ -195,11 +195,7 @@ public class InventoryUI : MonoBehaviour
         Button closeButton = close.gameObject.AddComponent<Button>();
         closeButton.targetGraphic = close;
         UiJuice.Attach(closeButton);
-        closeButton.onClick.AddListener(() =>
-        {
-            SoundClips.instance.EffectSound(1);
-            Close();
-        });
+        closeButton.onClick.AddListener(Close);
         _ghost.transform.SetAsLastSibling();
     }
 
@@ -253,6 +249,7 @@ public class InventoryUI : MonoBehaviour
         _selected = -1;
         _hovered = null;
         IsShown = true;
+        SoundClips.Play(Sfx.Open);
         _dim.SetActive(true);
         gameObject.SetActive(true);
         Refresh();
@@ -265,6 +262,7 @@ public class InventoryUI : MonoBehaviour
     public void Close()
     {
         StopDrag();
+        if (IsShown) SoundClips.Play(Sfx.Close);
         IsShown = false;
         transform.DOKill();
         transform.localScale = Vector3.one;
@@ -318,7 +316,7 @@ public class InventoryUI : MonoBehaviour
         {
             if (_selected < 0 && item < 0) return;
             run.equipped[slot.Index] = _selected;       // 골라 둔 것이 없으면 -1: 뺀다
-            Apply();
+            Apply(_selected >= 0);
             return;
         }
 
@@ -327,20 +325,20 @@ public class InventoryUI : MonoBehaviour
         if (free >= 0)
         {
             run.equipped[free] = item;
-            Apply();
+            Apply(true);
             return;
         }
 
         // 빈 칸이 없으면 골라 두고, 바꿀 장착 칸을 누르게 한다
-        SoundClips.instance.EffectSound(1);
+        SoundClips.Play(Sfx.Pick);
         _selected = _selected == item ? -1 : item;
         Refresh();
     }
 
     // 장착이 바뀌었다: 능력치를 다시 계산하고 화면들을 맞춘다
-    private void Apply()
+    private void Apply(bool equipped)
     {
-        SoundClips.instance.EffectSound(1);
+        SoundClips.Play(equipped ? Sfx.Equip : Sfx.Unequip);
         _selected = -1;
         if (PlayerBehave.instance != null) PlayerBehave.instance.PassiveApply();
         else GameManager.Recalculate();
@@ -361,7 +359,7 @@ public class InventoryUI : MonoBehaviour
         _selected = -1;
         _ghost.sprite = _gacha.items[item].passiveImage;
         _ghost.gameObject.SetActive(true);
-        if (SoundClips.instance != null) SoundClips.instance.PlayExtra(1, 1, 0.5f, 1.4f);
+        SoundClips.Play(Sfx.Pick);
         Drag(eventData);
         Refresh();
     }
@@ -397,12 +395,12 @@ public class InventoryUI : MonoBehaviour
         {
             if (from.Equip) equipped[from.Index] = equipped[target.Index];      // 장착 칸끼리는 자리를 바꾼다
             equipped[target.Index] = item;
-            Apply();
+            Apply(true);
         }
         else if (from.Equip && toStorage)
         {
             equipped[from.Index] = -1;
-            Apply();
+            Apply(false);
         }
         else Refresh();     // 엉뚱한 곳에 놓았다: 제자리로
     }

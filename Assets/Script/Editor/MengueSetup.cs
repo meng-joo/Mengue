@@ -22,14 +22,6 @@ public static class MengueSetup
     private const string BossPrefabPath = "Assets/Prefab/Boss.prefab";
     private const string BattleSkyboxPath = "Assets/Mat/SkyBox.mat";
 
-    /// <summary>SoundClips._extraSound 에 넣는 효과음. 순서가 곧 번호다 (0: 점프, 1: 딸깍, 2: 삑).</summary>
-    private static readonly string[] ExtraSoundPaths =
-    {
-        "Assets/Sound/Effect/jump.wav",
-        "Assets/Sound/Effect/click (1).wav",
-        "Assets/Sound/Effect/blipSelect.wav",
-    };
-
     /// <summary>
     /// 코드가 실행 중에 재질을 만들어 쓰는 셰이더 (Fx). 씬의 어떤 재질도 쓰지 않는 조합(소프트 파티클 끔)이
     /// 빌드에서 빠지지 않도록 "Always Included Shaders" 에 넣는다.
@@ -123,6 +115,7 @@ public static class MengueSetup
     public static void RunAll()
     {
         ApplyDefaultBalance();
+        SfxBankEditor.Fill(false);
         bool ok = ConnectScene();
         EditorApplication.Exit(ok ? 0 : 1);
     }
@@ -246,10 +239,6 @@ public static class MengueSetup
         BattleCamera battleCamera = Find<BattleCamera>();
         Material battleSkybox = AssetDatabase.LoadAssetAtPath<Material>(BattleSkyboxPath);
         if (battleCamera != null && battleSkybox != null) SetReference(battleCamera, "battleSkybox", battleSkybox);
-
-        // 추가 효과음 (점프, 딸깍, 삑)
-        SoundClips soundClips = Find<SoundClips>();
-        if (soundClips != null) SetReferenceArray(soundClips, "_extraSound", ExtraSoundPaths);
 
         // 꺼져 있던 매니저 오브젝트 (VS 연출, 효과음)
         Activate(scene, "Manager/EffectManager");
@@ -435,39 +424,6 @@ public static class MengueSetup
         if (property.objectReferenceValue == value) return;
 
         property.objectReferenceValue = value;
-        serialized.ApplyModifiedPropertiesWithoutUndo();
-        _changes++;
-    }
-
-    // 에셋 경로 여러 개를 배열 필드에 순서대로 넣는다
-    private static void SetReferenceArray(Object target, string field, string[] paths)
-    {
-        SerializedObject serialized = new SerializedObject(target);
-        SerializedProperty property = serialized.FindProperty(field);
-        if (property == null || !property.isArray)
-        {
-            Debug.LogError("[Mengue] " + target.GetType().Name + " 에 " + field + " 배열이 없습니다.");
-            return;
-        }
-
-        bool changed = property.arraySize != paths.Length;
-        property.arraySize = paths.Length;
-        for (int i = 0; i < paths.Length; i++)
-        {
-            Object asset = AssetDatabase.LoadAssetAtPath<Object>(paths[i]);
-            if (asset == null)
-            {
-                Debug.LogError("[Mengue] " + paths[i] + " 를 찾지 못했습니다.");
-                continue;
-            }
-
-            SerializedProperty element = property.GetArrayElementAtIndex(i);
-            if (element.objectReferenceValue == asset) continue;
-            element.objectReferenceValue = asset;
-            changed = true;
-        }
-
-        if (!changed) return;
         serialized.ApplyModifiedPropertiesWithoutUndo();
         _changes++;
     }

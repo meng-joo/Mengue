@@ -10,10 +10,8 @@ public class SoundClips : MonoBehaviour
     [SerializeField] public AudioClip _fightingBossSound;
     [SerializeField] public AudioClip _StoreSound;
 
+    [Tooltip("2022년의 효과음. 지금은 쓰지 않는다 (효과음은 Assets/Resources/SfxBank 의 표에서 고른다)")]
     [SerializeField] public AudioClip[] _effectSound;
-
-    [Tooltip("추가 효과음 (MengueSetup 이 연결한다). 0: 점프, 1: 딸깍, 2: 삑. 비어 있으면 _effectSound 로 대신한다")]
-    [SerializeField] public AudioClip[] _extraSound;
 
     private AudioSource _audioSource;
 
@@ -128,38 +126,27 @@ public class SoundClips : MonoBehaviour
         }
     }
 
-    public void EffectSound(int i)
-    {
-        _effectAudio.clip = _effectSound[i];
-
-        _effectAudio.Play();
-    }
-
-    #region 겹쳐서 나는 효과음
-    // EffectSound 는 소리 하나를 바꿔 끼우는 방식이라 앞의 소리가 끊긴다.
-    // 타격·패링처럼 잇달아 나는 소리는 아래 메서드로 겹쳐서 낸다 (높낮이와 크기도 조절할 수 있다).
-    private const int VoiceCount = 4;
+    #region 효과음
+    private const int VoiceCount = 8;       // 한꺼번에 겹쳐 날 수 있는 소리의 수
     private AudioSource[] _voices;
     private int _nextVoice;
 
-    /// <summary>_effectSound[i] 를 다른 소리를 끊지 않고 낸다.</summary>
-    public void PlayEffect(int i, float volume = 1f, float pitch = 1f)
+    /// <summary>
+    /// 효과음을 낸다. 앞의 소리를 끊지 않고 겹쳐서 난다. 무슨 소리가 얼마나 크게 나는지는 효과음 표(SfxBank)에 있고,
+    /// volume 과 pitch 는 그 값에 곱한다. 게임 씬이 아니면 아무 일도 하지 않는다 (바탕화면의 소리는 RetroDesktop 이 낸다).
+    /// </summary>
+    public static void Play(Sfx sound, float volume = 1f, float pitch = 1f)
     {
-        if (_effectSound == null || i < 0 || i >= _effectSound.Length) return;
-        PlayClip(_effectSound[i], volume, pitch);
+        if (instance != null) instance.PlaySfx(sound, volume, pitch);
     }
 
-    /// <summary>_extraSound[i] 를 낸다. 연결돼 있지 않으면 대신 _effectSound[fallback] 을 낸다.</summary>
-    public void PlayExtra(int i, int fallback, float volume = 1f, float pitch = 1f)
+    private void PlaySfx(Sfx sound, float volume, float pitch)
     {
-        if (_extraSound != null && i >= 0 && i < _extraSound.Length && _extraSound[i] != null) PlayClip(_extraSound[i], volume, pitch);
-        else PlayEffect(fallback, volume, pitch);
-    }
-
-    private void PlayClip(AudioClip clip, float volume, float pitch)
-    {
-        if (clip == null || _effectAudio == null) return;
+        if (_effectAudio == null) return;
         if (AudioListener.pause) return;        // 멈춘 동안 낸 소리는 메뉴를 닫는 순간 한꺼번에 난다
+
+        SfxBank.Entry entry = SfxBank.Find(sound);
+        if (entry == null) return;
 
         if (_voices == null)
         {
@@ -174,24 +161,13 @@ public class SoundClips : MonoBehaviour
             }
         }
 
-        AudioSource source = _voices[_nextVoice];
-        _nextVoice = (_nextVoice + 1) % VoiceCount;
-        source.pitch = pitch;
-        source.volume = _effectAudio.volume * volume;
-        source.clip = clip;
-        source.Play();
+        entry.PlayOn(SfxBank.FreeVoice(_voices, ref _nextVoice), _effectAudio.volume * volume, pitch);
     }
 
-    /// <summary>적이 플레이어를 발견했을 때.</summary>
-    public void EnemyNoticeSound()
+    /// <summary>씬의 단추가 부른다 (번호는 2022년 것이고 모두 1: 딸깍).</summary>
+    public void EffectSound(int i)
     {
-        PlayEffect(6, 0.8f, 1.25f);
-    }
-
-    /// <summary>버튼 위에 마우스를 올렸을 때.</summary>
-    public void HoverSound()
-    {
-        PlayExtra(2, 1, 0.25f, 1.5f);
+        Play(Sfx.Click);
     }
     #endregion
 
@@ -203,7 +179,7 @@ public class SoundClips : MonoBehaviour
     private Coroutine _sampleRoutine;
 
     /// <summary>
-    /// 바꾼 크기로 잠깐 들려준다. 배경음은 듣고 있던 음악을 멈춘 자리부터, 효과음은 코인 소리.
+    /// 바꾼 크기로 잠깐 들려준다. 배경음은 듣고 있던 음악을 멈춘 자리부터, 효과음은 코인을 줍는 소리.
     /// 메뉴가 열려 있는 동안에는 모든 소리가 멈춰 있어서(AudioListener.pause) 멈추지 않는 소리를 따로 쓴다.
     /// </summary>
     public void PlaySample(int kind)
@@ -233,8 +209,9 @@ public class SoundClips : MonoBehaviour
         yield return new WaitForSecondsRealtime(SampleDelay);
 
         AudioSource from = music ? _audioSource : _effectAudio;
-        AudioClip clip = music ? _audioSource.clip : _effectSound[0];
-        _sample.volume = from.volume;
+        SfxBank.Entry coin = music ? null : SfxBank.Find(Sfx.Coin);
+        AudioClip clip = music ? _audioSource.clip : (coin != null ? coin.clip : null);
+        _sample.volume = from.volume * (coin != null ? coin.volume : 1f);
 
         // 음악은 들려주던 중이면 처음부터 다시 틀지 않는다 (크기만 달라진다)
         if (!music || !_sample.isPlaying || _sample.clip != clip)
@@ -266,10 +243,5 @@ public class SoundClips : MonoBehaviour
     {
         CancelBgm();
         _audioSource.Pause();
-    }
-
-    public void MoveSound()
-    {
-        _moveAudio.Play();
     }
 }

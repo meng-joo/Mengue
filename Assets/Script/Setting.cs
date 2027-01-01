@@ -442,6 +442,7 @@ public class Setting : MonoBehaviour
     private const float CoinHop = 0.75f;
     private const float FloorTop = 0.05f;
     private const float CoinHearNear = 7f;      // 이 안에서 나온 코인은 제 소리로, 멀수록 작게 들린다
+    private const float CoinSecondRing = 0.075f;    // "짤" 과 "랑" 사이
     private const float CoinHearFar = 13f;      // 화면 밖의 코인은 들리지 않는다
 
     // 코인이 놓여 있을 때의 높이. 작은 코인도 바닥에 묻히지 않게, 바닥 위로 나오는 두께를 크기에 맞춘다
@@ -468,10 +469,12 @@ public class Setting : MonoBehaviour
             .Insert(0f, target.DOScale(coin.transform.localScale * scale, CoinPopTime).SetEase(Ease.OutQuad))
             .Insert(0f, target.DORotate(new Vector3(360f, 180f, 0f), CoinPopTime, RotateMode.FastBeyond360).SetEase(Ease.Linear));
 
-        if (player == null || SoundClips.instance == null) return;
+        if (player == null) return;
         float distance = Vector2.Distance(new Vector2(at.x, at.z), new Vector2(player.GridX, player.GridZ));
         float volume = Mathf.InverseLerp(CoinHearFar, CoinHearNear, distance);
-        if (volume > 0f) SoundClips.instance.PlayEffect(0, volume * 0.45f, 1.3f);
+        if (volume <= 0f) return;
+        SoundClips.Play(Sfx.CoinAppear, volume);
+        DOVirtual.DelayedCall(CoinSecondRing, () => SoundClips.Play(Sfx.CoinAppear, volume, 1.19f)).SetLink(target.gameObject);
     }
 
     // 놓여 있는 코인의 크기를 지금의 값에 맞춘다 (돈가치나 적이 강해지면 코인 하나의 값이 오른다)

@@ -90,7 +90,7 @@ public class BattleEffect : MonoBehaviour
         seq.Join(foe.DOLocalMoveX(638f, SlamTime).SetEase(Ease.OutBack));
         seq.Join(v.DOLocalMoveX(-50f, SlamTime).SetEase(Ease.OutBack));
         seq.Join(s.DOLocalMoveX(73f, SlamTime).SetEase(Ease.OutBack));
-        seq.AppendCallback(() => { if (!_skipping) SoundClips.instance.EffectSound(5); });
+        seq.AppendCallback(() => { if (!_skipping) SoundClips.Play(Sfx.VsClash); });
         seq.Append(me.DOShakePosition(0.18f, 40f, 60));
         seq.Join(foe.DOShakePosition(0.18f, 40f, 60));
         seq.Join(v.DOShakePosition(0.18f, 60f, 60));

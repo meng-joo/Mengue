@@ -89,12 +89,14 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 - `Assets/Shader/` — Built-in 때와 같은 화면을 내기 위한 전용 셰이더
 - `Assets/Prefab/`, `Assets/Mat/`, `Assets/Font/`, `Assets/Sound/`, `Assets/Image/` — 직접 만든 에셋
 - `Assets/Resources/PixelFx/` — 픽셀 이펙트의 프레임 띠 14장 + `NOTICE.txt` (출처와 MIT 라이선스 글. **게임을 배포할 때 함께 나가야 한다**)
+- `Assets/Resources/SfxBank.asset` — 효과음 표. 소리 이름마다 어떤 클립을 얼마나 크게 낼지 정해 둔다 (인스펙터에서 ▶ 로 들어 보고 바꿔 끼운다)
 - `기획/MENGUE_기획표.xlsx` — 사용자가 채우는 표 (그릴 것, 캐릭터, 아이템, 스킬, 적, 이벤트). 노란 칸이 사용자의 글이고 회색 칸은 만들 때의 게임 내용이다.
   읽을 때는 openpyxl 로 읽고, 사용자가 쓴 칸을 덮어쓰지 않는다. 그림은 `기획/그림/` 에 표의 파일 이름으로 들어온다
 - `Tools/balance_sim.py` — 밸런스 시뮬레이터 (Unity와 무관한 파이썬 스크립트)
 - `Tools/pixelfx_build.py`, `pixelfx_clips.py` — 받은 이펙트 그림을 게임용 띠로 깎는 도구 (Pillow 필요. 쓰는 법은 파일 머리말)
 - 수정 금지(에셋 스토어 원본): `48 Particle Effect Pack`, `DavePixel`, `DinV`, `Hovl Studio`, `SimpleFX`,
-  `Travis Game Assets`, `TextMesh Pro`, `Plugins/Demigiant`
+  `Travis Game Assets`, `TextMesh Pro`, `Plugins/Demigiant`,
+  `Casual Game Sounds U6` (효과음 50개. Dustyroom 의 FREE Casual Game SFX Pack, CC0 — 함께 배포해도 되고 출처 표시도 의무가 아니다. `license.pdf`)
 
 ## 렌더링 (URP)
 Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Lit` 등)을 그대로 쓰면 Gamma 색 공간에서 밝기가 크게 달라진다
@@ -252,7 +254,15 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - 싱글턴: `GameManager.instance`, `PlayerBehave.instance`, `SoundClips.instance`
 - **문자열 코루틴에 의존하는 곳**: `"WriteText"`(SkillUI), `"ShowStoreBehave"`(StoreUI), `"SpawnCoin"`(Setting).
   `StopCoroutine("이름")`으로 멈추는 것이 로직의 일부이므로 메서드 이름을 바꾸지 않는다
-- 배경음은 `SoundClips.PlayFieldBgm()` / `PlayStoreBgm()` / `PlayBattleBgm()` / `PlayBossBattleBgm()`으로만 바꾼다
+- 배경음은 `SoundClips.PlayFieldBgm()` / `PlayStoreBgm()` / `PlayBattleBgm()` / `PlayBossBattleBgm()`으로만 바꾼다.
+  음악은 사용자가 직접 만든다 (2027-01). 뽑기의 두구두구(`_backgroundSound[4]` 좋은 등급, `[5]` 보통)도 음악 쪽이다
+- **효과음은 `SoundClips.Play(Sfx.이름)` 으로만 낸다** (정적 메서드. 뒤의 두 값은 표의 크기·높이에 곱한다). 게임 씬이 아니거나 멈춰 있으면 아무 일도 하지 않는다.
+  무슨 소리가 나는지는 코드가 아니라 효과음 표(`SfxBank`)에 있다: 클립, 크기, 높이, 높이의 흔들림, 앞을 건너뛰는 시간(타격에 맞추려고)
+  - 바탕화면의 소리(번호 90 이상)는 `RetroDesktop.PlaySound` 가 낸다. 믹서를 거치지 않고, 게임이 멈춰 있어도 난다.
+    **로딩창이 덮이는 순간의 소리는 이쪽으로 낸다** (`Sfx.Confirm`. `SoundClips` 로 내면 로딩이 끝난 뒤에야 나머지가 들린다)
+  - 소리를 늘리려면: `Sfx` 에 이름을 더하고(이미 있는 번호는 표에 저장돼 있으니 바꾸지 않는다) → `SfxBankEditor.Defaults` 에 한 줄 → `SfxBankEditor.Fill(false)` (`MengueSetup.RunAll` 이 부른다. 표에 없는 것만 채운다) → 부를 곳에서 `Play`
+  - 표의 크기는 귀에 들리는 세기(A 가중)를 재서 맞춘 값이다. 게임 안의 기준 크기는 씬의 `_effectAudio.volume`(0.16), 바탕화면은 `RetroDesktop.SoundVolume`(0.4)
+  - 씬의 단추 20여 개는 `SoundClips.EffectSound(1)` 을 부른다. 번호와 상관없이 `Sfx.Click` 이 난다
 - 대기는 `Waits.Seconds(x)` (WaitForSeconds 캐시). "한 프레임에 한 칸"씩 진행하는 연출은 `Pace`로 60프레임 속도에 고정돼 있다
 - DOTween 트윈에는 `SetLink(gameObject)`를 붙인다 (오브젝트가 사라지면 트윈도 정리되게)
 - 전투 화면의 배경 하늘은 `BattleCamera.battleSkybox`(`Assets/Mat/SkyBox`)를 그 카메라에만 씌운 것이다. 보스전은 더 붉고 밝다
@@ -277,7 +287,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - `DisplaySettings`: 모니터의 전체화면·해상도(16:9)·수직동기화. 저장된 값이 있을 때만 적용한다. 게임 창을 화면 가득 키우는 것(`GamePrefs.GameFull`, □·F11)과는 다른 것이다
 - `SoundSettings`: 배경음·효과음 크기. 8칸, 한 칸에 5dB, 0칸이면 완전히 끈다(-80dB). 설정 창이 쓰고, 바꿀 때마다 저장한다. MainGame 의 소리는 믹서로(`SettingUI.Start` 가 믹서를 넘긴다), 믹서를 거치지 않는 Start 씬의 소리는 `Gain` 을 곱해서 맞춘다.
   일시정지 중에는 소리가 모두 멈춰 있어서, 바꾼 크기는 멈추지 않는 소리를 따로 내서 들려준다 (`SoundClips.PlaySample`, 시작 화면은 `RetroDesktop.PlaySample`).
-  일시정지 중에 보통 소리를 `Play` 하면 메뉴를 닫는 순간 한꺼번에 난다
+  일시정지 중에 보통 소리를 내면 메뉴를 닫는 순간 한꺼번에 나므로 `SoundClips.Play` 는 멈춘 동안의 것을 버린다
 - 바탕화면(`RetroDesktop`, `__RetroDesktop`): 처음 열린 씬에서 만들어지고 **씬이 바뀌어도 사라지지 않는다** (DontDestroyOnLoad). 그래서 `RetroDesktop.Instance` 는 늘 있다.
   게임이 돌고 있는지는 `IsRunning`, 게임이 키보드·마우스를 받는지는 `IsPlaying`, 게임이 화면을 가득 채워 바탕화면이 안 보이는지는 `IsCovered` 로 본다
   - 씬의 흐름은 그대로다: `SceneManager.LoadScene` 으로 씬이 바뀌면 `OnSceneLoaded` 가 새 씬의 카메라를 게임 창에 잇는다 (`EnterGame`), Start 로 돌아오면 바탕화면으로 (`EnterStart`)
@@ -356,11 +366,12 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - `밸런스 수치를 기본값으로`: `Assets/So`의 세 에셋을 코드에 적힌 기본값으로 되돌린다
 - `저장된 진행 상황 지우기`: 한 판의 저장만 지운다 (캐릭터 해금·숙련은 남는다)
 - `캐릭터와 커맨드 모두 열기 (시험용)`, `캐릭터 기록 지우기`: 캐릭터 7명을 바로 시험해 볼 때 쓴다 (`Profile`. 에디터에만 있다)
+- `효과음 표를 기본값으로`: `Assets/Resources/SfxBank.asset` 을 처음 고른 소리와 크기로 되돌린다 (직접 바꿔 끼운 것이 사라지므로 묻는다). `SfxBankEditor.cs` 에 있다
 - `UI 그림의 픽셀 크기 맞추기 (PPU 64)`: `Assets/Image` 의 그림을 모두 Pixels Per Unit 64 로 맞춘다 (여러 번 실행해도 같다)
 - `UI 글씨 한 단계 작게 / 크게 (MainGame)`: MainGame 씬의 모든 UI 글씨 크기에 x0.86 (또는 그 반대)을 곱하고 저장한다 (상점·뽑기·전투 메뉴·정보창·인벤토리의 글씨는 코드가 정하므로 바뀌지 않는다).
   **누를 때마다 한 단계씩 더 바뀐다** (여러 번 실행해도 같은 메뉴가 아니다). 전투 시작의 VS 글자는 빼고 바꾼다
-- 배치 모드에서는 `-executeMethod MengueSetup.RunAll` (위의 "씬 연결"과 "밸런스 기본값" 두 가지를 함께 실행)
-- "씬 연결"은 추가 효과음(`SoundClips._extraSound`)과, 코드로 만든 재질이 빌드에서도 나오게 하는 셰이더 목록
+- 배치 모드에서는 `-executeMethod MengueSetup.RunAll` (위의 "씬 연결"과 "밸런스 기본값"을 함께 실행하고, 효과음 표에 없는 줄을 채운다)
+- "씬 연결"은 코드로 만든 재질이 빌드에서도 나오게 하는 셰이더 목록
   (`ProjectSettings/GraphicsSettings.asset` 의 Always Included Shaders 에 `Mengue/Particles/...`)도 맞춘다
 
 ## 밸런스
@@ -417,7 +428,8 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 
 ## 알려진 한계
 - 이어하기는 집에서 시작한다 (동굴 안의 위치, 적, 코인, 특수 칸, 위험도, 콤보는 저장하지 않는다. 의뢰와 캐릭터는 저장한다)
-- 2022년의 시작 화면(`StartMengueTitle`, `GameClient` 등)은 씬과 코드에 남아 있지만 실행되지 않는다 (`RetroDesktop` 이 소리만 빌려 쓴다)
+- 2022년의 시작 화면(`StartMengueTitle`, `GameClient` 등)은 씬과 코드에 남아 있지만 실행되지 않는다
+- 2022년의 효과음 배열(`SoundClips._effectSound`)과 소리 하나(`_moveAudio`)는 씬에 연결된 채 남아 있지만 쓰지 않는다. 그때의 소리 중 코인을 줍는 소리만 효과음 표로 옮겨 쓴다
 - 16:9 보다 넓은 화면(21:9 등)에서는 비네트(2022년 값 그대로)가 양옆을 어둡게 해서 시작 화면의 아이콘이 잘 보이지 않는다.
   게임은 16:9 그대로 나오고 남는 양옆은 검다
 - 게임 창의 크기는 바꿀 수 없다 (옮기기와 화면 가득만). 게임의 그림은 화면 안에만 그릴 수 있어서 이 창은 화면 밖으로 끌리지 않는다

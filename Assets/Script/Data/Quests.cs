@@ -110,7 +110,7 @@ public static class Quests
         if (player == null || player._stateUI == null) return;
 
         player._stateUI.ShowInfo("의뢰 완료!\n집의 게시판에서 보상");
-        if (SoundClips.instance != null) SoundClips.instance.PlayEffect(0, 0.8f, 1.35f);
+        SoundClips.Play(Sfx.QuestDone);
     }
 
     /// <summary>의뢰의 내용. 예: "적 5마리 처치"</summary>

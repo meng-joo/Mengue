@@ -145,7 +145,7 @@ public class ChoicePanel : MonoBehaviour
         _box.DOKill();
         _box.localScale = Vector3.one * 0.86f;
         _box.DOScale(1f, 0.22f).SetEase(Ease.OutBack).SetLink(gameObject);
-        if (SoundClips.instance != null) SoundClips.instance.HoverSound();
+        SoundClips.Play(Sfx.EventOpen);
     }
 
     private void Show(string body, string[] choices)
@@ -210,7 +210,7 @@ public class ChoicePanel : MonoBehaviour
 
         _selected = (_selected + step + _count) % _count;
         Highlight();
-        if (SoundClips.instance != null) SoundClips.instance.HoverSound();
+        SoundClips.Play(Sfx.Hover);
     }
 
     /// <summary>선택지를 고른다 (버튼 클릭, 키).</summary>
@@ -218,6 +218,7 @@ public class ChoicePanel : MonoBehaviour
     {
         if (!IsOpen || index < 0 || index >= _count) return;
 
+        SoundClips.Play(Sfx.Click);
         if (_showingResult || _onPick == null)
         {
             Close();

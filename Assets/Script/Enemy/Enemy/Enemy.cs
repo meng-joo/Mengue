@@ -271,7 +271,7 @@ public abstract class Enemy : MonoBehaviour
         _sight.ShowMark("!", new Color(1f, 0.85f, 0.2f, 1f));
 
         Hop(0.35f, 0.3f);
-        SoundClips.instance.EnemyNoticeSound();
+        SoundClips.Play(Sfx.Notice);
     }
 
     private void GiveUp()

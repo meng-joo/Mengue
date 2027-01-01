@@ -93,8 +93,10 @@ public class RetroDesktop : MonoBehaviour
     private RectTransform _desktop, _windowLayer, _taskbar, _startMenu, _boot, _splash;
     private TextMeshProUGUI _clock, _bootText;
     private readonly List<GameObject> _splashBlocks = new List<GameObject>();
-    private AudioSource _tick, _thud;
-    private float _tickVolume = 1f, _thudVolume = 1f;       // 씬에서 정해 둔 크기. 낼 때마다 설정한 크기를 곱한다
+    private const int VoiceCount = 4;
+    private const float SoundVolume = 0.4f;     // 이 화면에는 음악이 없어서 게임 안의 효과음(0.16)보다 조금 크게 낸다
+    private AudioSource[] _voices;
+    private int _nextVoice;
     private Action _hover;      // 마우스가 올라가 있는 줄을 고르는 일
     private int _shownMinute = -1;
 
@@ -356,14 +358,9 @@ public class RetroDesktop : MonoBehaviour
         for (int i = _windows.Count - 1; i >= 0; i--) if (_windows[i].overGame) Remove(_windows[i]);
     }
 
-    // 2022년의 시작 화면(작업 표시줄, 제목 글자, 게임 창, 배경 그림)은 끈다. 소리 둘(글자 찍는 소리, 쿵 소리)만 빌려 쓴다
+    // 2022년의 시작 화면(작업 표시줄, 제목 글자, 게임 창, 배경 그림)은 끈다
     private void QuietOldStart(Scene scene)
     {
-        StartMengueTitle oldTitle = FindAnyObjectByType<StartMengueTitle>(FindObjectsInactive.Include);
-        GameClient oldClient = FindAnyObjectByType<GameClient>(FindObjectsInactive.Include);
-        if (_thud == null && oldTitle != null) _thud = Borrow(oldTitle._audio, out _thudVolume);
-        if (_tick == null && oldClient != null) _tick = Borrow(oldClient._audio, out _tickVolume);
-
         GameObject[] roots = scene.GetRootGameObjects();
         for (int i = 0; i < roots.Length; i++)
         {
@@ -372,24 +369,6 @@ public class RetroDesktop : MonoBehaviour
             Camera view = roots[i].GetComponent<Camera>();
             if (view != null) view.enabled = false;
         }
-    }
-
-    // 씬의 소리는 씬과 함께 사라지므로 한 벌 옮겨 둔다.
-    // 게임을 멈추면 모든 소리가 멈춘다. 이 둘은 그동안에도 들려야 한다 (창을 여닫는 소리, 크기를 바꿀 때의 소리)
-    private AudioSource Borrow(AudioSource from, out float volume)
-    {
-        volume = 1f;
-        if (from == null) return null;
-
-        AudioSource own = gameObject.AddComponent<AudioSource>();
-        own.playOnAwake = false;
-        own.clip = from.clip;
-        own.pitch = from.pitch;
-        own.priority = from.priority;
-        own.spatialBlend = 0f;
-        own.ignoreListenerPause = true;
-        volume = from.volume;
-        return own;
     }
     #endregion
 
@@ -610,9 +589,10 @@ public class RetroDesktop : MonoBehaviour
         for (int counted = Chunk; counted <= Memory; counted += Chunk)
         {
             _bootText.text = before + "Memory Test :  " + counted + "K";
-            if (counted % (Chunk * 4) == 0) Tick();
+            if (counted % (Chunk * 4) == 0) PlaySound(Sfx.DeskTick);
             yield return Waits.Seconds(Step * pace);
         }
+        PlaySound(Sfx.DeskBeep);
         yield return BootLine(text, "Memory Test :  " + Memory + "K OK", 0.25f * pace);
         yield return BootLine(text, "", 0.1f * pace);
         yield return BootLine(text, "Detecting IDE Primary Master ... MENG-HDD 1.2GB", 0.35f * pace);
@@ -626,7 +606,7 @@ public class RetroDesktop : MonoBehaviour
 
         // 운영체제가 뜬다
         _splash.gameObject.SetActive(true);
-        Thud();
+        PlaySound(Sfx.DeskStartup);
         for (int i = 0; i < _splashBlocks.Count; i++)
         {
             _splashBlocks[i].SetActive(true);
@@ -642,7 +622,7 @@ public class RetroDesktop : MonoBehaviour
     {
         text.Append(line).Append('\n');
         _bootText.text = text.ToString();
-        if (line.Length > 0) Tick();
+        if (line.Length > 0) PlaySound(Sfx.DeskTick);
         yield return Waits.Seconds(wait);
     }
 
@@ -670,13 +650,12 @@ public class RetroDesktop : MonoBehaviour
     // 바탕화면이 나타난다: 아이콘이 하나씩 톡톡 놓인다
     private IEnumerator Arrive()
     {
-        Thud();
         for (int i = 0; i < _icons.Count; i++) _icons[i].root.gameObject.SetActive(false);
         for (int i = 0; i < _icons.Count; i++)
         {
             yield return Waits.Seconds(Step * 2f);
             _icons[i].root.gameObject.SetActive(true);
-            Tick();
+            PlaySound(Sfx.DeskIcon, 1f + i * 0.06f);
         }
     }
     #endregion
@@ -934,7 +913,7 @@ public class RetroDesktop : MonoBehaviour
         LayoutTasks();
         Focus(window);
         StartCoroutine(Pop(window.root));
-        Thud();
+        PlaySound(Sfx.WindowOpen);
         return true;
     }
 
@@ -1028,7 +1007,7 @@ public class RetroDesktop : MonoBehaviour
     public void Close(Window window)
     {
         if (window == null || _launching) return;
-        Tick();
+        PlaySound(Sfx.WindowClose);
         Remove(window);
         Focus(_dialog != null ? _dialog : TopWindow());
     }
@@ -1174,7 +1153,7 @@ public class RetroDesktop : MonoBehaviour
         _full = full;
         GamePrefs.SetInt(GamePrefs.GameFull, full ? 1 : 0);
         GamePrefs.Save();
-        Thud();
+        PlaySound(Sfx.WindowSize, full ? 1f : 0.85f);
         ApplyView();
         if (GameSystem.Instance != null) GameSystem.Instance.RefreshSettings();
     }
@@ -1373,14 +1352,14 @@ public class RetroDesktop : MonoBehaviour
         for (int i = 1; i <= GameName.Length; i++)
         {
             _gameTitle.text = GameName.Substring(0, i);
-            Thud();
+            PlaySound(Sfx.DeskIcon, 0.8f + i * 0.06f);
             yield return Waits.Seconds(0.13f);
         }
         yield return Waits.Seconds(0.15f);
         for (int i = 0; i < _menu.Count; i++)
         {
             _menu[i].back.gameObject.SetActive(true);
-            Tick();
+            PlaySound(Sfx.DeskTick);
             yield return Waits.Seconds(Step * 2f);
         }
         _typing = null;
@@ -1445,7 +1424,7 @@ public class RetroDesktop : MonoBehaviour
     // 고른 줄은 색을 뒤집는다 (밝은 바탕에 검은 글자)
     private void SelectRow(List<MenuRow> rows, ref int current, int index)
     {
-        if (index != current) Tick();
+        if (index != current) PlaySound(Sfx.DeskTick);
         current = index;
         bool dark = rows == _menu;        // 게임 창은 검은 화면, 물음 창은 회색 바탕
         Color mine = Characters.Color(GameBalance.CharMeng);
@@ -1542,7 +1521,7 @@ public class RetroDesktop : MonoBehaviour
     {
         if (_launching || _game == null) return;
         ShowStartMenu(false);
-        Thud();
+        PlaySound(Sfx.Launch);
         ClearMenu();
 
         RunData saved = resume ? SaveGame.Load() : null;
@@ -1757,26 +1736,37 @@ public class RetroDesktop : MonoBehaviour
     /// <summary>딸깍 (단추를 눌렀다).</summary>
     public void Tick()
     {
-        Play(_tick, _tickVolume, SoundSettings.Effect);
-    }
-
-    private void Thud()
-    {
-        Play(_thud, _thudVolume, SoundSettings.Effect);
+        PlaySound(Sfx.DeskClick);
     }
 
     /// <summary>설정에서 바꾼 크기로 한 번 들려준다. 이 화면에는 음악이 없어서 배경음도 딸깍 소리로 들려준다.</summary>
     public void PlaySample(int kind)
     {
-        Play(_tick, _tickVolume, kind);
+        PlaySound(Sfx.DeskClick, 1f, kind);
     }
 
-    // 바탕화면의 소리는 믹서를 거치지 않는다. 설정한 크기를 직접 곱한다
-    private static void Play(AudioSource source, float volume, int kind)
+    /// <summary>
+    /// 바탕화면의 소리. 믹서를 거치지 않아서 설정한 크기를 직접 곱한다. 게임을 멈추면 게임의 소리는 모두 멈추지만
+    /// 이 소리들은 그동안에도 난다 (창을 여닫는 소리, 크기를 바꿀 때의 소리, 로딩창이 덮이는 순간의 소리).
+    /// </summary>
+    public void PlaySound(Sfx sound, float pitch = 1f, int kind = SoundSettings.Effect)
     {
-        if (source == null || !source.isActiveAndEnabled) return;
-        source.volume = volume * SoundSettings.Gain(kind);
-        source.Play();
+        SfxBank.Entry entry = SfxBank.Find(sound);
+        if (entry == null) return;
+
+        if (_voices == null)
+        {
+            _voices = new AudioSource[VoiceCount];
+            for (int v = 0; v < VoiceCount; v++)
+            {
+                _voices[v] = gameObject.AddComponent<AudioSource>();
+                _voices[v].playOnAwake = false;
+                _voices[v].spatialBlend = 0f;
+                _voices[v].ignoreListenerPause = true;
+            }
+        }
+
+        entry.PlayOn(SfxBank.FreeVoice(_voices, ref _nextVoice), SoundVolume * SoundSettings.Gain(kind), pitch);
     }
     #endregion
 }

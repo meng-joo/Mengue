@@ -390,7 +390,7 @@ public class SpecialTiles : MonoBehaviour
         RefreshPrompts();
 
         ShowInfo($"보스가 나타났다!\n{Mathf.RoundToInt(GameBalance.BossTileLifetime)}초 뒤에 사라진다");
-        SoundClips.instance.PlayEffect(6, 0.8f, 0.7f);
+        SoundClips.Play(Sfx.BossAppear);
     }
 
     // 보스 칸에서 E: 보스가 칸 앞에 나타나고 바로 전투가 된다 (내 차례부터)
@@ -473,6 +473,7 @@ public class SpecialTiles : MonoBehaviour
 
         string text;
         float size = 4.4f;
+        Sfx sound = Sfx.Money;
         switch (pick)
         {
             case 1:
@@ -480,6 +481,7 @@ public class SpecialTiles : MonoBehaviour
                 int money = Money(GameBalance.ChestJackpot);
                 GameManager.AddMoney(money);
                 text = "대박! +$" + money;
+                sound = Sfx.Jackpot;
                 size = 5.6f;
                 Fx.Chips(at, color, 8, 5f, 0.2f, 0.6f, Vector3.up, 60f);
                 break;
@@ -487,10 +489,12 @@ public class SpecialTiles : MonoBehaviour
             case 2:
                 text = "공격 스킬 +" + Quests.AddSkill(run, GameBalance.SkillAttack, GameBalance.ChestAttackSkill);
                 color = new Color(1f, 0.45f, 0.4f, 1f);
+                sound = Sfx.SkillGain;
                 break;
             case 3:
                 text = "회복 스킬 +" + Quests.AddSkill(run, GameBalance.SkillHeal, GameBalance.ChestHealSkill);
                 color = new Color(0.5f, 1f, 0.55f, 1f);
+                sound = Sfx.SkillGain;
                 break;
             default:
             {
@@ -503,7 +507,8 @@ public class SpecialTiles : MonoBehaviour
 
         Fx.Play(Fx.Clip.Pickup, at, color, 1.3f);
         FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.6f), text, color, size, 0.9f, 1.1f);
-        SoundClips.instance.PlayEffect(0, 0.9f, 1.2f);
+        SoundClips.Play(Sfx.Chest);
+        SoundClips.Play(sound);
 
         Remove(tile);
         Quests.Report(GameBalance.QuestChest);
@@ -535,7 +540,7 @@ public class SpecialTiles : MonoBehaviour
         for (int i = 0; i < Spins; i++)
         {
             text.text = i == Spins - 1 ? faces[pick] : faces[(pick + 1 + i * 5) % faces.Length];
-            SoundClips.instance.HoverSound();
+            SoundClips.Play(Sfx.Roulette, 1f, 1f + i * 0.04f);
             yield return Waits.Seconds(0.045f + i * 0.012f);
         }
 
@@ -553,7 +558,7 @@ public class SpecialTiles : MonoBehaviour
                 result = "+$" + money;
                 Fx.Play(Fx.Clip.Pickup, at, ColorOf(Kind.Chest), 1.8f);
                 Fx.Icon(PixelArt.Coin, at + Vector3.up * 0.9f, 1.6f);
-                SoundClips.instance.PlayEffect(0, 1f, 1.4f);
+                SoundClips.Play(Sfx.Jackpot);
                 break;
             }
             case 1:
@@ -562,7 +567,7 @@ public class SpecialTiles : MonoBehaviour
                 GameManager.AddMoney(money);
                 result = "+$" + money;
                 Fx.Play(Fx.Clip.Pickup, at, ColorOf(Kind.Chest), 1.2f);
-                SoundClips.instance.PlayEffect(0, 0.9f, 1.15f);
+                SoundClips.Play(Sfx.Money);
                 break;
             }
             case 2:
@@ -572,12 +577,13 @@ public class SpecialTiles : MonoBehaviour
                 result = "체력 +" + (run.health - before);
                 Fx.Play(Fx.Clip.Sparkle, at, good, 1.3f);
                 Fx.Icon(PixelArt.Plus, at + Vector3.up * 0.9f, 1.4f);
-                SoundClips.instance.PlayEffect(0, 0.8f, 0.9f);
+                SoundClips.Play(Sfx.Heal);
                 break;
             }
             case 3:
                 result = "아무 일도 없었다";
                 Fx.Play(Fx.Clip.Poof, at, new Color(0.7f, 0.7f, 0.72f, 1f), 0.9f);
+                SoundClips.Play(Sfx.Nothing);
                 break;
             case 4:
             {
@@ -585,7 +591,7 @@ public class SpecialTiles : MonoBehaviour
                 GameManager.AddMoney(-lost);
                 result = "-$" + lost;
                 Fx.Play(Fx.Clip.Spark, at, bad, 1.4f);
-                SoundClips.instance.PlayEffect(6, 0.7f, 0.8f);
+                SoundClips.Play(Sfx.Lose);
                 break;
             }
             default:
@@ -594,7 +600,7 @@ public class SpecialTiles : MonoBehaviour
                 run.health = Mathf.Max(1, run.health - Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.LuckHurtRatio));
                 result = "체력 -" + (before - run.health);
                 Fx.Play(Fx.Clip.Claw, at, bad, 1.5f);
-                SoundClips.instance.PlayEffect(6, 0.8f, 0.7f);
+                SoundClips.Play(Sfx.Trap);
                 break;
             }
         }
@@ -621,8 +627,11 @@ public class SpecialTiles : MonoBehaviour
         ChoicePanel.Instance.Open(cave.title, cave.text, cave.choices,
             index =>
             {
+                RunData run = GameManager.Run;
+                int money = run.money, health = run.health, skills = SkillTotal(run);
                 CaveEvents.Result result = cave.pick(index);
                 fight = result.fight;
+                PlayOutcome(run.money - money, run.health - health, SkillTotal(run) - skills);
                 player._stateUI.UpdateStateText();
                 return result.text;
             },
@@ -636,6 +645,21 @@ public class SpecialTiles : MonoBehaviour
                 }
                 if (fight != CaveEvents.FightNone) StartEventFight(player, fight == CaveEvents.FightCaught);
             });
+    }
+
+    private static int SkillTotal(RunData run)
+    {
+        return run.skillCount[GameBalance.SkillAttack] + run.skillCount[GameBalance.SkillHeal];
+    }
+
+    // 이벤트의 결과를 소리로도 알린다: 얻은 것이 있으면 그 소리, 잃기만 했으면 잃는 소리
+    private static void PlayOutcome(int money, int health, int skills)
+    {
+        if (money > 0) SoundClips.Play(Sfx.Money);
+        else if (skills > 0) SoundClips.Play(Sfx.SkillGain);
+        else if (health > 0) SoundClips.Play(Sfx.Heal);
+        else if (health < 0) SoundClips.Play(Sfx.Trap);
+        else if (money < 0) SoundClips.Play(Sfx.Lose);
     }
 
     // 이벤트에서 싸움이 났다: 적 하나가 바로 옆 칸에 나타난다
@@ -685,7 +709,7 @@ public class SpecialTiles : MonoBehaviour
             Vector3 at = new Vector3(Setting.HomeQuestX, 0.4f, Setting.HomeQuestZ);
             Fx.Play(Fx.Clip.Pickup, at, ColorOf(Kind.Quest), 1.6f);
             Fx.Icon(PixelArt.Scroll, at + Vector3.up * 0.9f, 1.4f);
-            SoundClips.instance.PlayEffect(0, 1f, 1.25f);
+            SoundClips.Play(Sfx.QuestReward);
             player._stateUI.UpdateStateText();
             SaveGame.Save();
         }

@@ -79,7 +79,7 @@ public class UiJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
 
         _hovering = true;
         ScaleTo(_hoverScale, 0.14f, Ease.OutBack);
-        if (SoundClips.instance != null) SoundClips.instance.HoverSound();
+        SoundClips.Play(Sfx.Hover);
     }
 
     public void OnPointerExit(PointerEventData eventData)

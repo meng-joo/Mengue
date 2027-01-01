@@ -383,7 +383,7 @@ public class PlayerBehave : MonoBehaviour
         float duration = Mathf.Min(0.1f, moveDelay * 0.85f);
         transform.DOMove(new Vector3(GridX, 0, GridZ), duration).SetEase(Ease.OutQuad).SetLink(gameObject);
         transform.DOPunchScale(new Vector3(-0.16f * _fieldScale.x, 0f, 0.26f * _fieldScale.z), duration + 0.12f, 7, 0.55f).SetLink(gameObject);
-        SoundClips.instance.MoveSound();
+        SoundClips.Play(Sfx.Step);
 
         // 떠난 칸이 잠깐 빛난다
         _trail.Light(fromX, fromZ, ThemeColor);
@@ -398,7 +398,7 @@ public class PlayerBehave : MonoBehaviour
     {
         if (_isCave && _setting.TryPickCoin(GridX, GridZ))
         {
-            SoundClips.instance.EffectSound(0);
+            SoundClips.Play(Sfx.Coin);
             GameManager.AddMoney(GameManager.CoinValue);
             Quests.Report(GameBalance.QuestCoin);
             _stateUI.UpdateStateText();
@@ -451,6 +451,7 @@ public class PlayerBehave : MonoBehaviour
             SnapToGrid();
             _trail.Clear();
             _prompt.SetVisible(false);
+            SoundClips.Play(Sfx.Stairs, 1f, _isCave ? 1.1f : 0.85f);      // 동굴로 내려갈 때는 낮게, 집으로 올라올 때는 높게
             if (_PlayerMove.GetPersistentEventCount() > 0) _PlayerMove.Invoke();
             else _setting.IsPlayerInCave();
             return true;
@@ -517,6 +518,7 @@ public class PlayerBehave : MonoBehaviour
     {
         SnapToGrid();
         _playerState = PlayerState.INSTORE;
+        SoundClips.Play(Sfx.Open);
         SoundClips.instance.PlayStoreBgm();
         _storeUI.SetStoreUI();
         _stateUI.UpdateStateText();
@@ -624,7 +626,7 @@ public class PlayerBehave : MonoBehaviour
             Fx.Play(Fx.Clip.Spark, foe + Vector3.up * 0.4f, ThemeColor, 1.8f + enemy.BodyRadius);
         }
 
-        SoundClips.instance.EffectSound(6);
+        SoundClips.Play(Sfx.Encounter, 1f, enemy.IsBoss ? 0.8f : 1f);
         if (_fieldCamera != null)
         {
             _fieldCamera.Focus((me + foe) * 0.5f, Mathf.Min(FieldCameraSize, 3.1f + enemy.BodyRadius), 0.4f);

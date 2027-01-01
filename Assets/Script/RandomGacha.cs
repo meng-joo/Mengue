@@ -317,6 +317,9 @@ public class RandomGacha : MonoBehaviour
             _itemGrade.colorGradient = ver;
 
             _itemGrade.text = _grade + " ";
+
+            bool rare = _grade == "Gold" || _grade == "Platinum" || _grade == "Meng";
+            SoundClips.Play(Sfx.ItemReveal, rare ? 1f : 0.7f, rare ? 1f : 0.8f);
         });
 
         seq.Append(_exitButton.transform.DOLocalMoveY(-403, 0.1f));

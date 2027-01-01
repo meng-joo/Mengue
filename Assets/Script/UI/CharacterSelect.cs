@@ -275,7 +275,7 @@ public class CharacterSelect : MonoBehaviour
         _selected = index;
         Show(index);
         Pop(0.97f);
-        if (SoundClips.instance != null) SoundClips.instance.HoverSound();
+        SoundClips.Play(Sfx.Card);
     }
 
     /// <summary>가리키고 있는 캐릭터로 시작한다. 잠긴 캐릭터면 흔들리기만 한다.</summary>
@@ -287,14 +287,17 @@ public class CharacterSelect : MonoBehaviour
         {
             _card.DOKill(true);
             _card.DOShakeAnchorPos(0.25f, new Vector2(14f, 0f), 30, 0f).SetUpdate(true).SetLink(gameObject);
-            if (SoundClips.instance != null) SoundClips.instance.PlayEffect(6, 0.5f, 1.3f);
+            SoundClips.Play(Sfx.Denied);
             return;
         }
 
         GameManager.SetCharacter(_selected);
-        if (SoundClips.instance != null) SoundClips.instance.EffectSound(1);
         // 선택 화면이 사라지기 전에 로딩창으로 덮는다. 걷히면 집이다
-        if (RetroDesktop.Instance != null) RetroDesktop.Instance.ShowLoading(_selected);
+        if (RetroDesktop.Instance != null)
+        {
+            RetroDesktop.Instance.PlaySound(Sfx.Confirm);
+            RetroDesktop.Instance.ShowLoading(_selected);
+        }
         gameObject.SetActive(false);
     }
 

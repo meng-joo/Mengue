@@ -287,14 +287,15 @@ public class StoreUI : MonoBehaviour
 
         if (num == SkillPotion)
         {
-            if (run.health >= GameManager.MaxHealth) { SetText("이미 최대체력입니다. "); return; }
+            if (run.health >= GameManager.MaxHealth) { Refuse("이미 최대체력입니다. "); return; }
 
             int cost = SkillPrice(SkillPotion);
-            if (run.money < cost) { SetText("돈이 부족합니다 "); return; }
+            if (run.money < cost) { Refuse("돈이 부족합니다 "); return; }
 
             GameManager.AddMoney(-cost);
             int before = run.health;
             GameManager.Heal(Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.PotionRatio));
+            SoundClips.Play(Sfx.Heal);
 
             if (GameManager.passive_TheKing) SetText("'왕은 돈을 내지 않습니다' ");
             else SetText($"체력을 {run.health - before}만큼 회복하였습니다. ");
@@ -302,10 +303,10 @@ public class StoreUI : MonoBehaviour
         else if (num == SkillGacha)
         {
             if (GameManager._isGacha) return;
-            if (_randomGacha.RemainingCount == 0) { SetText("더 뽑을 아이템이 없습니다. "); return; }
+            if (_randomGacha.RemainingCount == 0) { Refuse("더 뽑을 아이템이 없습니다. "); return; }
 
             int cost = SkillPrice(SkillGacha);
-            if (run.money < cost) { SetText("돈이 부족합니다 "); return; }
+            if (run.money < cost) { Refuse("돈이 부족합니다 "); return; }
 
             GameManager.AddMoney(-cost);
             run.gachaCount++;
@@ -313,6 +314,7 @@ public class StoreUI : MonoBehaviour
             GameManager._isGacha = true;
             _randomGacha.SetPassiveItem();
             SoundClips.instance.StopSound();
+            SoundClips.Play(Sfx.Buy);
 
             SetText("랜덤 뽑기! ");
         }
@@ -325,19 +327,23 @@ public class StoreUI : MonoBehaviour
     {
         RunData run = GameManager.Run;
 
-        if (run.upgradeLevel[num] >= GameBalance.UpgradeMaxLevel(num)) { SetText("최대 레벨입니다. "); return; }
+        if (run.upgradeLevel[num] >= GameBalance.UpgradeMaxLevel(num)) { Refuse("최대 레벨입니다. "); return; }
 
         int cost = UpgradePrice(num);
-        if (run.money < cost)
-        {
-            SetText("돈이 모자랍니다!! ");
-            return;
-        }
+        if (run.money < cost) { Refuse("돈이 모자랍니다!! "); return; }
 
         GameManager.AddMoney(-cost);
         run.upgradeLevel[num]++;
 
         UpgradeState(num);
+        SoundClips.Play(Sfx.Upgrade, 1f, num == GameBalance.UpgradeEnemy ? 0.75f : 1f);      // 적을 강하게 할 때는 낮게
+    }
+
+    /// <summary>살 수 없다: 까닭을 말하고 안 된다는 소리를 낸다.</summary>
+    public void Refuse(string text)
+    {
+        SetText(text);
+        SoundClips.Play(Sfx.Denied);
     }
 
     public void UpgradeState(int num)
@@ -415,6 +421,7 @@ public class StoreUI : MonoBehaviour
         _leaving = true;
 
         CloseInventory();
+        SoundClips.Play(Sfx.Close);
 
         Sequence seq = DOTween.Sequence().SetLink(gameObject);
 

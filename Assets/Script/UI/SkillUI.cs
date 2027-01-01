@@ -182,6 +182,7 @@ public class SkillUI : MonoBehaviour
         UpdateRunAwayCost();
         _stateUI.UpdateStateText();
         SetTurn(true);
+        SoundClips.Play(Sfx.Turn);
         PlayerBehave.instance._battleCamera.SetIdle(true);
     }
 
@@ -268,7 +269,7 @@ public class SkillUI : MonoBehaviour
         Vector3 away = runner.Actor.BasePosition - _fightingEnemy.Actor.BasePosition;
         runner.Actor.Flee(away, 5f, 0.5f);
         BattleFx.Jump(runner.Actor.BasePosition + Vector3.down * 0.45f);
-        SoundClips.instance.PlayExtra(0, 1, 0.7f, 1.2f);
+        SoundClips.Play(Sfx.Flee);
 
         LeaveBattle();
     }
@@ -285,6 +286,7 @@ public class SkillUI : MonoBehaviour
         if (GameManager.Run.skillCount[skill] <= 0)
         {
             OtherWriteText("스킬을 다 소모하였습니다. ");
+            SoundClips.Play(Sfx.Denied);
             return false;
         }
         return true;
@@ -342,6 +344,7 @@ public class SkillUI : MonoBehaviour
         {
             int need = GameBalance.CommandKills(slot);
             OtherWriteText($"아직 익히지 못했습니다. {Josa.Attach(Characters.Name(who), "으로", "로")} 적을 {need}마리 잡으면 열립니다. ({Profile.Kills(who)}/{need}) ");
+            SoundClips.Play(Sfx.Denied);
             return;
         }
 
@@ -349,6 +352,7 @@ public class SkillUI : MonoBehaviour
         if (Combo.Count < cost)
         {
             OtherWriteText($"콤보가 모자랍니다. {name}: 콤보 {cost} 필요 (지금 {Combo.Count}) ");
+            SoundClips.Play(Sfx.Denied);
             return;
         }
 
@@ -357,6 +361,7 @@ public class SkillUI : MonoBehaviour
         if (run.money < price)
         {
             OtherWriteText($"돈이 부족합니다. {name}: ${price} 필요 ");
+            SoundClips.Play(Sfx.Denied);
             return;
         }
 
@@ -414,6 +419,7 @@ public class SkillUI : MonoBehaviour
                 else
                 {
                     plan.shout = "꽝...";
+                    SoundClips.Play(Sfx.Nothing);
                 }
                 break;
             case 10:    // 파괴하는 자: 분노 (체력을 쓴다. 이걸로 죽지는 않는다)
@@ -422,12 +428,14 @@ public class SkillUI : MonoBehaviour
                 run.health = Mathf.Max(1, run.health - Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.RageHealthCost));
                 plan.note = $"(체력 -{before - run.health}) ";
                 plan.multiplier = GameBalance.RageMultiplier;
+                SoundClips.Play(Sfx.Power);
                 plan.heavy = true;
                 _stateUI.UpdateStateText();
                 break;
             }
             case 11:    // 파괴하는 자: 폭주 (이번 공격부터 내 차례 몇 번 동안)
                 _frenzyTurns = GameBalance.FrenzyTurns;
+                SoundClips.Play(Sfx.Power);
                 plan.heavy = true;
                 break;
             case 12:    // 검은 맹그: 암흑 박치기
@@ -480,7 +488,7 @@ public class SkillUI : MonoBehaviour
 
         Vector3 feet = me.BasePosition + Vector3.down * 0.45f;
         BattleFx.Jump(feet);
-        SoundClips.instance.PlayExtra(0, 1, 0.7f, big ? 0.85f : 1.1f);
+        SoundClips.Play(Sfx.Jump, 1f, big ? 0.85f : 1f);
 
         // 이름은 몸의 옆에 띄운다 (위에 띄우면 뛰어오르는 몸이 가린다)
         Vector3 shoutAt = me.BasePosition + Vector3.up + cam.ViewRight * 1.5f;
@@ -503,7 +511,7 @@ public class SkillUI : MonoBehaviour
         cam.Cut(BattleCamera.Shot.Wide);
         cam.Shake(0.14f, 0.2f);
         BattleFx.Slam(feet, foe.BasePosition, critical ? _criticalColor : (plan.command ? mine : _goldColor), SlamTravelTime);
-        SoundClips.instance.PlayEffect(5, 0.5f, 0.7f);
+        SoundClips.Play(Sfx.Slam);
         yield return Waits.Seconds(SlamTravelTime);
 
         Vector3 hitPoint = foe.BasePosition;
@@ -518,7 +526,7 @@ public class SkillUI : MonoBehaviour
                 // 이어 치기: 짧게 튀어 나가 한 번 더
                 yield return Waits.Seconds(0.2f);
                 me.Strike(push, push.magnitude * 0.5f, 0.07f, 0.12f);
-                SoundClips.instance.PlayExtra(0, 1, 0.5f, 1.3f + hit * 0.15f);
+                SoundClips.Play(Sfx.Jump, 0.8f, 1.2f + hit * 0.15f);
                 yield return Waits.Seconds(0.07f);
             }
 
@@ -526,7 +534,9 @@ public class SkillUI : MonoBehaviour
             enemy.Health -= damage + midas;
             dealt += damage;
             midasDealt += midas;
-            SoundClips.instance.EffectSound(2);
+            SoundClips.Play(Sfx.Hit, 1f, 1f + hit * 0.12f);
+            if ((critical && hit == 0) || plan.heavy) SoundClips.Play(Sfx.Critical);
+            if (midas > 0) SoundClips.Play(Sfx.CoinAppear);
 
             if (critical && hit == 0)
             {
@@ -590,6 +600,7 @@ public class SkillUI : MonoBehaviour
                 yield return Waits.Seconds(0.3f);
 
                 BattleFx.LifeStealArrive(me.BasePosition);
+                SoundClips.Play(Sfx.Heal, 0.7f, 1.2f);
                 me.Pop(0.2f);
                 FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f, "+" + healed, _hurtColor, 4.5f, 0.6f, 0.9f);
                 OtherWriteText($"당신은 +{healed}만큼 피를 빨았습니다. ");
@@ -621,7 +632,7 @@ public class SkillUI : MonoBehaviour
         cam.PushIn(0.1f, 0.5f);
         BattleFx.Wall(me.BasePosition);
         me.Pop(0.3f);
-        SoundClips.instance.PlayExtra(1, 1, 0.8f, 0.8f);
+        SoundClips.Play(Sfx.Wall);
         FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f + cam.ViewRight * 1.3f, "철벽!", PlayerBehave.ThemeColor, 6f, 0.3f, 1f);
         OtherWriteText("철벽! 단단히 버티고 섭니다. ");
 
@@ -640,7 +651,7 @@ public class SkillUI : MonoBehaviour
         cam.Cut(BattleCamera.Shot.PlayerFocus);
         cam.PushIn(0.1f, 0.5f);
         player.PlayHeal();
-        SoundClips.instance.PlayExtra(0, 1, 0.6f, 1.4f);
+        SoundClips.Play(Sfx.Heal);
 
         int before = run.health;
         GameManager.Heal(Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.HealSkillRatio));
@@ -670,7 +681,8 @@ public class SkillUI : MonoBehaviour
         cam.Shake(0.3f, 0.4f);
         enemy.Actor.Defeat(0.7f);
         BattleFx.Defeat(enemy.Actor.BasePosition, enemy.ThemeColor, size);
-        SoundClips.instance.PlayEffect(enemy.IsBoss ? 4 : 3, 0.8f, 0.9f);
+        SoundClips.Play(Sfx.EnemyDown, 1f, enemy.IsBoss ? 0.85f : 1f);
+        if (enemy.IsBoss) SoundClips.Play(Sfx.BossDown);
 
         yield return Waits.Seconds(1f);
 
@@ -700,7 +712,7 @@ public class SkillUI : MonoBehaviour
         cam.Blend(BattleCamera.Shot.PlayerFocus, 0.45f, Ease.OutCubic);
         BattleFx.Reward(player.Actor.BasePosition);
         player.Actor.HopTwice(0.4f);
-        SoundClips.instance.PlayEffect(0, 0.9f, 1f);
+        SoundClips.Play(enemy.IsBoss ? Sfx.Jackpot : Sfx.Victory);
         // 가까운 화면에서는 머리 위가 적의 체력 상자에 가린다. 돈은 왼쪽의 금화 아이콘 밑에, 새 커맨드는 오른쪽 위에 띄운다
         // (오른쪽 가운데는 위험도 안내가 나오는 자리)
         Vector3 body = player.Actor.BasePosition;
@@ -709,6 +721,7 @@ public class SkillUI : MonoBehaviour
         {
             Vector3 news = body + cam.ViewRight * 1.72f + Vector3.up * 0.9f;
             Fx.Icon(PixelArt.Up, news - cam.ViewRight * 0.6f, 1.1f, 1.6f);
+            SoundClips.Play(Sfx.Unlock);
             FloatingText.Spawn(news, "새 커맨드!", PlayerBehave.ThemeColor, 5f, 0.2f, 1.9f);
         }
 
@@ -750,6 +763,7 @@ public class SkillUI : MonoBehaviour
             cam.Shake(0.06f, 1.2f);
             foe.Pop(0.25f);
             BattleFx.BossHeal(foe.BasePosition, size);
+            SoundClips.Play(Sfx.Heal, 1f, 0.7f);
             FloatingText.Spawn(foe.BasePosition + Vector3.up * 1.6f, "+" + healed, _healColor, 6f, 0.8f, 1.2f);
 
             yield return Waits.Seconds(1.9f);
@@ -804,6 +818,7 @@ public class SkillUI : MonoBehaviour
         if (poisoned)
         {
             BattleFx.Poison(foe.BasePosition, size);
+            SoundClips.Play(Sfx.Poison);
             FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.9f * size), "중독", new Color(0.8f, 0.5f, 1f, 1f), 4f, 0.5f, 1f);
         }
 
@@ -819,6 +834,7 @@ public class SkillUI : MonoBehaviour
             parry.Begin(ringTime, () => me.BasePosition, GameBalance.ParryPerfectWindow, GameBalance.ParryGoodWindow, GameBalance.ParryLateGrace, _parryColor, "막아라!");
         }
         foe.Windup(toPlayer, 0.4f * size, windup);
+        SoundClips.Play(Sfx.Windup, 1f, isBoss ? 0.8f : 1f);
 
         float elapsed = 0f;
         float nextCharge = 0f;
@@ -835,6 +851,7 @@ public class SkillUI : MonoBehaviour
 
         // 타격
         foe.Strike(toPlayer, distance * 0.6f, StrikeTime, 0.32f);
+        SoundClips.Play(Sfx.Swing, 1f, isBoss ? 0.8f : 1f);
         if (canParry)
         {
             while (!parry.Finished) yield return null;
@@ -851,7 +868,7 @@ public class SkillUI : MonoBehaviour
         {
             // 철벽: 그대로 받아 내고 저절로 되받아친다
             BattleFx.ParryPerfect(hitPoint, foe.BasePosition);
-            SoundClips.instance.PlayExtra(1, 1, 1f, 1.3f);
+            SoundClips.Play(Sfx.Parry, 1f, 0.8f);
             cam.Shake(0.3f, 0.3f);
             BattleSpeed.HitStop(0.1f);
             foe.Recoil(-toPlayer, 0.7f);
@@ -868,7 +885,7 @@ public class SkillUI : MonoBehaviour
         {
             me.Sidestep(side, 1f);
             BattleFx.Dodge(me.BasePosition, side);
-            SoundClips.instance.PlayExtra(0, 1, 0.5f, 1.6f);
+            SoundClips.Play(Sfx.Dodge);
             FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "회피!", _parryColor, 5f, 0.6f, 1f);
             OtherWriteText("적은 당신에게 손이 닿지 않습니다! ");
             yield return Waits.Seconds(1.5f);
@@ -879,7 +896,7 @@ public class SkillUI : MonoBehaviour
         {
             _bubbleReady = false;
             BattleFx.Bubble(me.BasePosition);
-            SoundClips.instance.PlayEffect(1, 0.9f, 1.5f);
+            SoundClips.Play(Sfx.Bubble);
             cam.Shake(0.12f, 0.25f);
             foe.Recoil(-toPlayer, 0.5f);
             FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "퐁!", _parryColor, 5.5f, 0.6f, 1f);
@@ -902,8 +919,7 @@ public class SkillUI : MonoBehaviour
             Profile.ReportParry();
             Combo.Add();
             BattleFx.ParryPerfect(hitPoint, foe.BasePosition);
-            SoundClips.instance.PlayExtra(1, 1, 1f, 1.7f);
-            SoundClips.instance.PlayEffect(2, 0.5f, 1.6f);
+            SoundClips.Play(Sfx.Parry);
             cam.Shake(0.3f, 0.3f);
             cam.Punch(7f, 0.3f);
             BattleSpeed.HitStop(0.13f);
@@ -921,13 +937,13 @@ public class SkillUI : MonoBehaviour
         bool guarded = result == ParryUI.Result.Good;
         if (guarded) damage = GameBalance.ParryDamage(damage, GameManager.GuardRatio);
 
-        SoundClips.instance.EffectSound(isBoss ? 4 : 3);
+        SoundClips.Play(isBoss ? Sfx.BossHurt : Sfx.Hurt, guarded ? 0.45f : 1f);
         run.health -= damage;
 
         if (guarded)
         {
             BattleFx.ParryGood(hitPoint, foe.BasePosition);
-            SoundClips.instance.PlayExtra(1, 1, 0.8f, 1.1f);
+            SoundClips.Play(Sfx.Guard);
             me.Recoil(toPlayer, 0.22f);
             cam.Shake(0.16f, 0.22f);
             parry.ShowResult("막았다!", _parryColor);
@@ -969,7 +985,7 @@ public class SkillUI : MonoBehaviour
                 yield return Waits.Seconds(1.2f);
                 BattleFx.DemiGod(me.BasePosition);
                 me.Pop(0.35f);
-                SoundClips.instance.PlayEffect(6, 0.9f, 0.8f);
+                SoundClips.Play(Sfx.Revive);
                 OtherWriteText("'신은 죽지 않는다' ");
                 _stateUI.UpdateStateText();
             }
@@ -992,7 +1008,7 @@ public class SkillUI : MonoBehaviour
             yield return Waits.Seconds(0.15f);
             BattleFx.ThornsHit(foe.BasePosition, size);
             foe.Recoil(-toPlayer, 0.25f);
-            SoundClips.instance.PlayEffect(2, 0.6f, 1.3f);
+            SoundClips.Play(Sfx.Thorns);
             FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.75f * size), reflected.ToString(), _healColor, 4.5f, 0.6f, 0.9f);
             OtherWriteText($"{Josa.Attach(name, "은", "는")} 당신을 때리다가 가시에 찔려 {reflected}의 데미지를 받았습니다. ");
 
@@ -1027,6 +1043,7 @@ public class SkillUI : MonoBehaviour
         {
             parry.ShowResult("놓쳤다", new Color(0.75f, 0.75f, 0.75f, 1f));
             OtherWriteText("반격할 틈을 놓쳤습니다. ");
+            SoundClips.Play(Sfx.Nothing);
             yield return Waits.Seconds(1f);
             yield break;
         }
@@ -1051,13 +1068,13 @@ public class SkillUI : MonoBehaviour
         damage = Mathf.Max(1, Mathf.RoundToInt(damage * scale));
         cam.Blend(BattleCamera.Shot.Wide, 0.2f, Ease.OutCubic);
         me.Strike(toEnemy, toEnemy.magnitude * 0.62f, 0.08f, 0.3f);
-        SoundClips.instance.PlayExtra(0, 1, 0.6f, 1.5f);
+        SoundClips.Play(Sfx.Jump, 1f, 1.3f);
         yield return Waits.Seconds(0.08f);
 
         enemy.Health -= damage;
         if (timed) Quests.Report(GameBalance.QuestCounter);
         Combo.Add();
-        SoundClips.instance.EffectSound(2);
+        SoundClips.Play(Sfx.Hit, 1f, 1.1f);
         BattleFx.Counter(foe.BasePosition, me.BasePosition, size);
         cam.Shake(0.32f, 0.3f);
         BattleSpeed.HitStop(0.1f);
@@ -1082,9 +1099,11 @@ public class SkillUI : MonoBehaviour
         player._battleCamera.Blend(BattleCamera.Shot.PlayerFocus, 0.6f, Ease.OutCubic);
         player.Actor.Defeat(1.1f);
         BattleFx.Defeat(player.Actor.BasePosition, PlayerBehave.ThemeColor, 1f);
+        SoundClips.Play(Sfx.PlayerDown);
 
         yield return Waits.Seconds(1.8f);
         OtherWriteText($"헐... 당신은 {enemyName}에게 죽고 말았습니다!! ");
+        SoundClips.Play(Sfx.GameOver);
         yield return Waits.Seconds(3.3f);
         OtherWriteText("풉.. 창피하지도 않으신가요? 당신은 모든 것을 잃었습니다. 처음으로 돌아갑니다 ");
         yield return Waits.Seconds(4f);
@@ -1147,8 +1166,8 @@ public class SkillUI : MonoBehaviour
         bool free = GameManager.passive_TheKing;
         int price = _storeUI.SkillPrice(num);
 
-        if (run.skillCount[num] >= limit) { _storeUI.SetText($"스킬은 최대 {limit}개까지 살수 있습니다. "); return; }
-        if (!free && run.money < price) { _storeUI.SetText("돈이 부족해요. "); return; }
+        if (run.skillCount[num] >= limit) { _storeUI.Refuse($"스킬은 최대 {limit}개까지 살수 있습니다. "); return; }
+        if (!free && run.money < price) { _storeUI.Refuse("돈이 부족해요. "); return; }
 
         int wanted = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? limit - run.skillCount[num] : 1;
         int bought = 0;
@@ -1159,6 +1178,7 @@ public class SkillUI : MonoBehaviour
             run.skillCount[num]++;
             bought++;
         }
+        SoundClips.Play(Sfx.Buy);
 
         if (free) _storeUI.SetText("'왕은 돈을 내지 않습니다' ");
         else if (bought > 1) _storeUI.SetText($"스킬을 {bought}개 구매하였습니다. ");
