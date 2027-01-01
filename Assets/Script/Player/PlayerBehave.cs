@@ -785,7 +785,7 @@ public class PlayerBehave : MonoBehaviour
         SaveGame.Suspended = true;
         BattleSpeed.Apply(false);
 
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        RetroDesktop.Instance.Restart();
     }
 
     public void ChangeStateToMove()

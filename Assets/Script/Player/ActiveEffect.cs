@@ -10,8 +10,9 @@ public class ActiveEffect : MonoBehaviour
 
     private void OnEnable()
     {
+        // 로딩창 뒤에서 켜지고 꺼질 때의 불꽃은 만들지 않는다 (게임이 멈춰 있어서, 걷힌 뒤에 한꺼번에 터진다)
         GameObject pop = _Onparticle;
-        Instantiate(pop, transform.position, Quaternion.identity);
+        if (!RetroDesktop.IsLoading) Instantiate(pop, transform.position, Quaternion.identity);
         transform.rotation = Quaternion.Euler(0, 180, 0);
         transform.position = Vector3.zero;
 
@@ -53,6 +54,7 @@ public class ActiveEffect : MonoBehaviour
         if (_playerMat != null) _playerMat.SetColor("_EmissionColor", EndColor());
 
         if (!gameObject.scene.isLoaded) return;   // 씬이 닫히는 중에는 이펙트를 만들지 않는다
+        if (RetroDesktop.IsLoading) return;
 
         GameObject pop = _disParticle;
         Instantiate(pop, transform.position, Quaternion.identity);

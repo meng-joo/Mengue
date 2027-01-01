@@ -8,7 +8,7 @@ using UnityEngine.UI;
 /// 카드에는 얼굴·이름·한 줄 설명(<see cref="Characters.Title"/>)·시작 능력치·특성·전용 커맨드의 숙련이 있다.
 /// 잠긴 캐릭터는 특성 자리에 해금 조건과 진행이 나온다. 카드 아래의 점은 몇 번째인지 보여 주고, 눌러서 바로 갈 수도 있다.
 /// 고르기: A/D·좌우 (W/S·위아래도 된다), 결정: E·Enter·Space 나 Play, Back 은 게임 창의 시작 메뉴로.
-/// 씬에는 없고 StateUI 가 실행 중에 만든다. 집이 깔린 뒤 <see cref="Setting"/> 이 열고, 닫힐 때까지 기다린다.
+/// 씬에는 없고 StateUI 가 실행 중에 만든다. 로딩창 뒤에서 <see cref="Setting"/> 이 열고, 닫힐 때까지 기다린다.
 /// 이어하기로 들어온 판에서는 뜨지 않는다 (캐릭터는 판이 끝날 때까지 바뀌지 않는다).
 /// </summary>
 public class CharacterSelect : MonoBehaviour
@@ -281,7 +281,7 @@ public class CharacterSelect : MonoBehaviour
     /// <summary>가리키고 있는 캐릭터로 시작한다. 잠긴 캐릭터면 흔들리기만 한다.</summary>
     public void Confirm()
     {
-        if (!IsOpen) return;
+        if (!IsOpen || RetroDesktop.IsLoading) return;
 
         if (!Profile.IsUnlocked(_selected))
         {
@@ -293,6 +293,8 @@ public class CharacterSelect : MonoBehaviour
 
         GameManager.SetCharacter(_selected);
         if (SoundClips.instance != null) SoundClips.instance.EffectSound(1);
+        // 선택 화면이 사라지기 전에 로딩창으로 덮는다. 걷히면 집이다
+        if (RetroDesktop.Instance != null) RetroDesktop.Instance.ShowLoading(_selected);
         gameObject.SetActive(false);
     }
 

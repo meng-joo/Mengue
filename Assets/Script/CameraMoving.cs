@@ -41,6 +41,16 @@ public class CameraMoving : MonoBehaviour
     {
         if (target == null) return;
 
+        // 로딩창 뒤에서는 미끄러지지 않고 바로 그 자리에 선다 (걷힌 뒤에 화면이 움직이며 자리를 찾지 않게)
+        if (RetroDesktop.IsLoading)
+        {
+            _lastTarget = target.transform.position;
+            _position = new Vector3(_lastTarget.x, _position.y, _lastTarget.z);
+            _velocity = _ahead = _aheadVelocity = Vector3.zero;
+            transform.position = _position;
+            return;
+        }
+
         float delta = Time.deltaTime;
         Vector3 goal;
 

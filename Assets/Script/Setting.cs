@@ -115,7 +115,7 @@ public class Setting : MonoBehaviour
         SaveCoin();
         _tiles = gameObject.AddComponent<SpecialTiles>();
         _tiles.Setup(this);
-        StartCoroutine(ActiveStartBlock());
+        StartCoroutine(FirstHome());
     }
 
     #region 블록·코인 미리 만들기
@@ -317,23 +317,51 @@ public class Setting : MonoBehaviour
             yield return rowWait;
         }
 
+        SetHomeTiles();
+
+        yield return Waits.Seconds(0.6f);
+
+        ArriveHome();
+    }
+
+    // 게임을 켰을 때의 집. 로딩창 뒤에서 한 번에 깔아 두고, 로딩창이 걷힐 때 완성된 모습으로 나타난다.
+    // 로딩창이 떠 있는 동안은 게임의 시간이 멈춰 있으므로 여기서는 시간을 기다리지 않는다
+    private IEnumerator FirstHome()
+    {
+        IsTransitioning = true;
+        GameManager.instance.blockInfo.Clear();
+        PlayerBehave._playerState = PlayerBehave.PlayerState.NONE;
+
+        yield return null;      // 다른 스크립트의 Start 가 끝난 뒤에
+
+        Player.SetActive(false);
+        for (int i = 0; i < home_Block.Length; i++) home_Block[i].SetActive(true);
+        SetHomeTiles();
+
+        // 새 판이면 캐릭터부터 고른다 (이어하기로 들어온 판은 저장된 캐릭터 그대로). 고르면 로딩창이 한 번 더 뜬다
+        if (GameManager.PickPending && CharacterSelect.Instance != null)
+        {
+            CharacterSelect.Instance.Open();
+            while (CharacterSelect.Instance.IsOpen) yield return null;
+        }
+        GameManager.PickPending = false;
+
+        while (RetroDesktop.IsLoading) yield return null;
+
+        ArriveHome();
+    }
+
+    private void SetHomeTiles()
+    {
         GameManager.instance.SetSpecialBlock(new Vector3(HomeSettingX, 0, HomeSettingZ), "Setting");
         GameManager.instance.SetSpecialBlock(new Vector3(HomeStoreX, 0, HomeStoreZ), "Store");
         GameManager.instance.SetSpecialBlock(new Vector3(HomeStairX, 0, HomeStairZ), "Stair");
         GameManager.instance.SetSpecialBlock(new Vector3(HomeQuestX, 0, HomeQuestZ), "Quest");
         _tiles.ShowHome(true);
+    }
 
-        yield return Waits.Seconds(0.6f);
-
-        // 새 판이면 캐릭터부터 고른다 (이어하기로 들어온 판은 저장된 캐릭터 그대로)
-        if (GameManager.PickPending && CharacterSelect.Instance != null)
-        {
-            CharacterSelect.Instance.Open();
-            while (CharacterSelect.Instance.IsOpen) yield return null;
-            yield return Waits.Seconds(0.25f);
-        }
-        GameManager.PickPending = false;
-
+    private void ArriveHome()
+    {
         Player.SetActive(true);
         PlayerBehave.instance._isCave = false;
         PlayerBehave._playerState = PlayerBehave.PlayerState.IDLE;

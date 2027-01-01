@@ -15,6 +15,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 - 시작 화면: 옛날 PC 가 켜진다 (부팅 글자 → 로고 → 바탕화면). 바탕화면의 MENGUE.exe 를 두 번 누르거나 Enter → 새 게임 / 이어하기 / 끝내기
 - **게임은 바탕화면의 MENGUE.exe 창 안에서 돌아간다.** 창의 □ 나 F11 로 화면 가득 키우고(다시 누르면 창으로) 고른 것은 다음에도 남는다.
   창의 X 는 끝낼지 묻고, 저장한 뒤 바탕화면으로 돌아간다. 바탕화면이나 다른 창을 누르면 게임이 멈추고("일시정지"), 게임 화면을 누르면 이어진다
+- 새 게임: **로딩창 → 캐릭터 선택 → 로딩창 → 집**. 이어하기: 로딩창 → 집. 죽었을 때도 새 게임과 같다
 - 새 게임이면 **캐릭터 선택**부터 한다. 7명이고 처음에는 맹그만 쓸 수 있다. 나머지는 도전 과제로 하나씩 풀리고, 죽어도 풀린 채로 남는다.
   고른 캐릭터는 그 판이 끝날 때까지 바꿀 수 없다
 - 집(11x11): 상점 블록(위 가운데), 설정 블록(왼쪽 위), 의뢰 게시판(오른쪽 위), 계단(아래 가운데). 적과 코인이 없다
@@ -68,7 +69,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
     `Quests`(의뢰), `CaveEvents`(이벤트 칸의 글과 선택지), `Characters`(캐릭터 7명의 이름·색·설명), `Combo`(콤보)
   - `Player/`, `Enemy/`, `UI/`, `Sound/` — 게임 본체. `GameManager`, `Setting`, `SpecialTiles`, `RandomGacha`는 `Script/` 바로 아래.
     바탕화면과 게임 창은 `UI/RetroDesktop` (모양은 `RetroKit`, 게임을 창 안에 그리는 것은 `GameView`, 마우스는 `DesktopRaycaster`·`CurvedInput`),
-    캐릭터 선택은 `UI/CharacterSelect`, 전투의 커맨드 상자는 `UI/CommandBar`
+    로딩창은 `UI/LoadingScreen`, 캐릭터 선택은 `UI/CharacterSelect`, 전투의 커맨드 상자는 `UI/CommandBar`
   - `Effect/` — 연출. `Fx`(픽셀 이펙트: 클립·아이콘·조각), `FxIcon`(튀어나온 아이콘 하나), `BattleFx`(전투 이펙트 묶음),
     `PixelArt`(글자로 그린 아이콘과 캐릭터 얼굴), `FloatingText`(떠오르는 글자), `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛)
   - `System/` — 편의 기능 (일시정지·설정, 화면 옵션, 소리 크기, 전투 속도, 저장·이어하기), `Profile`(판이 끝나도 남는 기록: 해금·숙련)
@@ -185,7 +186,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   `GameBalance` 의 "캐릭터"·"전용 커맨드" 구역, 얼굴은 `PixelArt.Face(번호)`. 몸은 모두 같은 판이고 얼굴 그림과 선의 색만
   `MaterialPropertyBlock` 으로 바꾼다 (`PlayerBehave.ApplyCharacter`. 재질 에셋은 건드리지 않는다).
   VS 화면(`BattleEffect`)과 인벤토리(`InventoryUI`)의 얼굴도 고른 캐릭터를 따라간다 (맹그만 씬에 있는 원래 그림을 쓴다).
-  새 판이면 집이 깔린 뒤 `Setting` 이 `CharacterSelect` 를 열고 닫힐 때까지 기다린다 (`GameManager.PickPending`. 그동안은 저장하지 않는다)
+  새 판이면 로딩창 뒤에서 `Setting.FirstHome` 이 집을 한 번에 깔고 `CharacterSelect` 를 열어 닫힐 때까지 기다린다 (`GameManager.PickPending`. 그동안은 저장하지 않는다)
 - 플레이어 판은 뒤집힌 면(바닥 쪽)이 전투 카메라를 본다. 그 면의 그림이 거꾸로 나오지 않게 시작할 때 메시를 한 벌 복사해
   그 면의 UV 만 돌린다 (`PlayerBehave.TurnBackFace`)
 - 콤보(`Combo`)는 저장하지 않는다. 더하고 끊는 곳은 `SkillUI`, 필드에서 시간이 흐르는 곳은 `PlayerBehave` 다
@@ -271,6 +272,10 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - 바탕화면(`RetroDesktop`, `__RetroDesktop`): 처음 열린 씬에서 만들어지고 **씬이 바뀌어도 사라지지 않는다** (DontDestroyOnLoad). 그래서 `RetroDesktop.Instance` 는 늘 있다.
   게임이 돌고 있는지는 `IsRunning`, 게임이 키보드·마우스를 받는지는 `IsPlaying`, 게임이 화면을 가득 채워 바탕화면이 안 보이는지는 `IsCovered` 로 본다
   - 씬의 흐름은 그대로다: `SceneManager.LoadScene` 으로 씬이 바뀌면 `OnSceneLoaded` 가 새 씬의 카메라를 게임 창에 잇는다 (`EnterGame`), Start 로 돌아오면 바탕화면으로 (`EnterStart`)
+  - 로딩창(`LoadingScreen`): 캐릭터가 뛰고 "로딩 중" 과 막대가 나온다. 게임 창 안에, 화면 가득일 때는 게임 위에 뜬다 (`PlaceLoading`).
+    새 게임·이어하기·죽음(`Restart`)은 `LoadGame` 이 씬을 읽고, 캐릭터를 고른 뒤(`CharacterSelect.Confirm`)에는 `ShowLoading` 으로 덮기만 한다.
+    떠 있는 동안(`RetroDesktop.IsLoading`) 게임은 멈춰 있고(`timeScale` 0) 키와 클릭을 받지 않는다. 그래서 **로딩창 뒤에서 준비하는 일은 시간을 기다리면 안 된다** (`Waits.Seconds` 가 끝나지 않는다. `yield return null` 만 쓴다).
+    걷히기 전에 모든 것이 제자리에 있어야 한다 (필드 카메라도 이때는 미끄러지지 않는다)
   - 게임을 끝내는 길은 `LeaveGame()` 하나다 (창의 X, 화면 가득일 때 2022년 제목 줄의 X = `GoHome`). 물어보고 저장한 뒤 바탕화면으로 간다. 엔딩에서는 묻지 않고 시작 메뉴로 간다
   - 멈추기: 게임 창이 아닌 곳에 초점이 가면 그 자리에서 멈추고(`Hold`), 다시 돌리는 것은 `LateUpdate` 에서만 한다 (창을 닫은 Enter 나 게임 창을 누른 클릭을 같은 프레임에 게임이 또 받지 않게).
     제목 줄을 잡고 있는 동안에도 멈춘다

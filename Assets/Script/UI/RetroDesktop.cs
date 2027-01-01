@@ -48,6 +48,8 @@ public class RetroDesktop : MonoBehaviour
     private const float ChromeY = 75f;
     // MainGame 화면의 위쪽에는 2022년의 창 제목 줄("명령 프롬프트")이 그려져 있다 (1080칸 중 71칸). 창 안에서는 잘라 내고 진짜 창의 제목 줄이 대신한다
     private const float GameBar = 71f / 1080f;
+    private const float LoadHalfTime = 0.7f;    // 로딩 막대의 절반이 차는 데 걸리는 가장 짧은 시간
+    private const float LoadFullHold = 0.15f;   // 다 찬 막대를 보여 주는 시간
 
     private const int UiLayer = 5;
     private const int PostLayer = 13;           // 바탕화면의 후처리만 있는 층. 게임의 후처리(12번 Post)와 섞이지 않는다
@@ -120,7 +122,8 @@ public class RetroDesktop : MonoBehaviour
     private Window _game;
     private RectTransform _client;          // 창에서 게임이 보이는 칸
     private RectTransform _menuRoot;        // 시작 메뉴 (제목, 새 게임 ...)
-    private TextMeshProUGUI _loading;
+    private LoadingScreen _loading;
+    private Coroutine _loadRoutine;
     private RawImage _picture;              // 게임의 그림
     private GameObject _heldNote;
     private Image _sizeIcon;
@@ -156,6 +159,8 @@ public class RetroDesktop : MonoBehaviour
     public bool IsCovered { get { return _running && _full; } }
     /// <summary>부팅 중이거나 씬을 여는 중이라 아무것도 누를 수 없는지.</summary>
     public bool IsBusy { get { return _booting || _launching; } }
+    /// <summary>로딩창이 떠 있는지 (게임은 그 뒤에서 멈춘 채로 준비한다).</summary>
+    public static bool IsLoading { get { return Instance != null && Instance._loadRoutine != null; } }
     /// <summary>게임이 키보드와 마우스를 받고 있는지.</summary>
     public bool IsPlaying { get { return _running && _focused != null && _focused == _game; } }
     /// <summary>게임 위에 뜨는 창(설정, 물음)의 자리: 게임 창의 가운데.</summary>
@@ -181,7 +186,7 @@ public class RetroDesktop : MonoBehaviour
         }
 
         Instance.CurveMouse(scene);
-        Instance._launching = false;
+        if (!IsLoading) Instance._launching = false;     // 로딩창이 떠 있으면 다 찰 때까지 멈춰 둔다
         if (start) Instance.EnterStart(scene, first);
         else Instance.EnterGame(scene, first);
     }
@@ -207,6 +212,14 @@ public class RetroDesktop : MonoBehaviour
 
         BuildDesktop();
 
+        Image cover = UiKit.NewImage("Cover", transform, Color.black);
+        _cover = cover.rectTransform;
+        UiKit.Stretch(_cover, -40f);
+        _cover.gameObject.SetActive(false);
+
+        _loading = LoadingScreen.Create(transform);
+        On(_loading.Panel, EventTriggerType.PointerDown, data => { if (_game != null) Focus(_game); });
+
         // 게임이 화면을 가득 채운 채로 설정이나 물음 창이 뜨면 뒤의 게임을 어둡게 가리고 클릭도 막는다
         Image dim = UiKit.NewImage("Dim", transform, new Color(0f, 0f, 0f, 0.6f));
         dim.raycastTarget = true;
@@ -220,11 +233,6 @@ public class RetroDesktop : MonoBehaviour
         BuildStartMenu();
         BuildBoot();
         _boot.gameObject.SetActive(false);
-
-        Image cover = UiKit.NewImage("Cover", transform, Color.black);
-        _cover = cover.rectTransform;
-        UiKit.Stretch(_cover, -40f);
-        _cover.gameObject.SetActive(false);
     }
 
     // 이 화면의 카메라와 후처리. 씬에 있는 것을 쓰면 씬이 바뀔 때 함께 사라지므로 따로 만든다 (값은 Start 씬의 카메라와 같다)
@@ -352,6 +360,8 @@ public class RetroDesktop : MonoBehaviour
         _view.Adopt(scene, scene.name == "MainGame" ? GameBar : 0f);
         if (scene.name == "MainGame") AddRestoreButton(scene);
         CloseOverGame();
+        // 에디터에서 MainGame 을 바로 플레이했을 때도 집이 깔리는 동안은 로딩창으로 가린다
+        if (scene.name == "MainGame" && !IsLoading) ShowLoading(Profile.Data.lastCharacter);
         ApplyView();
         Focus(_game);
     }
@@ -1078,6 +1088,8 @@ public class RetroDesktop : MonoBehaviour
         if (window == _game)
         {
             ClearMenu();
+            _loading.Hide();
+            _loading.transform.SetParent(transform, false);     // 창과 함께 사라지지 않게
             _game = null;
             _client = null;
             _picture = null;
@@ -1154,10 +1166,6 @@ public class RetroDesktop : MonoBehaviour
         noteText.lineSpacing = 20f;
         _heldNote = note.gameObject;
         _heldNote.SetActive(false);
-
-        _loading = UiKit.NewText("Loading", _client, "", 30f, BootGrey, TextAlignmentOptions.BottomLeft);
-        UiKit.Stretch(_loading.rectTransform);
-        _loading.margin = new Vector4(36f, 30f, 36f, 30f);
 
         LayoutGame();
         ApplyView();
@@ -1238,6 +1246,7 @@ public class RetroDesktop : MonoBehaviour
         for (int i = 0; i < _windows.Count; i++) _windows[i].root.gameObject.SetActive(!covered || _windows[i].overGame);
         if (_sizeIcon != null) _sizeIcon.sprite = _full ? RestoreIcon : MaxIcon;
         LayoutGame();
+        PlaceLoading();
         ShowDim();
 
         if (covered) _view.Fill();
@@ -1270,7 +1279,6 @@ public class RetroDesktop : MonoBehaviour
     {
         bool ready = _running && _blackFrames == 0;
         if (_picture != null) _picture.enabled = ready && !_full;
-        if (_loading != null) _loading.gameObject.SetActive(!ready && _launching);
         _cover.gameObject.SetActive(IsCovered && !ready);
     }
 
@@ -1380,7 +1388,7 @@ public class RetroDesktop : MonoBehaviour
         RunData saved = SaveGame.Load();
         AddMenuRow(_menu, screen, "새 게임", "", -40f, true, () => AskNewGame(saved != null));
         string detail = saved != null ? $"${saved.money:N0} · {Characters.Name(saved.character)}" : "저장 없음";
-        AddMenuRow(_menu, screen, "이어하기", detail, -106f, saved != null, () => StartCoroutine(Launch(true)));
+        AddMenuRow(_menu, screen, "이어하기", detail, -106f, saved != null, () => Launch(true));
         AddMenuRow(_menu, screen, "끝내기", "", -172f, true, () => Close(_game));
 
         ProfileData record = Profile.Data;
@@ -1544,8 +1552,8 @@ public class RetroDesktop : MonoBehaviour
     // 저장된 진행이 있는데 새 게임을 고르면 한 번 묻는다
     private void AskNewGame(bool hasSave)
     {
-        if (!hasSave) { StartCoroutine(Launch(false)); return; }
-        Ask("저장된 진행이 있습니다.\n처음부터 다시 시작할까요?", () => StartCoroutine(Launch(false)));
+        if (!hasSave) { Launch(false); return; }
+        Ask("저장된 진행이 있습니다.\n처음부터 다시 시작할까요?", () => Launch(false));
     }
 
     // 예 / 아니오를 묻는 창. 답할 때까지 다른 창 위에 있다
@@ -1591,31 +1599,98 @@ public class RetroDesktop : MonoBehaviour
         if (run != null) run();
     }
 
-    // 게임 창의 화면이 비고 "불러오는 중" 이 찍힌 뒤 메인 게임의 씬을 연다. 씬이 열리면 이 창이 그 씬의 그림을 보여 준다 (EnterGame)
-    private IEnumerator Launch(bool resume)
+    // 시작 메뉴가 사라지고 로딩창이 뜬다. 메인 게임의 씬이 열리면 이 창이 그 씬의 그림을 보여 준다 (EnterGame)
+    private void Launch(bool resume)
     {
-        if (_launching || _game == null) yield break;
-        _launching = true;
+        if (_launching || _game == null) return;
         ShowStartMenu(false);
         Thud();
-
         ClearMenu();
-        _loading.gameObject.SetActive(true);
-        for (int i = 0; i <= 3; i++)
+
+        RunData saved = resume ? SaveGame.Load() : null;
+        LoadGame(saved, saved != null ? saved.character : Profile.Data.lastCharacter);
+    }
+
+    /// <summary>죽었을 때: 로딩창을 거쳐 새 판을 시작한다.</summary>
+    public void Restart()
+    {
+        if (!_launching) LoadGame(null, GameManager.Run.character);
+    }
+
+    private void LoadGame(RunData saved, int character)
+    {
+        _launching = true;
+        _loading.Show(character);
+        PlaceLoading();
+        Hold();
+        _loadRoutine = StartCoroutine(LoadScene(saved));
+    }
+
+    /// <summary>이미 열려 있는 게임을 로딩창으로 가린다 (캐릭터를 고른 뒤). 다 차면 저절로 걷힌다.</summary>
+    public void ShowLoading(int character)
+    {
+        _launching = true;
+        _loading.Show(character);
+        PlaceLoading();
+        Hold();
+        _loadRoutine = StartCoroutine(FillLoading(0f));
+    }
+
+    // 막대의 앞쪽 절반은 씬을 읽는 동안, 뒤쪽 절반은 열린 씬이 자리 잡는 동안 찬다
+    private IEnumerator LoadScene(RunData saved)
+    {
+        AsyncOperation load = SceneManager.LoadSceneAsync("MainGame");
+        load.allowSceneActivation = false;
+        float shown = 0f;
+        while (shown < 0.5f || load.progress < 0.9f)
         {
-            _loading.text = "C:\\MENGUE>MENGUE.exe\n불러오는 중" + new string('.', i);
-            yield return Waits.Seconds(Step * 3f);
+            shown = Mathf.MoveTowards(shown, Mathf.Min(0.5f, load.progress), LoadStep);
+            _loading.SetProgress(shown);
+            yield return null;
         }
 
-        if (resume && GameSystem.Instance != null)
+        // 씬이 열리면 GameManager 가 이 값을 받아 이번 판으로 쓴다 (null 이면 새 판)
+        GameManager.PendingRun = saved;
+        SaveGame.Suspended = false;
+        load.allowSceneActivation = true;
+        while (!load.isDone) yield return null;
+        yield return FillLoading(0.5f);
+    }
+
+    private IEnumerator FillLoading(float shown)
+    {
+        while (shown < 1f)
         {
-            GameSystem.Instance.ContinueGame();
+            shown = Mathf.MoveTowards(shown, 1f, LoadStep);
+            _loading.SetProgress(shown);
+            yield return null;
         }
-        else
-        {
-            SaveGame.Suspended = false;
-            SceneManager.LoadScene("MainGame");
-        }
+        for (float t = 0f; t < LoadFullHold; t += Time.unscaledDeltaTime) yield return null;
+
+        _loadRoutine = null;
+        _launching = false;
+        yield return null;      // 그동안 집에 캐릭터와 상태 표시가 나타난다
+        yield return null;
+        // 그 사이에 캐릭터를 골라 로딩창이 다시 떴으면 그쪽이 걷는다
+        if (_loadRoutine == null) _loading.Open();
+    }
+
+    // 씬이 열리는 순간의 긴 프레임에 막대가 한꺼번에 차지 않게 한다
+    private static float LoadStep
+    {
+        get { return Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 0.5f / LoadHalfTime; }
+    }
+
+    // 창일 때는 게임 창 안에, 화면 가득일 때는 게임 위에 (2022년의 제목 줄은 남겨 두고) 놓는다
+    private void PlaceLoading()
+    {
+        RectTransform rect = (RectTransform)_loading.transform;
+        bool covered = IsCovered || _client == null;
+        rect.SetParent(covered ? transform : _client, false);
+        if (covered) rect.SetSiblingIndex(_cover.GetSiblingIndex() + 1);
+        else rect.SetAsLastSibling();
+        UiKit.Stretch(rect);
+        if (covered) rect.anchorMax = new Vector2(1f, 1f - GameBar);
     }
 
     /// <summary>게임 창의 메뉴를 고른 것처럼 게임을 시작한다 (0 새 게임, 1 이어하기).</summary>
