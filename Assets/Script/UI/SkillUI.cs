@@ -178,6 +178,7 @@ public class SkillUI : MonoBehaviour
         _tactics = new EnemyTactics(enemy);
         _hint = Profile.Meet(enemy.Kind.id) ? enemy.Kind.hint : null;
         _notice = "";
+        PlayLog.BeginFight(enemy, start, enemyFirst);
     }
 
     /// <summary>전투 화면을 올린다. (화면 전환으로 가려진 사이) introTime: 전투 카메라가 둘을 소개하는 시간. 그 뒤에 첫 차례가 시작된다.</summary>
@@ -257,6 +258,7 @@ public class SkillUI : MonoBehaviour
         UpdateRunAwayCost();
         _stateUI.UpdateStateText();
         SetTurn(true);
+        PlayLog.Turn();
         SoundClips.Play(Sfx.Turn);
         PlayerBehave.instance._battleCamera.SetIdle(true);
     }
@@ -356,6 +358,7 @@ public class SkillUI : MonoBehaviour
         GameManager.AddMoney(-cost);
         OtherWriteText(cost > 0 ? $"도망가~~! (-${cost:N0}) " : "도망가~~! ");
         _stateUI.UpdateStateText();
+        PlayLog.EndFight(PlayLog.Fled);
 
         // 적의 반대쪽으로 튀어 나간다
         PlayerBehave runner = PlayerBehave.instance;
@@ -882,6 +885,7 @@ public class SkillUI : MonoBehaviour
         else run.kills++;
         Quests.Report(enemy.IsBoss ? GameBalance.QuestBoss : GameBalance.QuestKill);
         if (enemy.IsBoss) Profile.ReportBossKill(player._setting.Danger);      // 오르기 전의 위험도로 본다
+        PlayLog.EndFight(PlayLog.Won);
         player._setting.AddDanger(enemy.IsBoss);     // 잡을수록 동굴이 위험해진다
         _stateUI.UpdateStateText();
 
@@ -972,6 +976,7 @@ public class SkillUI : MonoBehaviour
         {
             // 터진 적은 잡은 것이 아니라서 아무것도 주지 않는다
             _decided = true;
+            PlayLog.EndFight(PlayLog.Burst);
             OtherWriteText($"{who} 터져서 사라졌습니다. 아무것도 남지 않았습니다. ");
             await Rest(EnemyGoneRest, stop);
             LeaveBattle();
@@ -1028,6 +1033,7 @@ public class SkillUI : MonoBehaviour
         PlayerBehave player = PlayerBehave.instance;
         BattleActor foe = enemy.Actor;
         _decided = true;
+        PlayLog.EndFight(PlayLog.Escaped);
 
         player._battleCamera.Blend(BattleCamera.Shot.High, 0.3f, Ease.OutCubic);
         BattleFx.Jump(foe.BasePosition + Vector3.down * 0.45f);
@@ -1269,6 +1275,7 @@ public class SkillUI : MonoBehaviour
 
         ParryUI.Result result = parry.Outcome;
         Profile.ReportRing(result);
+        PlayLog.Ring(ring, parry);
 
         if (result == ParryUI.Result.Perfect)
         {
@@ -1302,6 +1309,8 @@ public class SkillUI : MonoBehaviour
         {
             // 죽었다. 쓰러지는 것을 보는 동안 꺼도 되살아나지 않게 지금 바로 저장을 지운다
             _decided = true;
+            PlayLog.EndFight(PlayLog.Died);
+            PlayLog.EndRun(false, enemy);
             SaveGame.End();
         }
 

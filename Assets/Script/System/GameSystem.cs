@@ -68,6 +68,7 @@ public class GameSystem : MonoBehaviour
 
     private void OnQuitting()
     {
+        PlayLog.Quit();
         SaveGame.Save();
     }
 

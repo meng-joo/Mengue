@@ -927,6 +927,7 @@ public class PlayerBehave : MonoBehaviour
         // 클리어하면 이어할 것이 없다
         _playerState = PlayerState.NONE;
         Profile.ReportClear();      // 검은 맹그의 해금 조건
+        PlayLog.EndRun(true, null);
         SaveGame.End();
         BattleSpeed.Apply(false);
 

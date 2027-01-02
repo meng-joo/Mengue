@@ -1273,6 +1273,7 @@ public class RetroDesktop : MonoBehaviour
 
     private void Leave(bool toMenu)
     {
+        PlayLog.Quit();
         SaveGame.Save();
         _menuAfter = toMenu;
         _launching = true;      // 씬이 바뀔 때까지 아무것도 눌리지 않는다

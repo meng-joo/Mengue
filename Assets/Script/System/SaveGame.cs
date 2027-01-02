@@ -130,6 +130,7 @@ public static class SaveGame
             data.version = Version;
         }
         if (data != null) Gear.Clean(data);
+        if (data != null && data.stats == null) data.stats = new RunStats();
 
         // 손상됐거나 다른 버전의 저장은 쓰지 않는다
         if (data == null || !data.IsValid(ItemInfo.Count)) return null;

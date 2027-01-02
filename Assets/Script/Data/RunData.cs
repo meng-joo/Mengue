@@ -1,6 +1,16 @@
 ﻿using System;
 using System.Collections.Generic;
 
+/// <summary>이번 판에 싸운 수와 막은 수. 죽은 뒤의 결과 화면과 플레이 기록이 읽는다. 세는 곳은 <see cref="PlayLog"/>.</summary>
+[Serializable]
+public class RunStats
+{
+    /// <summary>싸운 수와 그것을 시작한 까닭 (기습, 보스에게 도전, 들킴), 도망친 수.</summary>
+    public int fights, ambushes, challenges, caught, flees;
+    /// <summary>적의 공격을 완벽하게 막은 수, 막은 수, 그대로 맞은 수.</summary>
+    public int perfect, guarded, missed;
+}
+
 /// <summary>
 /// 한 판의 진행 상황 전부. 저장 파일의 내용이기도 하다. (GameManager.Run)
 /// 공격력·최대 체력 같은 값은 여기 없다. 강화 단계와 낀 아이템·맹파워로 GameManager.Recalculate 가 계산한다.
@@ -45,6 +55,9 @@ public class RunData
     public int kills;
     public int bossKills;
     public float playTime;
+    public RunStats stats = new RunStats();
+    /// <summary>이 판을 시작한 때. 플레이 기록에서 어느 판의 싸움인지 알아보는 데만 쓴다.</summary>
+    public string started = "";
 
     /// <summary>싸우는 중에 저장했으면 그때 도망치면 잃을 돈, 아니면 -1. 이대로 게임을 끄면 이어할 때 이만큼 잃는다 (<see cref="SaveGame"/>).</summary>
     public int fleeCost = -1;

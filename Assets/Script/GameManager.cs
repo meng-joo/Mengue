@@ -95,6 +95,7 @@ public class GameManager : MonoBehaviour
         Run = PendingRun != null ? PendingRun : RunData.CreateNew(playerData);
         PendingRun = null;
         SaveGame.Suspended = false;
+        if (string.IsNullOrEmpty(Run.started)) Run.started = PlayLog.Now;
         Quests.Fill(Run);
         Combo.Reset();
 

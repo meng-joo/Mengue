@@ -36,6 +36,7 @@ public class ParryUI : MonoBehaviour
     private float _goodBefore;
     private float _late;
     private bool _pressed;
+    private float _pressedAt;       // 눌렀을 때 남아 있던 시간
     private float _resultShown;     // 결과를 보여 준 뒤 지난 시간
 
     /// <summary>진행 중인지.</summary>
@@ -46,6 +47,13 @@ public class ParryUI : MonoBehaviour
     public float Remaining
     {
         get { return _shape.duration - _time; }
+    }
+
+    /// <summary>이번 고리에서 눌렀는지. early: 고리가 겹치기 얼마 전에 눌렀는지 (초. 늦었으면 음수).</summary>
+    public bool WasPressed(out float early)
+    {
+        early = _pressedAt;
+        return _pressed;
     }
 
     /// <summary>결과가 정해졌는지. (눌렀으면 고리가 겹치는 순간, 안 눌렀으면 늦게 누를 수 있는 시간까지 지난 뒤)</summary>
@@ -158,6 +166,7 @@ public class ParryUI : MonoBehaviour
         _late = late;
         _time = 0f;
         _pressed = false;
+        _pressedAt = 0f;
         _resultShown = 0f;
         Outcome = Result.None;
         Running = true;
@@ -217,6 +226,7 @@ public class ParryUI : MonoBehaviour
 
         _pressed = true;
         float remaining = Remaining;
+        _pressedAt = remaining;
 
         if (remaining <= _perfectBefore && remaining >= -_late) Outcome = Result.Perfect;
         else if (remaining <= _goodBefore && remaining > 0f) Outcome = Result.Good;

@@ -64,6 +64,13 @@ public static class MengueSetup
         ApplyDefaultBalance();
     }
 
+    [MenuItem("Mengue/플레이 기록 폴더 열기")]
+    public static void OpenPlayLog()
+    {
+        System.IO.Directory.CreateDirectory(PlayLog.Folder);
+        EditorUtility.OpenWithDefaultApp(PlayLog.Folder);
+    }
+
     [MenuItem("Mengue/저장된 진행 상황 지우기")]
     public static void DeleteSaveMenu()
     {
