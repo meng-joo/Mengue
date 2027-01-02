@@ -56,8 +56,12 @@ public class GameSystem : MonoBehaviour
         // 그림의 점 하나가 모든 화면에서 같은 크기가 되게 한다
         UiKit.UnifyDots();
 
+        // 2022년의 엔딩은 글자가 무지개색이다. 다른 화면처럼 흰색으로 맞춘다
+        if (scene.name == "END") UiKit.WhitenTexts(scene);
+
         // 씬의 모든 버튼에 손맛(올리면 커지고 누르면 튕긴다)을 붙인다
         UiJuice.AttachAll();
+        InkButton.AttachAll();
     }
 
     private void OnQuitting()

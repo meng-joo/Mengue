@@ -148,12 +148,16 @@ public static class MengueSetup
         }
 
         Put(ref art.frame, "UI_BackGround");
+        Put(ref art.button, "UI_StartButton");
         Put(ref art.skill, "AttackSkill");
+        Put(ref art.gauge, "UI_SoundSettingImageBackground");
         Put(ref art.close, "UI_BackImage_Store");
         Put(ref art.bag, "UI_Inventory");
         Put(ref art.quest, "ExclamationMark");
         Put(ref art.attack, "UI_AttackUp");
         Put(ref art.heal, "UI_Health");
+        Put(ref art.defence, "UI_Defence");
+        Put(ref art.empty, "UI_QuestionMark");
         Put(ref art.special, "ExclamationMark");
         EditorUtility.SetDirty(art);
         AssetDatabase.SaveAssets();

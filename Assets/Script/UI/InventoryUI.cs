@@ -28,17 +28,11 @@ public class InventoryUI : MonoBehaviour
     private const float LeftX = -430f;          // 이름, 초상화, 능력치의 가운데
     #endregion
 
-    private static readonly Color Border = new Color(0.62f, 0.62f, 0.66f, 1f);
-    private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
-    private static readonly Color Pale = new Color(0.75f, 0.75f, 0.78f, 1f);
-    private static readonly Color SlotFill = new Color(0f, 0f, 0f, 0f);
-    private static readonly Color SlotHot = new Color(0.24f, 0.2f, 0.08f, 1f);
-
     /// <summary>인벤토리가 떠 있는지.</summary>
     public static bool IsShown { get; private set; }
 
     private RandomGacha _gacha;
-    private GameObject _dim;                    // 뒤를 어둡게 덮고 클릭을 막는다
+    private GameObject _dim;                    // 화면 전체를 덮어 뒤의 단추가 눌리지 않게 한다 (보이지 않는다)
 
     private ItemSlot[] _equip;
     private ItemSlot[] _storage;
@@ -112,7 +106,7 @@ public class InventoryUI : MonoBehaviour
         panel.sizeDelta = new Vector2(Width, Height);
         panel.anchoredPosition = new Vector2(0f, -36f);
 
-        Image dim = UiKit.NewImage("InventoryDim", transform.parent, new Color(0f, 0f, 0f, 0.7f));
+        Image dim = UiKit.NewImage("InventoryDim", transform.parent, Color.clear);
         UiKit.Stretch(dim.rectTransform);
         dim.raycastTarget = true;
         dim.transform.SetSiblingIndex(transform.GetSiblingIndex());
@@ -125,6 +119,7 @@ public class InventoryUI : MonoBehaviour
             UiKit.UseGameFont(_nameText);
             _nameText.enableAutoSizing = false;
             _nameText.fontSize = 26f;
+            _nameText.color = Color.white;
             _nameText.alignment = TextAlignmentOptions.Center;
             _nameText.textWrappingMode = TextWrappingModes.NoWrap;
             PlaceCenter(_nameText.rectTransform, LeftX, 322f, 300f, 40f);
@@ -144,6 +139,7 @@ public class InventoryUI : MonoBehaviour
             UiKit.UseGameFont(_statText);
             _statText.enableAutoSizing = false;
             _statText.fontSize = 21f;
+            _statText.color = Color.white;
             _statText.lineSpacing = 34f;
             _statText.richText = true;
             _statText.alignment = TextAlignmentOptions.TopLeft;
@@ -181,11 +177,11 @@ public class InventoryUI : MonoBehaviour
         // 아래: 설명
         float below = areaY - areaHeight * 0.5f;
         _detailName = NewText("DetailName", RightX, below - 30f, 820f, 34f, 22f, Color.white);
-        _detailText = NewText("DetailText", RightX, below - 74f, 820f, 50f, 19f, Pale);
+        _detailText = NewText("DetailText", RightX, below - 74f, 820f, 50f, 19f, Color.white);
         _detailText.textWrappingMode = TextWrappingModes.Normal;
-        _hintText = NewText("Hint", RightX, below - 122f, 820f, 28f, 16f, new Color(0.6f, 0.6f, 0.65f, 1f));
+        _hintText = NewText("Hint", RightX, below - 122f, 820f, 28f, 16f, Color.white);
 
-        _ghost = UiKit.NewImage("DragIcon", transform, new Color(1f, 1f, 1f, 0.9f));
+        _ghost = UiKit.NewImage("DragIcon", transform, Color.white);
         _ghost.rectTransform.sizeDelta = new Vector2(IconSize, IconSize);
         _ghost.gameObject.SetActive(false);
 
@@ -224,11 +220,12 @@ public class InventoryUI : MonoBehaviour
     private ItemSlot NewSlot(bool equip, int index, float x, float y)
     {
         RectTransform inside;
-        Image frame = UiKit.NewFrame((equip ? "EquipSlot_" : "StorageSlot_") + index, transform, UiArt.Instance.frame, Border, out inside);
+        Image frame = UiKit.NewFrame((equip ? "EquipSlot_" : "StorageSlot_") + index, transform, UiArt.Instance.frame, Color.white, out inside);
         frame.raycastTarget = true;
         PlaceCenter(frame.rectTransform, x, y, SlotSize, SlotSize);
 
-        Image fill = UiKit.NewImage("Fill", inside, SlotFill);
+        Image fill = UiKit.NewImage("Fill", inside, Color.white);
+        fill.enabled = false;
         UiKit.Stretch(fill.rectTransform);
         Image icon = UiKit.NewImage("Icon", inside, Color.white);
         icon.rectTransform.sizeDelta = new Vector2(IconSize, IconSize);
@@ -387,8 +384,7 @@ public class InventoryUI : MonoBehaviour
 
         // 지금 놓으면 들어갈 곳을 밝힌다
         ItemSlot target = EquipSlotAt(eventData);
-        for (int i = 0; i < _equip.Length; i++) _equip[i].Fill.color = _equip[i] == target ? SlotHot : SlotFill;
-        _storageFrame.color = _dragFrom.Equip && target == null && OverStorage(eventData) ? Gold : Color.white;
+        for (int i = 0; i < _equip.Length; i++) Fill(_equip[i], _equip[i] == target ? FillSolid : FillStripe);
     }
 
     public void EndDrag(PointerEventData eventData)
@@ -424,8 +420,6 @@ public class InventoryUI : MonoBehaviour
         _dragFrom = null;
         _dragItem = -1;
         _ghost.gameObject.SetActive(false);
-        for (int i = 0; i < _equip.Length; i++) _equip[i].Fill.color = SlotFill;
-        _storageFrame.color = Color.white;
     }
 
     private ItemSlot EquipSlotAt(PointerEventData eventData)
@@ -462,8 +456,8 @@ public class InventoryUI : MonoBehaviour
         for (int i = 0; i < _equip.Length; i++)
         {
             int item = run.equipped[i];
-            Draw(_equip[i], item >= 0 && item < _gacha.items.Count ? item : -1, 0.25f);
-            _equip[i].Frame.color = choosing ? Gold : Border;
+            Draw(_equip[i], item >= 0 && item < _gacha.items.Count ? item : -1);
+            Fill(_equip[i], choosing ? FillStripe : FillNone);
         }
 
         // 보관함: 들어온 순서대로 (새로 뽑은 것과 방금 뺀 것이 맨 뒤), 장착 중인 것은 빼고
@@ -473,37 +467,47 @@ public class InventoryUI : MonoBehaviour
         {
             if (run.IsEquipped(owned[i])) continue;
             _storageItems[slot] = owned[i];
-            Draw(_storage[slot], owned[i], 0f);
-            _storage[slot].Frame.color = owned[i] == _selected ? Gold : Border;
+            Draw(_storage[slot], owned[i]);
+            Fill(_storage[slot], owned[i] == _selected ? FillSolid : FillNone);
             slot++;
         }
         for (; slot < _storage.Length; slot++)
         {
             _storageItems[slot] = -1;
-            Draw(_storage[slot], -1, 0f);
-            _storage[slot].Frame.color = new Color(Border.r, Border.g, Border.b, 0.35f);
+            Draw(_storage[slot], -1);
+            Fill(_storage[slot], FillNone);
         }
 
         _equipTitle.text = $"끼고 있는 아이템 ({run.EquippedCount()}/{GameBalance.EquipSlotCount})";
 
         if (_statText != null)
         {
-            const string Head = "<color=#B8B8C7>";
-            _statText.text = $"{Head}체력</color><pos=44%>{run.health}/{GameManager.MaxHealth}\n{Head}공격력</color><pos=44%>{GameManager.AttackNow}\n{Head}방어력</color><pos=44%>{GameManager.Defence}\n{Head}이속</color><pos=44%>{GameManager.Speed}\n"
-                + $"{Head}아이템</color><pos=44%>{run.ownedItems.Count}/{_gacha.items.Count}";
+            _statText.text = $"체력<pos=44%>{run.health}/{GameManager.MaxHealth}\n공격력<pos=44%>{GameManager.AttackNow}\n방어력<pos=44%>{GameManager.Defence}\n이속<pos=44%>{GameManager.Speed}\n"
+                + $"아이템<pos=44%>{run.ownedItems.Count}/{_gacha.items.Count}";
         }
 
         RefreshDetail();
     }
 
-    // empty: 빈 칸에 물음표를 얼마나 진하게 보일지 (0 이면 비워 둔다)
-    private void Draw(ItemSlot slot, int item, float empty)
+    private const int FillNone = 0, FillStripe = 1, FillSolid = 2;
+
+    // 칸의 바탕: 그대로 / 줄무늬(여기에 넣을 수 있다) / 흰색(골랐거나, 지금 놓으면 들어간다)
+    private static void Fill(ItemSlot slot, int how)
+    {
+        slot.Fill.enabled = how != FillNone;
+        slot.Fill.sprite = how == FillStripe ? UiKit.Stripe : null;
+        slot.Fill.type = how == FillStripe ? Image.Type.Tiled : Image.Type.Simple;
+    }
+
+    // 빈 장착 칸에는 물음표가 있고, 가방의 빈 칸은 점선이다. 끌고 있는 것은 있던 자리에서 빠져 보인다
+    private void Draw(ItemSlot slot, int item)
     {
         bool filled = item >= 0;
-        slot.Icon.enabled = filled || empty > 0f;
+        slot.Icon.enabled = filled ? slot != _dragFrom : slot.Equip;
         slot.Icon.sprite = filled ? _gacha.items[item].passiveImage : _gacha.EmptySlotSprite;
-        float alpha = filled ? (slot == _dragFrom ? 0.25f : 1f) : empty;        // 끌고 있는 것은 있던 자리에 흐리게 남는다
-        slot.Icon.color = new Color(1f, 1f, 1f, alpha);
+        bool dash = !filled && !slot.Equip;
+        slot.Frame.sprite = dash ? UiKit.Dash : UiArt.Instance.frame;
+        slot.Frame.type = dash ? Image.Type.Tiled : Image.Type.Sliced;
     }
 
     private void RefreshDetail()
@@ -516,7 +520,7 @@ public class InventoryUI : MonoBehaviour
         {
             RandomItemValue value = _gacha.items[item];
             bool equipped = run.IsEquipped(item);
-            _detailName.text = $"{value.skillName}  <color={RandomGacha.GradeLabelColor(value._ItemRating)}>[{value._ItemRating}]</color>" + (equipped ? "  <size=76%>끼고 있음</size>" : "");
+            _detailName.text = $"{value.skillName}  [{value._ItemRating}]" + (equipped ? "  <size=76%>끼고 있음</size>" : "");
             _detailText.text = _gacha.Describe(item);
         }
         else

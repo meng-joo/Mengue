@@ -155,7 +155,8 @@ public class EnemySight : MonoBehaviour
             go.transform.SetParent(transform, false);
             // 필드 카메라는 바로 위에서 내려다본다. 글자도 위를 보게 눕힌다
             go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            _mark = FloatingText.NewWorldText(go, content, color, 13f);
+            _mark = FloatingText.NewWorldText(go, content, 13f);
+            _mark.color = color;
             _markRoot = go.transform;
         }
 

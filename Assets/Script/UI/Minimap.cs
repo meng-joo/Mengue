@@ -7,6 +7,7 @@ using UnityEngine.UI;
 /// 화면 오른쪽 위의 미니맵. 동굴에서는 나를 가운데에 두고, 집에서는 집 전체를 그린다.
 /// 평소에는 작고(11x11칸), Tab 창이 열려 있는 동안에는 커지면서(17x17칸) 아래에 그림마다의 이름이 나온다.
 /// 한 칸이 7x7 점이고 점 하나가 다른 화면의 그림과 같은 크기(<see cref="UiKit.Dot"/>)라 적·상자·행운·이벤트·보스·계단·코인이 저마다 다른 그림으로 보인다.
+/// 바탕은 흰색과 검은색뿐이다: 벽은 흰 벽돌, 바닥은 검은 바탕에 칸마다 흰 점 하나, 지도 밖은 검정. 색은 그림에만 있다.
 /// 지도 밖에 있는 계단과 보스 칸은 그쪽 가장자리에 표시한다.
 /// 걸어 다닐 때만 보이고 전투·상점·설정 창에서는 숨는다. 씬에는 없고 StateUI 가 실행 중에 만든다.
 /// </summary>
@@ -33,20 +34,15 @@ public class Minimap : MonoBehaviour
     /// <summary>미니맵의 아랫변이 화면 위에서 얼마나 내려와 있는지. 크기가 바뀌면 따라 바뀐다 (그 아래에 다른 것을 놓을 때).</summary>
     public static float Bottom { get; private set; }
 
-    private static readonly Color32 VoidColor = new Color32(6, 6, 9, 255);
-    private static readonly Color32 FloorColor = new Color32(24, 24, 32, 255);
-    private static readonly Color32 LineColor = new Color32(46, 46, 58, 255);
-    private static readonly Color32 WallColor = new Color32(128, 128, 140, 255);
-    private static readonly Color32 WallLineColor = new Color32(78, 78, 90, 255);
-    private static readonly Color32 DarkColor = new Color32(12, 12, 16, 255);
+    private static readonly Color32 Black = new Color32(0, 0, 0, 255);
+    private static readonly Color32 White = new Color32(255, 255, 255, 255);
     private static readonly Color32 CoinColor = new Color32(232, 176, 48, 255);
     private static readonly Color32 EnemyColor = new Color32(255, 70, 70, 255);
-    private static readonly Color32 EnemyAwareColor = new Color32(255, 235, 235, 255);
     private static readonly Color32 StoreColor = new Color32(255, 200, 64, 255);
     private static readonly Color32 SettingColor = new Color32(140, 255, 90, 255);
     private static readonly Color32 StairColor = new Color32(140, 216, 255, 255);
 
-    #region 그림 (7x7. 1 = 그 칸의 색, 2 = 흰색, 3 = 어두운 색)
+    #region 그림 (7x7. 1 = 그 칸의 색, 2 = 흰색, 3 = 검은색)
     private static readonly string[] PlayerArt = { "1111111", "1333331", "1313131", "1333331", "1311131", "1333331", "1111111" };
     private static readonly string[] EnemyArt = { ".11111.", "1111111", "1311131", "1131311", "1111111", "1133311", ".11111." };
     private static readonly string[] CoinArt = { ".......", "..111..", ".11211.", ".12111.", ".11111.", "..111..", "......." };
@@ -85,7 +81,7 @@ public class Minimap : MonoBehaviour
     public static Minimap Create(Transform canvas)
     {
         RectTransform inside;
-        Image frame = UiKit.NewBox("Minimap", canvas, new Color(0.8f, 0.8f, 0.85f, 1f), new Color(0.03f, 0.03f, 0.05f, 0.94f), Border, out inside);
+        Image frame = UiKit.NewBox("Minimap", canvas, Color.white, Color.black, Border, out inside);
         RectTransform rect = frame.rectTransform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
         rect.anchoredPosition = new Vector2(-Right, -Top);
@@ -154,13 +150,13 @@ public class Minimap : MonoBehaviour
 
     private static Sprite Art(string[] rows, Color color)
     {
-        return PixelArt.Make(rows, color, Color.white, DarkColor);
+        return PixelArt.Make(rows, color, Color.white, Color.black);
     }
 
     private static EdgeMark NewMark(string objectName, Transform parent, string[] art, Color color)
     {
         RectTransform inside;
-        Image box = UiKit.NewBox(objectName, parent, color, DarkColor, UiKit.Dot, out inside);
+        Image box = UiKit.NewBox(objectName, parent, Color.white, Color.black, UiKit.Dot, out inside);
         box.rectTransform.sizeDelta = new Vector2(33f, 33f);
         Image icon = UiKit.NewImage("Icon", inside, Color.white, Art(art, color));
         icon.rectTransform.sizeDelta = new Vector2(Tile, Tile);
@@ -179,7 +175,7 @@ public class Minimap : MonoBehaviour
             float x = 9f + i % Columns * 87f, y = top + i / Columns * 28f;
             Image icon = UiKit.NewImage("Icon" + i, root, Color.white, Art(arts[i], colors[i]));
             UiKit.PlaceTopLeft(icon.rectTransform, x, y + 2f, Tile, Tile);
-            TextMeshProUGUI text = UiKit.NewText("Name" + i, root, names[i], 17f, new Color(0.85f, 0.85f, 0.9f, 1f));
+            TextMeshProUGUI text = UiKit.NewText("Name" + i, root, names[i], 17f, Color.white);
             UiKit.PlaceTopLeft(text.rectTransform, x + 26f, y, 58f, 26f);
         }
         return root.gameObject;
@@ -205,7 +201,7 @@ public class Minimap : MonoBehaviour
         // 걸어 다닐 때만 보인다
         PlayerBehave.PlayerState state = PlayerBehave._playerState;
         bool show = !setting.IsTransitioning && (state == PlayerBehave.PlayerState.IDLE || state == PlayerBehave.PlayerState.INEVENT);
-        _group.alpha = Mathf.MoveTowards(_group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 5f);
+        _group.alpha = show ? 1f : 0f;
         if (!show) return;
 
         if (_texture == null || _cave != setting.InCave) Rebuild(setting.InCave);
@@ -299,16 +295,27 @@ public class Minimap : MonoBehaviour
                 int x = tx + _originX, z = tz + _originZ;
                 if (x < minX || x > maxX || z < minZ || z > maxZ)
                 {
-                    Fill(x, z, VoidColor, VoidColor);
+                    Fill(x, z, Black);
                     continue;
                 }
                 bool wall = x == minX || x == maxX || z == minZ || z == maxZ;
-                Fill(x, z, wall ? WallColor : FloorColor, wall ? WallLineColor : LineColor);
+                if (wall) FillBrick(x, z);
+                else Fill(x, z, Black);
                 if (!wall && _cave && setting.HasCoin(x, z)) Stamp(x, z, CoinArt, CoinColor, 0);
             }
         }
 
-        // 특수 칸: 어둡게 깐 그 칸의 색 위에 그림
+        // 바닥의 점: 네 칸이 만나는 곳마다 하나
+        for (int tz = 0; tz < Tiles; tz++)
+        {
+            for (int tx = 0; tx < Tiles; tx++)
+            {
+                int x = tx + _originX, z = tz + _originZ;
+                if (x > minX && x < maxX - 1 && z > minZ + 1 && z < maxZ) Put(tx * Cell + Cell - 1, tz * Cell, White);
+            }
+        }
+
+        // 특수 칸
         List<BlockInformation> blocks = GameManager.instance.blockInfo;
         for (int i = 0; i < blocks.Count; i++)
         {
@@ -316,9 +323,7 @@ public class Minimap : MonoBehaviour
             Color32 color;
             string[] art = BlockArt(block, out color);
             if (art == null) continue;
-            bool bright = block.is_Boss && blink;       // 보스 칸은 깜빡인다
-            Color32 back = Color32.Lerp(DarkColor, color, bright ? 0.6f : 0.28f);
-            Fill(block._x, block._z, back, back);
+            Fill(block._x, block._z, block.is_Boss && blink ? White : Black);       // 보스 칸은 깜빡인다
             Stamp(block._x, block._z, art, color, 0);
         }
 
@@ -330,7 +335,7 @@ public class Minimap : MonoBehaviour
             {
                 Enemy enemy = enemies[i];
                 if (enemy == null) continue;
-                Stamp(enemy.GridX, enemy.GridZ, EnemyArt, enemy.IsAware && blink ? EnemyAwareColor : EnemyColor, enemy.BodyRadius);
+                Stamp(enemy.GridX, enemy.GridZ, EnemyArt, enemy.IsAware && blink ? White : EnemyColor, enemy.BodyRadius);
             }
         }
 
@@ -344,13 +349,23 @@ public class Minimap : MonoBehaviour
         if (px >= 0 && py >= 0 && px < Side && py < Side) _pixels[py * Side + px] = color;
     }
 
-    // 칸 하나를 칠한다. 오른쪽과 아래의 한 줄은 칸을 나누는 선
-    private void Fill(int x, int z, Color32 color, Color32 line)
+    // 칸 하나를 칠한다
+    private void Fill(int x, int z, Color32 color)
     {
         int left = (x - _originX) * Cell, bottom = (z - _originZ) * Cell;
         for (int py = 0; py < Cell; py++)
         {
-            for (int px = 0; px < Cell; px++) Put(left + px, bottom + py, px == Cell - 1 || py == 0 ? line : color);
+            for (int px = 0; px < Cell; px++) Put(left + px, bottom + py, color);
+        }
+    }
+
+    // 벽: 흰 벽돌. 오른쪽과 아래의 한 줄이 검어서 칸이 나뉘어 보인다
+    private void FillBrick(int x, int z)
+    {
+        int left = (x - _originX) * Cell, bottom = (z - _originZ) * Cell;
+        for (int py = 0; py < Cell; py++)
+        {
+            for (int px = 0; px < Cell; px++) Put(left + px, bottom + py, px == Cell - 1 || py == 0 ? Black : White);
         }
     }
 
@@ -366,7 +381,7 @@ public class Minimap : MonoBehaviour
             {
                 char c = row[px / scale];
                 if (c == '.') continue;
-                Put(left + px, bottom + py, c == '1' ? color : c == '2' ? new Color32(255, 255, 255, 255) : DarkColor);
+                Put(left + px, bottom + py, c == '1' ? color : c == '2' ? White : Black);
             }
         }
     }
@@ -381,7 +396,7 @@ public class Minimap : MonoBehaviour
         if (block.is_Event) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Event); return EventArt; }
         if (block.is_Boss) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Boss); return BossArt; }
         if (block.is_Quest) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Quest); return QuestArt; }
-        color = WallColor;
+        color = White;
         return null;
     }
 }

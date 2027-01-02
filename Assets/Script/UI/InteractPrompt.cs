@@ -17,14 +17,9 @@ public class InteractPrompt : MonoBehaviour
         public TextMeshPro text;
         public string name;
         public string action;
-        public Color color;
         public bool standing;
         public string note;         // 지금 글자에 들어가 있는 덧붙임 (BlockInformation.note)
     }
-
-    private static readonly Color _storeColor = new Color(1f, 0.78f, 0.25f, 1f);
-    private static readonly Color _settingColor = new Color(0.55f, 1f, 0.35f, 1f);
-    private static readonly Color _stairColor = new Color(0.55f, 0.85f, 1f, 1f);
 
     private const float NameSize = 4.2f;      // 칸 이름
     private const float PromptSize = 5f;      // 그 칸에 섰을 때의 "[E] ..." 안내
@@ -54,18 +49,18 @@ public class InteractPrompt : MonoBehaviour
         for (int i = 0; i < blocks.Count; i++)
         {
             BlockInformation block = blocks[i];
-            if (block.isStore) Add(block, "상점", "들어가기", _storeColor);
-            else if (block.is_Setting) Add(block, "설정", "열기", _settingColor);
-            else if (block.is_Stair) Add(block, cave ? "집으로" : "동굴로", cave ? "돌아가기" : "내려가기", _stairColor);
-            else if (block.is_Quest) Add(block, "퀘스트", "보기", SpecialTiles.ColorOf(SpecialTiles.Kind.Quest));
-            else if (block.is_Chest) Add(block, "상자", "열기", SpecialTiles.ColorOf(SpecialTiles.Kind.Chest));
-            else if (block.is_Luck) Add(block, "행운", "돌려 보기", SpecialTiles.ColorOf(SpecialTiles.Kind.Luck));
-            else if (block.is_Event) Add(block, "?", "살펴보기", SpecialTiles.ColorOf(SpecialTiles.Kind.Event));
-            else if (block.is_Boss) Add(block, "보스", "도전하기", SpecialTiles.ColorOf(SpecialTiles.Kind.Boss));
+            if (block.isStore) Add(block, "상점", "들어가기");
+            else if (block.is_Setting) Add(block, "설정", "열기");
+            else if (block.is_Stair) Add(block, cave ? "집으로" : "동굴로", cave ? "돌아가기" : "내려가기");
+            else if (block.is_Quest) Add(block, "퀘스트", "보기");
+            else if (block.is_Chest) Add(block, "상자", "열기");
+            else if (block.is_Luck) Add(block, "행운", "돌려 보기");
+            else if (block.is_Event) Add(block, "?", "살펴보기");
+            else if (block.is_Boss) Add(block, "보스", "도전하기");
         }
     }
 
-    private void Add(BlockInformation block, string name, string action, Color color)
+    private void Add(BlockInformation block, string name, string action)
     {
         GameObject go = new GameObject("Label_" + name);
         go.transform.SetParent(transform, false);
@@ -77,11 +72,8 @@ public class InteractPrompt : MonoBehaviour
         label.block = block;
         label.name = name;
         label.action = action;
-        label.color = color;
-        label.text = FloatingText.NewWorldText(go, name, color, NameSize);
+        label.text = FloatingText.NewWorldText(go, name, NameSize);
         label.root = label.text.transform;      // 글자를 붙이면 Transform 이 RectTransform 으로 바뀐다. 그 뒤의 것을 잡아 둔다
-        label.text.outlineWidth = 0.2f;
-        label.text.outlineColor = new Color32(0, 0, 0, 200);
         _labels.Add(label);
     }
 
@@ -108,7 +100,7 @@ public class InteractPrompt : MonoBehaviour
     {
         label.note = label.block.note;
         string note = string.IsNullOrEmpty(label.note) ? "" : " " + label.note;
-        label.text.text = label.standing ? $"<color=#FFFFFF>[E]</color> {label.name} {label.action}{note}" : label.name + note;
+        label.text.text = label.standing ? $"[E] {label.name} {label.action}{note}" : label.name + note;
     }
 
     /// <summary>전투나 맵 전환 중에는 숨긴다.</summary>
@@ -119,7 +111,7 @@ public class InteractPrompt : MonoBehaviour
 
     private void Update()
     {
-        // 서 있는 칸의 안내는 천천히 깜빡여서 눈에 띄게 한다
+        // 서 있는 칸의 안내는 한 점씩 오르내려서 눈에 띄게 한다
         _time += Time.deltaTime;
         for (int i = 0; i < _labels.Count; i++)
         {
@@ -130,9 +122,9 @@ public class InteractPrompt : MonoBehaviour
             bool busy = label.standing && PlayerBehave._playerState == PlayerBehave.PlayerState.INEVENT;
             if (label.text.enabled == busy) label.text.enabled = !busy;
 
-            Color color = label.color;
-            color.a = label.standing ? Mathf.Lerp(0.75f, 1f, 0.5f + 0.5f * Mathf.Sin(_time * 6f)) : 0.95f;
-            label.text.color = color;
+            Vector3 place = label.root.position;
+            place.z = label.block._z + 0.78f + (label.standing && Mathf.Repeat(_time, 0.7f) < 0.35f ? 0.08f : 0f);
+            label.root.position = place;
         }
     }
 }

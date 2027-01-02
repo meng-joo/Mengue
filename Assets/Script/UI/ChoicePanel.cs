@@ -24,14 +24,11 @@ public class ChoicePanel : MonoBehaviour
     private const float RowGap = 10f;
     private const float Pad = 34f;
 
-    private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
-
     private RectTransform _box;
     private TextMeshProUGUI _title;
     private TextMeshProUGUI _body;
     private TextMeshProUGUI _hint;
-    private readonly Button[] _rows = new Button[MaxChoices];
-    private readonly Image[] _rowBorders = new Image[MaxChoices];
+    private readonly InkButton[] _rows = new InkButton[MaxChoices];
     private readonly TextMeshProUGUI[] _rowTexts = new TextMeshProUGUI[MaxChoices];
 
     private string[] _choices;
@@ -39,6 +36,7 @@ public class ChoicePanel : MonoBehaviour
     private int _selected;
     private bool _showingResult;
     private float _openedAt;
+    private Vector3 _mouse;
     private Func<int, string> _onPick;
     private Action _onClosed;
 
@@ -56,8 +54,8 @@ public class ChoicePanel : MonoBehaviour
 
     public static ChoicePanel Create(Transform canvas)
     {
-        // 화면 전체를 살짝 어둡게 덮는다 (뒤의 버튼이 눌리지 않게 클릭도 막는다)
-        Image dim = UiKit.NewImage("ChoicePanel", canvas, new Color(0f, 0f, 0f, 0.6f));
+        // 화면 전체를 덮는 보이지 않는 판 (뒤의 버튼이 눌리지 않게 클릭을 막는다)
+        Image dim = UiKit.NewImage("ChoicePanel", canvas, Color.clear);
         UiKit.Stretch(dim.rectTransform);
         dim.raycastTarget = true;
 
@@ -71,50 +69,36 @@ public class ChoicePanel : MonoBehaviour
     private void Build()
     {
         RectTransform inside;
-        Image frame = UiKit.NewFrame("Box", transform, UiArt.Instance.frame, Color.white, out inside);
-        _box = frame.rectTransform;
-        _box.anchorMin = _box.anchorMax = _box.pivot = new Vector2(0.5f, 0.5f);
-        _box.sizeDelta = new Vector2(Width, Height);
+        _box = UiKit.NewWindow("Box", transform, Width, Height, out inside);
         _box.anchoredPosition = new Vector2(0f, 20f);
 
-        _title = UiKit.NewText("Title", inside, "", 29f, Gold);
-        UiKit.PlaceTopLeft(_title.rectTransform, Pad, 20f, Width - Pad * 2f, 42f);
+        _title = UiKit.NewText("Title", inside, "", 29f, Color.white);
+        UiKit.PlaceTopLeft(_title.rectTransform, Pad, 26f, Width - Pad * 2f, 42f);
 
-        Image line = UiKit.NewImage("Line", inside, new Color(1f, 1f, 1f, 0.2f));
-        UiKit.PlaceTopLeft(line.rectTransform, Pad, 70f, Width - Pad * 2f, UiKit.Dot);
+        Image line = UiKit.NewImage("Line", inside, Color.white);
+        UiKit.PlaceTopLeft(line.rectTransform, Pad, 76f, Width - Pad * 2f, UiKit.Dot);
 
         _body = UiKit.NewText("Body", inside, "", 23f, Color.white, TextAlignmentOptions.TopLeft);
         _body.textWrappingMode = TextWrappingModes.Normal;
         _body.lineSpacing = 12f;
-        UiKit.PlaceTopLeft(_body.rectTransform, Pad, 86f, Width - Pad * 2f, 170f);
+        UiKit.PlaceTopLeft(_body.rectTransform, Pad, 94f, Width - Pad * 2f, 170f);
 
         for (int i = 0; i < MaxChoices; i++)
         {
-            RectTransform rowInside;
-            Image border = UiKit.NewFrame("Choice" + i, inside, UiArt.Instance.frame, Color.white, out rowInside);
-            border.raycastTarget = true;
-
-            Button button = border.gameObject.AddComponent<Button>();
-            button.transition = Selectable.Transition.None;
-            Navigation navigation = button.navigation;
-            navigation.mode = Navigation.Mode.None;
-            button.navigation = navigation;
             int index = i;
-            button.onClick.AddListener(() => Pick(index));
-            UiJuice.Attach(button);
-
+            RectTransform rowInside;
+            _rows[i] = UiKit.NewButton("Choice" + i, inside, UiArt.Instance.button, () => Pick(index), out rowInside, 1.02f);
+            _rows[i].PickedOnly = true;
             TextMeshProUGUI text = UiKit.NewText("Text", rowInside, "", 22f, Color.white);
             UiKit.Stretch(text.rectTransform);
-            text.rectTransform.offsetMin = new Vector2(22f, 0f);
-            text.rectTransform.offsetMax = new Vector2(-16f, 0f);
-
-            _rows[i] = button;
-            _rowBorders[i] = border;
+            text.rectTransform.offsetMin = new Vector2(16f, 0f);
+            text.rectTransform.offsetMax = new Vector2(-10f, 0f);
             _rowTexts[i] = text;
+            _rows[i].Collect();
         }
 
-        _hint = UiKit.NewText("Hint", inside, "W·S 고르기    E 결정", 17f, new Color(0.6f, 0.6f, 0.65f, 1f), TextAlignmentOptions.Right);
-        UiKit.PlaceTopLeft(_hint.rectTransform, Pad, Height - 44f, Width - Pad * 2f, 28f);
+        _hint = UiKit.NewText("Hint", inside, "W·S 고르기    E 결정", 17f, Color.white, TextAlignmentOptions.Right);
+        UiKit.PlaceTopLeft(_hint.rectTransform, Pad, Height - 50f, Width - Pad * 2f, 28f);
     }
 
     /// <summary>
@@ -129,6 +113,7 @@ public class ChoicePanel : MonoBehaviour
         _onClosed = onClosed;
         _showingResult = false;
         _openedAt = Time.unscaledTime;
+        _mouse = Input.mousePosition;
 
         _title.text = title;
         Show(body, choices);
@@ -151,7 +136,7 @@ public class ChoicePanel : MonoBehaviour
         _selected = 0;
 
         // 선택지는 창의 아래쪽에 붙여 쌓는다
-        float bottom = Height - 52f;
+        float bottom = Height - 54f;
         for (int i = 0; i < MaxChoices; i++)
         {
             bool used = i < _count;
@@ -159,7 +144,7 @@ public class ChoicePanel : MonoBehaviour
             if (!used) continue;
 
             float y = bottom - (_count - i) * (RowHeight + RowGap);
-            UiKit.PlaceTopLeft(_rowBorders[i].rectTransform, Pad, y, Width - Pad * 2f, RowHeight);
+            UiKit.PlaceTopLeft((RectTransform)_rows[i].transform, Pad, y, Width - Pad * 2f, RowHeight);
         }
 
         _hint.text = _count > 1 ? "W·S 고르기    E 결정" : "E 닫기";
@@ -171,8 +156,7 @@ public class ChoicePanel : MonoBehaviour
         for (int i = 0; i < _count; i++)
         {
             bool picked = i == _selected;
-            _rowBorders[i].color = picked ? Gold : new Color(0.45f, 0.45f, 0.5f, 1f);
-            _rowTexts[i].color = picked ? Color.white : new Color(0.75f, 0.75f, 0.78f, 1f);
+            _rows[i].Picked = picked;
             _rowTexts[i].text = (picked ? "> " : "   ") + _choices[i];
         }
     }
@@ -181,6 +165,18 @@ public class ChoicePanel : MonoBehaviour
     {
         if (PauseMenu.IsOpen) return;
         if (Time.unscaledTime - _openedAt < 0.15f) return;     // 창을 연 E 가 그대로 결정이 되지 않게
+
+        // 마우스가 움직였을 때만 그 아래의 줄을 고른다 (멈춰 있는 마우스 밑에 창이 나타난 것만으로 고른 줄이 바뀌지 않게)
+        if (Input.mousePosition != _mouse)
+        {
+            _mouse = Input.mousePosition;
+            for (int i = 0; i < _count; i++)
+            {
+                if (!_rows[i].Hovering || i == _selected) continue;
+                _selected = i;
+                Highlight();
+            }
+        }
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {

@@ -1293,12 +1293,11 @@ public class RetroDesktop : MonoBehaviour
         Center(_menuRoot, 0f, 0f, 1000f, 640f);
         RectTransform screen = _menuRoot;
 
-        Color mine = Characters.Color(GameBalance.CharMeng);
-        _gameTitle = UiKit.NewText("Title", screen, "", 132f, mine, TextAlignmentOptions.Center);
+        _gameTitle = UiKit.NewText("Title", screen, "", 132f, Color.white, TextAlignmentOptions.Center);
         Center(_gameTitle.rectTransform, 0f, 150f, 840f, 170f);
         _gameTitle.characterSpacing = 14f;
 
-        TextMeshProUGUI goal = UiKit.NewText("Goal", screen, $"> ${GameBalance.GoalMoney:N0} 을 모아 던전을 탈출하자!", 24f, BootGrey, TextAlignmentOptions.Center);
+        TextMeshProUGUI goal = UiKit.NewText("Goal", screen, $"> ${GameBalance.GoalMoney:N0} 을 모아 던전을 탈출하자!", 24f, Color.white, TextAlignmentOptions.Center);
         Center(goal.rectTransform, 0f, 50f, 840f, 36f);
 
         RunData saved = SaveGame.Load();
@@ -1308,13 +1307,13 @@ public class RetroDesktop : MonoBehaviour
         AddMenuRow(_menu, screen, "끝내기", "", -172f, true, () => Close(_game));
 
         ProfileData record = Profile.Data;
-        TextMeshProUGUI left = UiKit.NewText("Record", screen, $"캐릭터 {Profile.UnlockedCount}/{Characters.Count} · 깬 횟수 {record.clears}번{NewCharacters()}", 17f, Shade);
+        TextMeshProUGUI left = UiKit.NewText("Record", screen, $"캐릭터 {Profile.UnlockedCount}/{Characters.Count} · 깬 횟수 {record.clears}번{NewCharacters()}", 17f, Color.white);
         left.richText = true;
         left.rectTransform.anchorMin = left.rectTransform.anchorMax = new Vector2(0f, 0f);
         left.rectTransform.pivot = new Vector2(0f, 0f);
         left.rectTransform.anchoredPosition = new Vector2(22f, 16f);
         left.rectTransform.sizeDelta = new Vector2(580f, 28f);
-        TextMeshProUGUI right = UiKit.NewText("Keys", screen, "W·S 고르기    E 시작    F11 화면 가득", 17f, Shade, TextAlignmentOptions.Right);
+        TextMeshProUGUI right = UiKit.NewText("Keys", screen, "W·S 고르기    E 시작    F11 화면 가득", 17f, Color.white, TextAlignmentOptions.Right);
         right.rectTransform.anchorMin = right.rectTransform.anchorMax = new Vector2(1f, 0f);
         right.rectTransform.pivot = new Vector2(1f, 0f);
         right.rectTransform.anchoredPosition = new Vector2(-22f, 16f);
@@ -1339,7 +1338,7 @@ public class RetroDesktop : MonoBehaviour
         if (count == 0) return "";
 
         string who = count == 1 ? Characters.Name(last) : count + "명";
-        return $" · <color=#{ColorUtility.ToHtmlStringRGB(Characters.Color(GameBalance.CharMeng))}>NEW {who}</color>";
+        return $" · NEW {who}";
     }
 
     private const string GameName = "MENGUE";
@@ -1391,7 +1390,7 @@ public class RetroDesktop : MonoBehaviour
         row.label = UiKit.NewText("Label", row.back.transform, label, 32f, Color.white);
         UiKit.Stretch(row.label.rectTransform);
         row.label.margin = new Vector4(64f, 0f, 0f, 0f);
-        row.detail = UiKit.NewText("Detail", row.back.transform, detail, 20f, Shade, TextAlignmentOptions.Right);
+        row.detail = UiKit.NewText("Detail", row.back.transform, detail, 20f, Color.white, TextAlignmentOptions.Right);
         UiKit.Stretch(row.detail.rectTransform);
         row.detail.margin = new Vector4(0f, 0f, 20f, 0f);
 
@@ -1425,16 +1424,14 @@ public class RetroDesktop : MonoBehaviour
         if (index != current) PlaySound(Sfx.DeskTick);
         current = index;
         bool dark = rows == _menu;        // 게임 창은 검은 화면, 물음 창은 회색 바탕
-        Color mine = Characters.Color(GameBalance.CharMeng);
         for (int i = 0; i < rows.Count; i++)
         {
             MenuRow row = rows[i];
             bool on = i == index;
             if (dark)
             {
-                row.back.color = on ? mine : new Color(0f, 0f, 0f, 0f);
-                row.label.color = on ? Ink : row.usable ? mine : new Color(0.35f, 0.35f, 0.35f, 1f);
-                row.detail.color = on ? Ink : Shade;
+                row.back.color = on ? Color.white : Color.clear;
+                row.label.color = row.detail.color = on ? Color.black : Color.white;       // 고를 수 없는 줄은 오른쪽의 글이 까닭을 말한다
                 row.label.text = (on ? "> " : "  ") + row.name;
             }
             else

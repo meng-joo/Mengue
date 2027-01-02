@@ -3,14 +3,14 @@ using UnityEngine;
 
 /// <summary>
 /// 월드에 잠깐 떠오르는 글자 (피해 숫자, "완벽!", "기습!" 등). 보고 있는 카메라 쪽으로 늘 돌아선다.
-/// FloatingText.Spawn(위치, 글, 색) 으로 만들고, 시간이 지나면 스스로 사라진다.
+/// 글자는 모두 검은 테두리를 두른 흰색이다 (UI 는 흰색과 검은색뿐이다. 무슨 일인지는 함께 나오는 이펙트의 색과 아이콘이 알려 준다).
+/// FloatingText.Spawn(위치, 글) 로 만들고, 시간이 지나면 깜빡이다가 사라진다.
 /// </summary>
 [DefaultExecutionOrder(100)]    // 카메라의 LateUpdate 보다 나중에
 public class FloatingText : MonoBehaviour
 {
     private TextMeshPro _text;
     private Vector3 _start;
-    private Color _color;
     private float _rise;
     private float _life;
     private float _age;
@@ -18,13 +18,12 @@ public class FloatingText : MonoBehaviour
 
     /// <param name="size">글자 크기. 어느 카메라에서 보든 화면에서 같은 크기다 (대략 화면 높이의 size %)</param>
     /// <param name="rise">떠오르는 높이 (필드 화면의 칸 수 기준)</param>
-    public static FloatingText Spawn(Vector3 position, string content, Color color, float size = 5f, float rise = 0.8f, float life = 0.9f)
+    public static FloatingText Spawn(Vector3 position, string content, float size = 5f, float rise = 0.8f, float life = 0.9f)
     {
         GameObject go = new GameObject("FloatingText");
         FloatingText floating = go.AddComponent<FloatingText>();
-        floating._text = NewWorldText(go, content, color, size);
+        floating._text = NewWorldText(go, content, size);
         floating._start = position;
-        floating._color = color;
         floating._rise = rise;
         floating._life = life;
         floating._scale = 1f;
@@ -32,17 +31,21 @@ public class FloatingText : MonoBehaviour
         return floating;
     }
 
-    /// <summary>월드에 놓는 글자 하나를 만든다. (안내 표시, 적 머리 위의 느낌표도 이것을 쓴다)</summary>
-    public static TextMeshPro NewWorldText(GameObject go, string content, Color color, float size)
+    /// <summary>월드에 놓는 글자 하나를 만든다. 흰 글자에 검은 테두리 (칸의 이름, 적 머리 위의 느낌표도 이것을 쓴다)</summary>
+    public static TextMeshPro NewWorldText(GameObject go, string content, float size)
     {
         TextMeshPro text = go.AddComponent<TextMeshPro>();
-        if (Fx.Font != null) text.font = Fx.Font;
+        if (Fx.Font != null)
+        {
+            text.font = Fx.Font;
+            text.fontSharedMaterial = UiKit.OutlinedFont;
+        }
         text.fontSize = size;
         text.fontStyle = FontStyles.Bold;
         text.alignment = TextAlignmentOptions.Center;
         text.textWrappingMode = TextWrappingModes.NoWrap;
         text.overflowMode = TextOverflowModes.Overflow;
-        text.color = color;
+        text.color = Color.white;
         text.rectTransform.sizeDelta = new Vector2(12f, 2f);
         text.text = content;
         return text;
@@ -93,9 +96,8 @@ public class FloatingText : MonoBehaviour
     {
         float t = _age / _life;
 
-        // 튀어나오듯 커졌다가(처음 15%) 제 크기로, 끝 35% 동안 흐려진다
+        // 튀어나오듯 커졌다가(처음 15%) 제 크기로, 끝 25% 동안 깜빡인다
         float pop = t < 0.15f ? Mathf.Lerp(0.3f, 1.25f, t / 0.15f) : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((t - 0.15f) / 0.15f));
-        float fade = Mathf.Clamp01((1f - t) / 0.35f);
         float rise = 1f - (1f - t) * (1f - t);
 
         Camera view = ViewCamera;
@@ -105,8 +107,6 @@ public class FloatingText : MonoBehaviour
         if (view != null) transform.rotation = view.transform.rotation;
         transform.localScale = Vector3.one * (pop * _scale * viewScale);
 
-        Color color = _color;
-        color.a *= fade;
-        _text.color = color;
+        _text.enabled = t < 0.75f || Mathf.Repeat(_age, 0.1f) < 0.05f;
     }
 }

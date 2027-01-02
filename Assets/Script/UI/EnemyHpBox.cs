@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 전투 중 화면 위 가운데에 뜨는 적의 이름과 체력 막대.
+/// 전투 중 화면 위 가운데에 뜨는 적의 이름과 체력 막대. 검은 바탕에 흰색뿐이다.
 /// 전투 화면이 열릴 때 <see cref="Show"/> 로 띄우면, 전투가 끝났을 때 스스로 내려간다.
 /// 상태창(Tab)이 열려 있는 동안에는 겹치지 않게 그 오른쪽으로 비켜난다.
 /// </summary>
@@ -13,13 +13,12 @@ public class EnemyHpBox : MonoBehaviour
     public static EnemyHpBox Instance { get; private set; }
 
     private const float Width = 660f;
-    private const float Height = 76f;
+    private const float Height = 86f;
     private const float Top = 97f;          // 화면 위에서 (창 제목 줄 아래)
     private const float HiddenY = 140f;     // 화면 밖
     private const float AsideX = StateUI.PanelRight + 44f + Width * 0.5f;       // 상태창이 열려 있을 때의 자리
 
     private RectTransform _rect;
-    private Image _frame;
     private TextMeshProUGUI _name;
     private TextMeshProUGUI _value;
     private HpBar _bar;
@@ -29,8 +28,8 @@ public class EnemyHpBox : MonoBehaviour
 
     public static EnemyHpBox Create(Transform canvas)
     {
-        RectTransform inside;
-        Image frame = UiKit.NewBox("EnemyHpBox", canvas, Color.white, new Color(0.03f, 0.03f, 0.05f, 0.94f), UiKit.Dot, out inside);
+        Image frame = UiKit.NewImage("EnemyHpBox", canvas, Color.black);
+        Transform inside = frame.transform;
 
         RectTransform rect = frame.rectTransform;
         rect.anchorMin = new Vector2(0.5f, 1f);
@@ -41,16 +40,15 @@ public class EnemyHpBox : MonoBehaviour
 
         EnemyHpBox box = frame.gameObject.AddComponent<EnemyHpBox>();
         box._rect = rect;
-        box._frame = frame;
 
         box._name = UiKit.NewText("Name", inside, "", 23f, Color.white);
-        UiKit.PlaceTopLeft(box._name.rectTransform, 12f, 3f, 420f, 32f);
+        UiKit.PlaceTopLeft(box._name.rectTransform, 12f, 6f, 420f, 32f);
 
         box._value = UiKit.NewText("Value", inside, "", 18f, Color.white, TextAlignmentOptions.Right);
-        UiKit.PlaceTopLeft(box._value.rectTransform, Width - 6f - 12f - 220f, 5f, 220f, 30f);
+        UiKit.PlaceTopLeft(box._value.rectTransform, Width - 12f - 220f, 8f, 220f, 30f);
 
-        box._bar = HpBar.Create("Bar", inside, Color.red, Color.white, 10);
-        UiKit.PlaceTopLeft((RectTransform)box._bar.transform, 8f, 37f, Width - 6f - 16f, 26f);
+        box._bar = HpBar.Create("Bar", inside);
+        UiKit.PlaceTopLeft((RectTransform)box._bar.transform, 9f, 40f, Width - 18f, 39f);
 
         frame.gameObject.SetActive(false);
         Instance = box;
@@ -71,18 +69,7 @@ public class EnemyHpBox : MonoBehaviour
         _shown = true;
         _lastHealth = -1;
 
-        Color color = Color.Lerp(enemy.ThemeColor, Color.white, 0.15f);
-        color.a = 1f;
-        _frame.color = color;
-        _name.color = color;
         _name.text = enemy.Name;
-
-        // 막대 색을 이 적의 색으로 (새로 만드는 것이 가장 간단하다)
-        RectTransform old = (RectTransform)_bar.transform;
-        Transform parent = old.parent;
-        Destroy(old.gameObject);
-        _bar = HpBar.Create("Bar", parent, color, Color.white, 10);
-        UiKit.PlaceTopLeft((RectTransform)_bar.transform, 8f, 37f, Width - 6f - 16f, 26f);
         _bar.Set(enemy.Health, enemy.MaxHealth, true);
 
         gameObject.SetActive(true);

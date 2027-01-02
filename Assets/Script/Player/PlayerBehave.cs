@@ -415,7 +415,7 @@ public class PlayerBehave : MonoBehaviour
 
             Vector3 coin = new Vector3(GridX, 0.4f, GridZ);
             Fx.Play(Fx.Clip.Pickup, coin, ThemeColor);
-            FloatingText.Spawn(coin + new Vector3(0f, 0.6f, 0.5f), $"+${GameManager.CoinValue}", ThemeColor, 3.6f, 0.7f, 0.7f);
+            FloatingText.Spawn(coin + new Vector3(0f, 0.6f, 0.5f), $"+${GameManager.CoinValue}", 3.6f, 0.7f, 0.7f);
 
             if (GameManager.ReachedGoal)
             {
@@ -620,14 +620,14 @@ public class PlayerBehave : MonoBehaviour
         {
             // 들켰다: 내 머리 위에 느낌표
             Color red = new Color(1f, 0.25f, 0.25f, 1f);
-            FloatingText.Spawn(me + markPoint, "!", red, 13f, 0.4f, 0.9f);
-            FloatingText.Spawn(me + wordPoint, "들켰다!", red, 6f, 0.25f, 0.9f);
+            FloatingText.Spawn(me + markPoint, "!", 13f, 0.4f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, "들켰다!", 6f, 0.25f, 0.9f);
             Fx.Play(Fx.Clip.Spark, me + Vector3.up * 0.4f, red, 1.8f);
         }
         else if (_start == Encounter.Caught)
         {
             // 들켰지만 내가 더 빠르다: 덤벼드는 적을 앞지른다
-            FloatingText.Spawn(me + wordPoint, "내가 먼저!", ThemeColor, 6f, 0.25f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, "내가 먼저!", 6f, 0.25f, 0.9f);
             Fx.Icon(PixelArt.Boot, me + markPoint, 1.6f);
             Fx.Play(Fx.Clip.Spark, foe + Vector3.up * 0.4f, ThemeColor, 1.8f + enemy.BodyRadius);
         }
@@ -635,8 +635,8 @@ public class PlayerBehave : MonoBehaviour
         {
             // 보스 칸에서 불러냈다: 보스가 으르렁댄다
             float foeSide = toFoe.z < -0.5f ? -1f : 1f;
-            FloatingText.Spawn(foe + new Vector3(0f, 1.2f, (1.05f + enemy.BodyRadius) * foeSide), "!!", enemy.ThemeColor, 12f, 0.4f, 0.9f);
-            FloatingText.Spawn(me + wordPoint, "도전!", ThemeColor, 6f, 0.25f, 0.9f);
+            FloatingText.Spawn(foe + new Vector3(0f, 1.2f, (1.05f + enemy.BodyRadius) * foeSide), "!!", 12f, 0.4f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, "도전!", 6f, 0.25f, 0.9f);
             Fx.Play(Fx.Clip.Bolt, foe + Vector3.up * 1.2f, enemy.ThemeColor, 2.4f);
         }
         else
@@ -644,8 +644,8 @@ public class PlayerBehave : MonoBehaviour
             // 기습: 적이 놀란다
             // (적의 글자는 내가 없는 쪽: 내가 적의 위에 있으면 아래로)
             float foeSide = toFoe.z < -0.5f ? -1f : 1f;
-            FloatingText.Spawn(foe + new Vector3(0f, 1.2f, (1.05f + enemy.BodyRadius) * foeSide), "?!", Color.white, 12f, 0.4f, 0.9f);
-            FloatingText.Spawn(me + wordPoint, "기습!", ThemeColor, 6f, 0.25f, 0.9f);
+            FloatingText.Spawn(foe + new Vector3(0f, 1.2f, (1.05f + enemy.BodyRadius) * foeSide), "?!", 12f, 0.4f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, "기습!", 6f, 0.25f, 0.9f);
             Fx.Play(Fx.Clip.Spark, foe + Vector3.up * 0.4f, ThemeColor, 1.8f + enemy.BodyRadius);
         }
 

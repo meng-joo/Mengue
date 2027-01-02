@@ -371,7 +371,7 @@ public static class PixelArt
     };
 
     private static readonly Sprite[] _faces = new Sprite[Characters.Count];
-    private static Sprite _lockedFace;
+    private static readonly Sprite[] _paleFaces = new Sprite[Characters.Count];
 
     /// <summary>캐릭터의 얼굴. 바탕이 검게 칠해져 있어서 플레이어 재질의 그림(_MainTex)으로 그대로 쓸 수 있다.</summary>
     public static Sprite Face(int character)
@@ -383,35 +383,11 @@ public static class PixelArt
         return _faces[character];
     }
 
-    /// <summary>아직 풀리지 않은 캐릭터의 얼굴 (물음표).</summary>
-    public static Sprite LockedFace
+    /// <summary>아직 열리지 않은 캐릭터의 얼굴: 같은 그림에서 색이 빠져 흰 선만 남는다.</summary>
+    public static Sprite PaleFace(int character)
     {
-        get
-        {
-            if (_lockedFace == null)
-            {
-                _lockedFace = Make(Filled(new[]
-                {
-                    "................",
-                    "..111111111111..",
-                    ".11..........11.",
-                    ".1............1.",
-                    ".1....1111....1.",
-                    ".1...11..11...1.",
-                    ".1.......11...1.",
-                    ".1......11....1.",
-                    ".1.....11.....1.",
-                    ".1.....11.....1.",
-                    ".1............1.",
-                    ".1.....11.....1.",
-                    ".1.....11.....1.",
-                    ".11..........11.",
-                    "..111111111111..",
-                    "................",
-                }), new Color(0.42f, 0.42f, 0.46f, 1f), Color.white, Color.black);
-            }
-            return _lockedFace;
-        }
+        if (_paleFaces[character] == null) _paleFaces[character] = Make(Filled(_faceRows[character]), Color.white, Color.white, Color.black);
+        return _paleFaces[character];
     }
 
     // 빈칸('.')을 검정('3')으로 채운다

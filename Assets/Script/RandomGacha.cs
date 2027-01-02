@@ -38,8 +38,6 @@ public class RandomGacha : MonoBehaviour
     public TextMeshProUGUI _itemName;
     public TextMeshProUGUI _itemGrade;
 
-    private Color[] textColor = new Color[3];
-
     private Sprite _emptySlotSprite;
     private int _lastDrawn = -1;
     private bool _lastEquipped;
@@ -72,7 +70,9 @@ public class RandomGacha : MonoBehaviour
     {
         UiKit.UseGameFont(text);
         text.enableAutoSizing = false;
+        text.enableVertexGradient = false;
         text.fontSize = size;
+        text.color = Color.white;
     }
 
     private void Start()
@@ -100,38 +100,6 @@ public class RandomGacha : MonoBehaviour
     {
         if (item < 0 || item >= items.Count) return "";
         return ItemInfo.Describe(item, items[item].itemText);
-    }
-
-    /// <summary>등급에 맞는 글자색 (위, 아래 왼쪽, 아래 오른쪽).</summary>
-    public static void GradeColors(ItemRating rating, Color[] colors)
-    {
-        string top, bottomLeft, bottomRight;
-
-        switch (rating)
-        {
-            case ItemRating.Silver: top = "#6A6A6AFF"; bottomLeft = "#484848FF"; bottomRight = "#1A1A1AFF"; break;
-            case ItemRating.Gold: top = "#FFDA68FF"; bottomLeft = "#B08502FF"; bottomRight = "#F1C53EFF"; break;
-            case ItemRating.Platinum: top = "#2AEBFFFF"; bottomLeft = "#11AD89FF"; bottomRight = "#40FF7FFF"; break;
-            case ItemRating.Meng: top = "#FF5623FF"; bottomLeft = "#FF1B00FF"; bottomRight = "#FF4800FF"; break;
-            default: top = "#4F2B15FF"; bottomLeft = "#BE6D2AFF"; bottomRight = "#713115FF"; break;
-        }
-
-        ColorUtility.TryParseHtmlString(top, out colors[0]);
-        ColorUtility.TryParseHtmlString(bottomLeft, out colors[1]);
-        ColorUtility.TryParseHtmlString(bottomRight, out colors[2]);
-    }
-
-    /// <summary>등급 이름을 글자로 쓸 때의 색 (어두운 바탕에서도 읽히는 밝기). TMP 색 태그에 넣을 수 있는 #RRGGBB.</summary>
-    public static string GradeLabelColor(ItemRating rating)
-    {
-        switch (rating)
-        {
-            case ItemRating.Silver: return "#C8C8C8";
-            case ItemRating.Gold: return "#FFDA68";
-            case ItemRating.Platinum: return "#2AEBFF";
-            case ItemRating.Meng: return "#FF5623";
-            default: return "#C98A4B";
-        }
     }
 
     /// <summary>상태창의 장착 칸 5개를 지금 장착 상태로 다시 그린다.</summary>
@@ -301,22 +269,12 @@ public class RandomGacha : MonoBehaviour
         {
             string where = _lastEquipped ? "바로 꼈다" : "낄 자리가 없어서 가방에 넣었다 (가방에서 바꿔 낄 수 있다)";
             _itemName.gameObject.SetActive(true);
-            _itemName.text = $"{_name} \n<size=52%>{Describe(_lastDrawn)}\n<color=#BBBBBB>{where}</color></size>";
+            _itemName.text = $"{_name} \n<size=52%>{Describe(_lastDrawn)}\n{where}</size>";
         });
 
         seq.AppendCallback(() =>
         {
-            VertexGradient ver = _itemGrade.colorGradient;
             _itemGrade.gameObject.SetActive(true);
-
-            GradeColors(item._ItemRating, textColor);
-
-            ver.topLeft = textColor[0];
-            ver.bottomLeft = textColor[1];
-            ver.bottomRight = textColor[2];
-
-            _itemGrade.colorGradient = ver;
-
             _itemGrade.text = _grade + " ";
 
             bool rare = _grade == "Gold" || _grade == "Platinum" || _grade == "Meng";

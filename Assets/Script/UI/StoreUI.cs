@@ -120,7 +120,6 @@ public class StoreUI : MonoBehaviour
     private const float PanelsLeft = -915.8f;
     private const float PanelsRight = 303.8f;
     private const float PanelGap = 6.6f;
-    private static readonly Color SpeedColor = new Color(0.4f, 0.65f, 1f, 1f);
 
     // 씬에는 강화 칸이 다섯뿐이다. 방어력 칸을 베껴 이속 칸을 만들고, 여섯 칸을 나란히 다시 놓는다
     private void AddSpeedPanel()
@@ -137,8 +136,8 @@ public class StoreUI : MonoBehaviour
         UiJuice.Attach(panel);
 
         Image icon = panel.transform.Find("EffectImage").GetComponent<Image>();
-        icon.sprite = UiArt.Instance.speed != null ? UiArt.Instance.speed : PixelArt.BootUp;
-        icon.color = SpeedColor;
+        icon.sprite = UiArt.Instance.Speed;
+        icon.color = UiArt.SpeedTint;
 
         System.Array.Resize(ref upgradePanel, GameBalance.UpgradeCount);
         System.Array.Resize(ref price, GameBalance.UpgradeCount);
@@ -166,12 +165,13 @@ public class StoreUI : MonoBehaviour
 
             // 이름과 값은 크기를 줄여 놓은 옛 글자(Text)라서, 다른 글자와 같은 것으로 바꿔 놓는다
             Text oldName = panel.Find("EffectNameText").GetComponent<Text>();
-            NewLabel(panel, "Name", _upgradeNames[i] + " <color=#FFFFFF>UP+</color>", NameSize, icon.color, -4f);
+            NewLabel(panel, "Name", _upgradeNames[i] + " UP+", NameSize, -4f);
             oldName.gameObject.SetActive(false);
             Text oldPrice = panel.Find("GoldText").GetComponent<Text>();
-            NewLabel(panel, "Price", "", PriceSize, oldPrice.color, -104f);
+            NewLabel(panel, "Price", "", PriceSize, -104f);
             oldPrice.gameObject.SetActive(false);
             Shrink(panel.Find("LvText"), 18f).rectTransform.anchoredPosition = new Vector2(0f, -38f);
+            InkButton.Attach(upgradePanel[i].image).Collect();
         }
 
         for (int i = 0; i < skillPanel.Length; i++)
@@ -182,6 +182,7 @@ public class StoreUI : MonoBehaviour
             if (button.name == "RandomSkillButton") label.text = "아이템 뽑기";
             Shrink(button.Find("PriceText"), PriceSize);
             if (count != null) Shrink(count, 18f);
+            InkButton.Attach(skillPanel[i].image).Collect();
         }
 
         Shrink(_storeBuyPanelText.transform, 24f);
@@ -213,7 +214,7 @@ public class StoreUI : MonoBehaviour
             Text oldLabel = inventory.GetComponentInChildren<Text>(true);
             if (oldLabel != null)
             {
-                NewLabel(inventory.transform, "Label", "가방", NameSize, oldLabel.color, 68f);
+                NewLabel(inventory.transform, "Label", "가방", NameSize, 68f);
                 oldLabel.gameObject.SetActive(false);
             }
         }
@@ -224,13 +225,15 @@ public class StoreUI : MonoBehaviour
         TextMeshProUGUI text = target.GetComponent<TextMeshProUGUI>();
         UiKit.UseGameFont(text);
         text.enableAutoSizing = false;
+        text.enableVertexGradient = false;
         text.fontSize = size;
+        text.color = Color.white;
         return text;
     }
 
-    private static void NewLabel(Transform parent, string objectName, string label, float size, Color color, float y)
+    private static void NewLabel(Transform parent, string objectName, string label, float size, float y)
     {
-        TextMeshProUGUI text = UiKit.NewText(objectName, parent, label, size, color, TextAlignmentOptions.Center);
+        TextMeshProUGUI text = UiKit.NewText(objectName, parent, label, size, Color.white, TextAlignmentOptions.Center);
         text.richText = true;
         text.rectTransform.anchoredPosition = new Vector2(0f, y);
         text.rectTransform.sizeDelta = new Vector2(230f, 36f);

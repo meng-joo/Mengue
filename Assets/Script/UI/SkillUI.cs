@@ -73,12 +73,9 @@ public class SkillUI : MonoBehaviour
     private const float SkipFrom = 0.08f;           // Rest 가 시작되고 이만큼은 눌러도 넘어가지 않는다
     #endregion
 
-    private static readonly Color _damageColor = new Color(1f, 0.95f, 0.6f, 1f);
+    // 이펙트의 색 (글자는 모두 흰색이다)
     private static readonly Color _criticalColor = new Color(1f, 0.45f, 0.15f, 1f);
-    private static readonly Color _hurtColor = new Color(1f, 0.3f, 0.3f, 1f);
-    private static readonly Color _healColor = new Color(0.45f, 1f, 0.55f, 1f);
     private static readonly Color _goldColor = new Color(1f, 0.8f, 0.2f, 1f);
-    private static readonly Color _parryColor = new Color(0.45f, 0.9f, 1f, 1f);
 
     #region 대사 즉시 완성
     private int _typeSerial;        // 문장을 찍기 시작할 때마다 1씩 늘어난다
@@ -532,11 +529,11 @@ public class SkillUI : MonoBehaviour
         if (plan.command)
         {
             BattleFx.Command(me.BasePosition, mine);
-            FloatingText.Spawn(shoutAt, plan.shout + "!", mine, 6f, 0.35f, 0.9f);
+            FloatingText.Spawn(shoutAt, plan.shout + "!", 6f, 0.35f, 0.9f);
         }
         else if (ambush)
         {
-            FloatingText.Spawn(shoutAt, $"기습 x{GameBalance.SwiftAmbushMultiplier:0.#}!", mine, 5.5f, 0.35f, 0.9f);
+            FloatingText.Spawn(shoutAt, $"기습 x{GameBalance.SwiftAmbushMultiplier:0.#}!", 5.5f, 0.35f, 0.9f);
         }
 
         bool landed = false;
@@ -582,7 +579,7 @@ public class SkillUI : MonoBehaviour
                 cam.Shake(0.5f, 0.45f);
                 cam.Punch(9f, 0.4f);
                 BattleSpeed.HitStop(0.14f);
-                FloatingText.Spawn(hitPoint + Vector3.up * (1.25f * size), "치명타!", _criticalColor, 5f, 0.5f, 1f);
+                FloatingText.Spawn(hitPoint + Vector3.up * (1.25f * size), "치명타!", 5f, 0.5f, 1f);
             }
             else if (plan.command)
             {
@@ -604,13 +601,12 @@ public class SkillUI : MonoBehaviour
 
             // 여러 번 때리면 숫자가 옆으로 나란히 뜬다
             Vector3 numberAt = hitPoint + Vector3.up * (0.75f * size) + cam.ViewRight * ((hit - (plan.hits - 1) * 0.5f) * 0.7f);
-            Color numberColor = critical ? _criticalColor : (plan.command ? mine : _damageColor);
-            FloatingText.Spawn(numberAt, damage.ToString(), numberColor, big ? 7f : 5.5f, 0.7f, 1f);
+            FloatingText.Spawn(numberAt, damage.ToString(), big ? 7f : 5.5f, 0.7f, 1f);
 
             if (midas > 0)
             {
                 BattleFx.Midas(hitPoint, size);
-                FloatingText.Spawn(hitPoint + Vector3.up * (0.3f * size) + cam.ViewRight * 0.5f, "+" + midas, _goldColor, 4f, 0.6f, 1.1f);
+                FloatingText.Spawn(hitPoint + Vector3.up * (0.3f * size) + cam.ViewRight * 0.5f, "+" + midas, 4f, 0.6f, 1.1f);
             }
         }
 
@@ -640,7 +636,7 @@ public class SkillUI : MonoBehaviour
                 BattleFx.LifeStealArrive(me.BasePosition);
                 SoundClips.Play(Sfx.Heal, 0.7f, 1.2f);
                 me.Pop(0.2f);
-                FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f, "+" + healed, _hurtColor, 4.5f, 0.6f, 0.9f);
+                FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f, "+" + healed, 4.5f, 0.6f, 0.9f);
                 OtherWriteText($"당신은 +{healed}만큼 피를 빨았습니다. ");
                 _stateUI.UpdateStateText();
                 await Rest(DrainRest, stop);
@@ -670,7 +666,7 @@ public class SkillUI : MonoBehaviour
         BattleFx.Wall(me.BasePosition);
         me.Pop(0.3f);
         SoundClips.Play(Sfx.Wall);
-        FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f + cam.ViewRight * 1.3f, "철벽!", PlayerBehave.ThemeColor, 6f, 0.3f, 1f);
+        FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f + cam.ViewRight * 1.3f, "철벽!", 6f, 0.3f, 1f);
         OtherWriteText("철벽! 단단히 버티고 섭니다. ");
 
         await Rest(WallRest, stop);
@@ -689,7 +685,7 @@ public class SkillUI : MonoBehaviour
 
         int healed = GameManager.HealByRatio(GameBalance.HealSkillRatio);
         OtherWriteText($"체력을 {healed}회복 하였습니다. ");
-        FloatingText.Spawn(player.Actor.BasePosition + Vector3.up * 0.6f + cam.ViewRight * 1.3f, "+" + healed, _healColor, 6.5f, 0.35f, 1.1f);
+        FloatingText.Spawn(player.Actor.BasePosition + Vector3.up * 0.6f + cam.ViewRight * 1.3f, "+" + healed, 6.5f, 0.35f, 1.1f);
         _stateUI.UpdateStateText();
 
         await Rest(MyHealRest, stop);
@@ -744,13 +740,13 @@ public class SkillUI : MonoBehaviour
         // 가까운 화면에서는 머리 위가 적의 체력 상자에 가린다. 돈은 왼쪽의 금화 아이콘 밑에, 새 커맨드는 오른쪽 위에 띄운다
         // (오른쪽 가운데는 위험도 안내가 나오는 자리)
         Vector3 body = player.Actor.BasePosition;
-        FloatingText.Spawn(body - cam.ViewRight * 1.1f, "+$" + reward, _goldColor, 5.5f, 0.15f, 1.5f);
+        FloatingText.Spawn(body - cam.ViewRight * 1.1f, "+$" + reward, 5.5f, 0.15f, 1.5f);
         if (learned.Length > 0)
         {
             Vector3 news = body + cam.ViewRight * 1.72f + Vector3.up * 0.9f;
             Fx.Icon(PixelArt.Up, news - cam.ViewRight * 0.6f, 1.1f, 1.6f);
             SoundClips.Play(Sfx.Unlock);
-            FloatingText.Spawn(news, "새 필살기!", PlayerBehave.ThemeColor, 5f, 0.2f, 1.9f);
+            FloatingText.Spawn(news, "새 필살기!", 5f, 0.2f, 1.9f);
         }
 
         await Rest(learned.Length > 0 ? LearnedRest : RewardRest, stop);
@@ -792,7 +788,7 @@ public class SkillUI : MonoBehaviour
             foe.Pop(0.25f);
             BattleFx.BossHeal(foe.BasePosition, size);
             SoundClips.Play(Sfx.Heal, 1f, 0.7f);
-            FloatingText.Spawn(foe.BasePosition + Vector3.up * 1.6f, "+" + healed, _healColor, 6f, 0.8f, 1.2f);
+            FloatingText.Spawn(foe.BasePosition + Vector3.up * 1.6f, "+" + healed, 6f, 0.8f, 1.2f);
 
             await Rest(EnemyHealRest, stop);
             cam.Blend(BattleCamera.Shot.Wide, 0.3f);
@@ -846,7 +842,7 @@ public class SkillUI : MonoBehaviour
         {
             BattleFx.Poison(foe.BasePosition, size);
             SoundClips.Play(Sfx.Poison);
-            FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.9f * size), "독!", new Color(0.8f, 0.5f, 1f, 1f), 4f, 0.5f, 1f);
+            FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.9f * size), "독!", 4f, 0.5f, 1f);
         }
 
         // 준비: 뒤로 물러나 힘을 모은다. 고리가 겹치는 순간에 공격이 닿는다
@@ -857,7 +853,7 @@ public class SkillUI : MonoBehaviour
         ParryUI parry = ParryUI.Instance;
         if (canParry)
         {
-            parry.Begin(ring, () => me.BasePosition, GameBalance.ParryPerfectWindow, GameBalance.ParryGoodWindow, GameBalance.ParryLateGrace, _parryColor, "막아라!");
+            parry.Begin(ring, () => me.BasePosition, GameBalance.ParryPerfectWindow, GameBalance.ParryGoodWindow, GameBalance.ParryLateGrace, "막아라!");
         }
         foe.Windup(toPlayer, 0.4f * size, windup);
         SoundClips.Play(Sfx.Windup, 1f, isBoss ? 0.8f : 1f);
@@ -899,7 +895,7 @@ public class SkillUI : MonoBehaviour
             BattleSpeed.HitStop(0.1f);
             foe.Recoil(-toPlayer, 0.7f);
             me.Pop(0.25f);
-            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.95f, "철벽!", _parryColor, 7f, 0.6f, 0.9f);
+            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.95f, "철벽!", 7f, 0.6f, 0.9f);
             OtherWriteText("철벽! 공격을 받아 내고 되받아칩니다! ");
 
             await Waits.Seconds(0.25f, stop);
@@ -912,7 +908,7 @@ public class SkillUI : MonoBehaviour
             me.Sidestep(side, 1f);
             BattleFx.Dodge(me.BasePosition, side);
             SoundClips.Play(Sfx.Dodge);
-            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "피했다!", _parryColor, 5f, 0.6f, 1f);
+            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "피했다!", 5f, 0.6f, 1f);
             OtherWriteText("적은 당신에게 손이 닿지 않습니다! ");
             await Rest(GuardRest, stop);
             return;
@@ -925,7 +921,7 @@ public class SkillUI : MonoBehaviour
             SoundClips.Play(Sfx.Bubble);
             cam.Shake(0.12f, 0.25f);
             foe.Recoil(-toPlayer, 0.5f);
-            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "퐁!", _parryColor, 5.5f, 0.6f, 1f);
+            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "퐁!", 5.5f, 0.6f, 1f);
             OtherWriteText("당신은 비눗방울로 공격을 막았습니다! 비눗방울은 터졌습니다. ");
             await Rest(GuardRest, stop);
             return;
@@ -951,8 +947,8 @@ public class SkillUI : MonoBehaviour
             BattleSpeed.HitStop(0.13f);
             foe.Recoil(-toPlayer, 0.7f);
             me.Pop(0.25f);
-            parry.ShowResult("완벽!", Color.white);
-            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.95f, "완벽!", Color.white, 8f, 0.6f, 0.9f);
+            parry.ShowResult("");       // 글자는 바로 아래의 떠오르는 글자가 보여 준다
+            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.95f, "완벽!", 8f, 0.6f, 0.9f);
             OtherWriteText("완벽하게 막았다! ");
 
             await Rest(GuardRest, stop);
@@ -972,7 +968,7 @@ public class SkillUI : MonoBehaviour
             SoundClips.Play(Sfx.Guard);
             me.Recoil(toPlayer, 0.22f);
             cam.Shake(0.16f, 0.22f);
-            parry.ShowResult("막았다!", _parryColor);
+            parry.ShowResult("막았다!");
         }
         else
         {
@@ -988,11 +984,11 @@ public class SkillUI : MonoBehaviour
             {
                 bool lostAll = Characters.Current != GameBalance.CharDark || Combo.Count < 2;
                 Combo.Break(Characters.Current == GameBalance.CharDark ? GameBalance.DarkComboKeep : 0f);
-                FloatingText.Spawn(me.BasePosition + Vector3.up * 1.35f, lostAll ? "콤보 끊김" : "콤보 절반", new Color(0.75f, 0.75f, 0.78f, 1f), 3.6f, 0.4f, 0.9f);
+                FloatingText.Spawn(me.BasePosition + Vector3.up * 1.35f, lostAll ? "콤보 끊김" : "콤보 절반", 3.6f, 0.4f, 0.9f);
             }
         }
 
-        FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "-" + damage, _hurtColor, guarded ? 4.5f : 6f, 0.7f, 1f);
+        FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "-" + damage, guarded ? 4.5f : 6f, 0.7f, 1f);
         _stateUI.UpdateStateText();
 
         await Waits.Seconds(HurtShow, stop);
@@ -1035,7 +1031,7 @@ public class SkillUI : MonoBehaviour
             BattleFx.ThornsHit(foe.BasePosition, size);
             foe.Recoil(-toPlayer, 0.25f);
             SoundClips.Play(Sfx.Thorns);
-            FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.75f * size), reflected.ToString(), _healColor, 4.5f, 0.6f, 0.9f);
+            FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.75f * size), reflected.ToString(), 4.5f, 0.6f, 0.9f);
             OtherWriteText($"{Josa.Attach(name, "은", "는")} 당신을 때리다가 가시에 찔려 피가 {reflected}만큼 깎였습니다. ");
 
             if (enemy.Health <= 0)
@@ -1074,7 +1070,7 @@ public class SkillUI : MonoBehaviour
         BattleSpeed.HitStop(0.1f);
         foe.Recoil(toEnemy, 0.6f);
         foe.Flash(Color.white, 0.2f);
-        FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.75f * size), damage.ToString(), _parryColor, 6f, 0.7f, 1f);
+        FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.75f * size), damage.ToString(), 6f, 0.7f, 1f);
         OtherWriteText($"반격! 당신은 {enemy.Name}의 피를 {damage} 만큼 깎았습니다. ");
 
         if (enemy.Health <= 0)

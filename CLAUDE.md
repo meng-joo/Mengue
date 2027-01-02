@@ -46,6 +46,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
   콤보·필살기·퀘스트 같은 것을 여기에 다시 넣지 말 것 (2027-01 사용자의 요청). **Tab 을 눌러야만 나온다. 평소에는 왼쪽에 아무것도 없다.** 전투 중에도 열린다.
   아래의 단추 둘이 가방(끌어다 놓거나 눌러서 끼고 뺀다. 뺀 아이템은 가방의 맨 뒤로 가고 나머지는 제자리에 남는다)과 퀘스트 창을 연다
 - **게임 안의 창과 단추는 사용자가 그린 그림으로만 만든다** (2027-01 사용자의 요청. 아래 `UiArt`). 바탕화면의 98풍 회색 창은 따로다
+- **게임 안의 UI 는 흰색과 검은색 둘뿐이다** (2027-01 사용자의 요청). 색이 있는 것은 아이콘과 얼굴뿐이고, 회색도 반투명도 쓰지 않는다. 아래 "UI 의 흑백"
 - **처음 하는 사람은 깨지 못하는 어려움**이 목표다 (2027-01 사용자의 요청. 아래 "밸런스")
 - 집의 설정 칸은 바탕화면의 "설정" 과 같은 회색 창을 연다 (2022년의 설정창·도움말창은 쓰지 않는다. 되살리지 말 것)
 - 코인은 짤랑 소리와 함께 한 바퀴 돌며 커지고, 놓인 크기가 값어치를 따른다 ($1 이면 0.35배, $1,000 이상이면 원래 크기)
@@ -263,7 +264,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   **캐릭터나 커맨드를 늘리거나 고치면** `GameBalance`, `Characters` 의 글, `SkillUI.UseCommand`, `balance_sim.py` 를 함께 고친다.
   캐릭터를 늘릴 때는 `PixelArt` 의 얼굴(`_faceRows`, `_faceAccents`. 빠지면 선택 화면에서 예외가 난다)과
   `Profile` 의 해금(`Progress`, 그리고 `Report...` 안의 `Unlock`. 빠지면 영영 잠겨 있다)도 더한다
-- 내 차례를 열고 닫는 것은 `SkillUI.SetTurn` 뿐이다. 전투 메뉴는 내 차례에만 마우스와 숫자 키를 받고, 그 밖에는 흐려진다 (`BattleMenu.SetTurn`. 패링이나 대사를 넘기는 클릭이 단추를 누르지 않게).
+- 내 차례를 열고 닫는 것은 `SkillUI.SetTurn` 뿐이다. 전투 메뉴는 내 차례에만 마우스와 숫자 키를 받고, 그 밖에는 모두 점선이 된다 (`BattleMenu.SetTurn`. 패링이나 대사를 넘기는 클릭이 단추를 누르지 않게).
   내가 먼저인 전투에서도 버튼은 소개가 끝나고 내 차례가 열릴 때 나온다.
   (씬의 스킬 창 `SkillPanel` 은 쓰지 않고 감춘다. 씬의 단추가 부르는 `SkillUI` 의 메서드는 메뉴의 쪽을 바꾸는 일로 이어진다)
 - 전투 진행은 `SkillUI`의 async 메서드 한 줄기다 (플레이어 행동 → 적 차례 → 다음 턴). 턴 여부는 `SkillUI`가 들고 있다.
@@ -292,7 +293,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   - **전투에는 에셋 스토어의 이펙트를 쓰지 않는다.** 실사풍 폭발과 부드러운 빛줄기가 섞이면 그림체가 깨지고 화면을 덮는다
   - 클립을 늘리려면: 띠를 만들어 `Resources/PixelFx` 에 넣고(`Tools/pixelfx_build.py`) → `Fx.Clip` 과 `Fx.ClipFiles` 에 같은 순서로 추가 → `NOTICE.txt` 에 출처.
     그 폴더의 그림은 `PixelFxImport` 가 설정을 맞춘다 (Point, 압축 없음, 밉맵 없음, 크기 그대로. 이 중 하나라도 어긋나면 프레임이 뭉개지거나 밀린다)
-  - `Fx.Shape` 의 Dot·Ring·Star·Slash·Plus 도 굵은 픽셀이다 (패링의 고리와 가운데 빛 `ParryUI` 가 이 그림을 쓴다. Dot 은 한 칸 걸러 칠한 원).
+  - `Fx.Shape` 의 Dot·Ring·Star·Slash·Plus 도 굵은 픽셀이다 (패링의 가운데 빛 `ParryUI` 가 Dot 을 쓴다. 한 칸 걸러 칠한 원이다. 패링의 고리 둘은 `ParryUI` 가 점으로 직접 찍는다: 크기가 달라져도 선의 굵기가 같고 검은 테두리가 있다).
     Square·Frame 은 바닥 칸의 빛이라 부드러운 그대로다
 - `BattleCamera`: 각도는 `Shot`(Wide 어깨 너머 / High 위 / Side 옆 / EnemyFocus / PlayerFocus / Clash 적의 차례) 으로 고른다 (`Cut`, `Blend`).
   `Cut` 은 그 자리에서 카메라를 옮긴다 (바로 뒤에 만드는 이펙트와 글자가 새 화면을 기준으로 놓인다).
@@ -307,14 +308,22 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   (적은 꺼지지 않고 보이지만 않는다. 전투 중에는 어차피 움직이지 않는다)
   서 있는 판의 앞면에는 필드의 빛이 닿지 않아서 카메라에 전투용 빛(`BattleLight`)이 붙어 있다
 - `Time.timeScale` 은 `BattleSpeed.Refresh()` 만 바꾼다 (멈춤(`RetroDesktop.GameHeld`)과 캐릭터를 고르는 동안 0 → 타격 멈춤 → 전투 속도. 패링 고리가 도는 동안은 전투 속도를 적용하지 않는다)
-- `FloatingText` 는 어느 카메라에서 보든 화면에서 같은 크기로 나온다 (`ViewScale`). 크기 값은 "화면 높이의 몇 %"에 가깝다
+- `FloatingText` 는 어느 카메라에서 보든 화면에서 같은 크기로 나온다 (`ViewScale`). 크기 값은 "화면 높이의 몇 %"에 가깝다. 늘 검은 테두리를 두른 흰 글자다 (`UiKit.OutlinedFont`. 색을 받지 않는다)
 - 게임 오브젝트에 `TextMeshPro` 를 붙이면 그 오브젝트의 `Transform` 이 `RectTransform` 으로 **바뀐다**.
   붙이기 전에 잡아 둔 `transform` 은 파괴된 것이 되므로, 붙인 뒤에 `text.transform` 을 잡는다
 - `RandomGacha`: 아직 없는 아이템 중에서 가중치로 뽑는다(중복 없음). 빈 장착 칸이 있으면 바로 장착, 없으면 보관함으로
 - `InventoryUI`: 씬의 `HomeCanvas/HomeImage` 위에 코드로 칸을 만들어 쓴다 (씬에는 칸이 없다). 상점의 가방 단추와 Tab 정보창의 가방 단추가 같은 창을 연다 (`Open(닫힌 뒤에 할 일)`).
   장착 칸 5 + 보관함 21 칸(`ItemSlot`)을 끌어다 놓거나(바꾸기·빼기 포함) 눌러서 끼우고 뺀다. 전투 중에는 열리지 않는다.
   보관함의 순서는 `RunData.ownedItems` 의 순서다. 빠진 아이템은 `SendToEnd` 로 맨 뒤에 보낸다 (제자리로 돌아가면 나머지가 밀려서 늘 자리가 바뀐다)
-- `UiArt`(`Resources/UiArt.asset`): 창과 단추의 테두리(`frame`), 스킬 줄(`skill`), 닫기, 가방, 퀘스트, 스킬의 아이콘. 코드로 창이나 단추를 만들 때는 단색 상자 대신 `UiKit.NewFrame(…, UiArt.Instance.frame, …)` 을 쓴다
+- `UiArt`(`Resources/UiArt.asset`): 창과 단추의 테두리(`frame`), 스킬 줄(`skill`), 닫기, 가방, 퀘스트, 스킬의 아이콘. 코드로 만들 때는 단색 상자 대신 이 그림들을 쓴다:
+  창은 `UiKit.NewWindow`(테두리 + 바깥의 검은 띠), 단추는 `UiKit.NewButton`(글자와 그림을 안에 넣고 `Collect()`), 닫기는 `UiKit.NewCloseButton`, 그 밖의 상자는 `UiKit.NewFrame`
+- **UI 의 흑백 (`InkButton`, `UiKit.Dash`, `UiKit.Stripe`)**: 상태를 색이나 흐림 대신 이렇게 보여 준다
+  - 고른 것·마우스를 올린 것·다 한 것: 흰 바탕에 검은 글자 / 지금 쓸 수 없는 것: 점선 테두리 / 방금 잃은 체력, 여기에 넣을 수 있는 칸: 줄무늬
+  - 단추의 모습은 `InkButton` 이 정한다 (`Picked`, `Off`, `PickedOnly`). 안의 글자 색도 이것이 맡으므로 다른 곳에서 `color` 를 바꾸지 않는다. 씬의 단추에는 씬이 열릴 때 붙는다 (`InkButton.AttachAll`)
+  - 창 뒤를 어둡게 덮지 않는다 (뒤의 단추를 막는 상자는 보이지 않는다). 글자의 중요함은 색이 아니라 크기로 나타낸다
+  - 그림 중 가방·공격·회복·방어·닫기·빈 칸은 바탕이 검게 칠해져 있어서 뒤집힌 단추 위에서도 그대로 두고, 느낌표(퀘스트·필살기)는 바탕이 비어 있어서 `InkButton.Add` 로 함께 뒤집는다
+  - 색이 남아 있는 것: 아이콘(`UiArt` 의 `...Tint`, `PixelArt`), 캐릭터와 적의 얼굴, 적의 머리 위 표시("!", "?", "..."), 이펙트, 뽑기의 등급 번쩍임, 전투 시작의 VS 줄무늬
+  - 무늬는 두 점씩만 쓴다 (한 점씩 번갈아 찍으면 창의 굴곡 때문에 물결무늬가 생긴다)
 - 싱글턴: `GameManager.instance`, `PlayerBehave.instance`, `SoundClips.instance`
 - **비동기 (UniTask)**: 시간을 두고 이어지는 일은 `async UniTaskVoid`(시작만 하고 둔다. 끝에 `.Forget()`)나 `async UniTask`(끝을 기다린다. `await X(stop)`)로 쓴다. 코루틴(`IEnumerator`, `StartCoroutine`)은 새로 만들지 않는다
   - 기다리기는 `Waits` 로만 한다: `await Waits.Frame(stop)`(다음 프레임), `Waits.Seconds(초, stop)`(게임의 시간), `Waits.RealSeconds(초, stop)`(실제 시간).
@@ -401,12 +410,12 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   적의 체력 상자는 창의 오른쪽으로 비켜난다. 전투 창과 겹쳐도 마우스를 받게 `StateCanvas` 의 순서를 실행 중에 1 로 올린다 (전투 창은 0)
   `StateUI.ShowInfo(text)`는 오른쪽 위 안내 문구 (캐릭터가 풀린 것도 여기로 알린다). 겹치면 먼저 온 것부터 차례로 보여 준다
   (자리는 늘 미니맵 바로 아래. 미니맵의 크기가 바뀌면 `PlaceInfo` 가 따라 내린다)
-- 캐릭터 선택(`CharacterSelect`): 가운데 카드 한 장을 화살표·점·A/D·방향키로 넘기고 Play·E·Enter·Space 로 시작. 잠긴 캐릭터는 특성 자리에 조건과 진행이 보이고 시작할 수 없다.
+- 캐릭터 선택(`CharacterSelect`): 가운데 카드 한 장을 화살표·점·A/D·방향키로 넘기고 Play·E·Enter·Space 로 시작. 잠긴 캐릭터는 카드가 점선이 되고 얼굴의 색이 빠지며(`PixelArt.PaleFace`), 특성 자리에 조건과 진행이 보이고 시작할 수 없다.
   Back 은 묻지 않고 시작 메뉴로 (`RetroDesktop.BackToMenu`). 이름 아래의 한 줄 설명은 `Characters` 의 `_titles` 다 (사용자가 기획표에 써서 준다)
 - 전투 메뉴(`BattleMenu`, `SkillUI` 가 만든다): 위의 띠(내 얼굴, 체력, 콤보)와 쪽 하나(스킬 / 적 정보), 오른쪽의 단추 셋 (씬의 것을 다시 놓은 것이다).
   스킬 줄에는 이름과 개수(전용기는 드는 콤보, 아직이면 "잠김")만 있다. 우클릭하면 `Explain` 이 대사 칸에 말로 설명한다 (전용기의 글은 `Characters.CommandText`. 수치를 쓰지 않는다).
   적 정보에는 능력치 넷과 이기면 버는 돈만 있다
-- 체력 막대는 `HpBar` (깎이면 흰 조각이 남았다 줄고 흔들린다, 차면 부푼다, 30% 아래면 깜빡인다). 값만 `Set(value, max)` 로 알려 주면 된다.
+- 체력 막대는 `HpBar` (사용자가 그린 막대 `UiArt.gauge` 안이 흰색으로 찬다. 깎이면 그만큼 줄무늬로 남았다 줄고 흔들린다, 차면 부푼다, 30% 아래면 깜빡인다). 값만 `Set(value, max)` 로 알려 주면 된다.
   전투 중 적의 체력은 화면 위 가운데의 `EnemyHpBox` (전투 화면이 열릴 때 띄우고, 전투가 끝나면 스스로 내려간다)
 - 미니맵(`Minimap`, 오른쪽 위): 나를 가운데에 둔다 (집은 집 전체). 평소에는 11x11칸(`SmallView`)만 작게 보이고, Tab 창이 열려 있는 동안 17x17칸(`LargeView`)으로 커지면서
   아래에 그림마다의 이름이 나온다 (2027-01 사용자의 요청. 이름은 Tab 을 눌렀을 때만). 한 칸이 7x7 점이고 점 하나가 `UiKit.Dot` 이며 종류마다 그림이 다르다 (`...Art`).

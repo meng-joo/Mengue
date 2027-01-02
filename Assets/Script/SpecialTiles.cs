@@ -514,7 +514,7 @@ public class SpecialTiles : MonoBehaviour
         }
 
         Fx.Play(Fx.Clip.Pickup, at, color, 1.3f);
-        FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.6f), text, color, size, 0.9f, 1.1f);
+        FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.6f), text, size, 0.9f, 1.1f);
         SoundClips.Play(Sfx.Chest);
         SoundClips.Play(sound);
 
@@ -536,9 +536,7 @@ public class SpecialTiles : MonoBehaviour
         GameObject spinner = new GameObject("LuckSpinner");
         spinner.transform.position = at + new Vector3(0f, 0.8f, 1.15f);
         spinner.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        TextMeshPro text = FloatingText.NewWorldText(spinner, "", Color.white, 7f);
-        text.outlineWidth = 0.2f;
-        text.outlineColor = new Color32(0, 0, 0, 220);
+        TextMeshPro text = FloatingText.NewWorldText(spinner, "", 7f);
 
         int pick = GameBalance.Pick(GameBalance.LuckWeightsFor(Characters.Current), Random.value);
         RunData run = GameManager.Run;
@@ -553,8 +551,6 @@ public class SpecialTiles : MonoBehaviour
         }
 
         string result;
-        Color color = pick <= 2 ? good : (pick == 3 ? new Color(0.7f, 0.7f, 0.72f, 1f) : bad);
-        text.color = color;
 
         switch (pick)
         {
@@ -611,7 +607,7 @@ public class SpecialTiles : MonoBehaviour
             }
         }
 
-        FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.2f), result, color, 4.6f, 0.8f, 1.2f);
+        FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.2f), result, 4.6f, 0.8f, 1.2f);
         spinner.transform.localScale = Vector3.one * 1.25f;
 
         await Waits.Seconds(0.7f, stop);

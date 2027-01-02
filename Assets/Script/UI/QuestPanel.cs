@@ -24,7 +24,7 @@ public class QuestPanel : MonoBehaviour
     /// <summary>창이 닫힌 프레임. 창을 닫은 E 가 같은 프레임에 게시판을 다시 열지 않게 한다.</summary>
     public static int ClosedFrame { get; private set; }
 
-    #region 크기와 색
+    #region 크기
     private const float Width = 780f;
     private const float Height = 540f;
     private const float Pad = 36f;
@@ -32,14 +32,12 @@ public class QuestPanel : MonoBehaviour
     private const float RowTop = 104f;
     private const float RowHeight = 84f;
     private const float RowGap = 12f;
-
-    private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
     #endregion
 
     // 퀘스트 한 줄: 할 일과 얼마나 했는지만 있다
     private class Row
     {
-        public Image frame;
+        public InkButton frame;
         public TextMeshProUGUI title;
         public TextMeshProUGUI count;
     }
@@ -59,8 +57,8 @@ public class QuestPanel : MonoBehaviour
 
     public static QuestPanel Create(Transform canvas)
     {
-        // 화면 전체를 살짝 어둡게 덮는다 (뒤의 단추가 눌리지 않게 클릭도 막는다)
-        Image dim = UiKit.NewImage("QuestPanel", canvas, new Color(0f, 0f, 0f, 0.6f));
+        // 화면 전체를 덮는 보이지 않는 판 (뒤의 단추가 눌리지 않게 클릭을 막는다)
+        Image dim = UiKit.NewImage("QuestPanel", canvas, Color.clear);
         UiKit.Stretch(dim.rectTransform);
         dim.raycastTarget = true;
 
@@ -74,44 +72,31 @@ public class QuestPanel : MonoBehaviour
     #region 만들기
     private void Build()
     {
-        Sprite picture = UiArt.Instance.frame;
-        RectTransform inside;
-        Image box = UiKit.NewFrame("Box", transform, picture, Color.white, out inside);
-        _box = box.rectTransform;
-        _box.anchorMin = _box.anchorMax = _box.pivot = new Vector2(0.5f, 0.5f);
-        _box.sizeDelta = new Vector2(Width, Height);
+        RectTransform content;
+        _box = UiKit.NewWindow("Box", transform, Width, Height, out content);
         _box.anchoredPosition = new Vector2(0f, 20f);
 
-        TextMeshProUGUI title = UiKit.NewText("Title", _box, "퀘스트", 32f, Color.white, TextAlignmentOptions.Center);
+        TextMeshProUGUI title = UiKit.NewText("Title", content, "퀘스트", 32f, Color.white, TextAlignmentOptions.Center);
         UiKit.PlaceTopLeft(title.rectTransform, Pad, 32f, Inner, 48f);
 
-        for (int i = 0; i < _rows.Length; i++) _rows[i] = NewRow(i, picture);
+        for (int i = 0; i < _rows.Length; i++) _rows[i] = NewRow(i, content);
 
-        _bottom = UiKit.NewText("Bottom", _box, "", 23f, Color.white, TextAlignmentOptions.Center);
+        _bottom = UiKit.NewText("Bottom", content, "", 23f, Color.white, TextAlignmentOptions.Center);
         _bottom.textWrappingMode = TextWrappingModes.Normal;
         _bottom.lineSpacing = 12f;
         UiKit.PlaceTopLeft(_bottom.rectTransform, Pad, RowTop + _rows.Length * (RowHeight + RowGap), Inner, Height - Pad - RowTop - _rows.Length * (RowHeight + RowGap));
 
-        Image close = UiKit.NewImage("Close", _box, Color.white, UiArt.Instance.close);
-        UiKit.PlaceTopLeft(close.rectTransform, Width - Pad - 48f, 30f, 48f, 48f);
-        close.raycastTarget = true;
-        Button button = close.gameObject.AddComponent<Button>();
-        button.transition = Selectable.Transition.None;
-        Navigation navigation = button.navigation;
-        navigation.mode = Navigation.Mode.None;
-        button.navigation = navigation;
-        button.onClick.AddListener(Close);
-        UiJuice.Attach(button);
+        UiKit.PlaceTopLeft((RectTransform)UiKit.NewCloseButton(content, Close).transform, Width - Pad - 48f, 30f, 48f, 48f);
     }
 
-    private Row NewRow(int index, Sprite picture)
+    private Row NewRow(int index, Transform parent)
     {
         Row row = new Row();
         RectTransform inside;
-        row.frame = UiKit.NewFrame("Quest" + index, _box, picture, Color.white, out inside);
-        UiKit.PlaceTopLeft(row.frame.rectTransform, Pad, RowTop + index * (RowHeight + RowGap), Inner, RowHeight);
-        row.frame.raycastTarget = true;
-        RightClick.Attach(row.frame.gameObject, () => Explain(index));
+        Image frame = UiKit.NewFrame("Quest" + index, parent, UiArt.Instance.button, Color.white, out inside);
+        UiKit.PlaceTopLeft(frame.rectTransform, Pad, RowTop + index * (RowHeight + RowGap), Inner, RowHeight);
+        frame.raycastTarget = true;
+        RightClick.Attach(frame.gameObject, () => Explain(index));
 
         row.title = UiKit.NewText("Title", inside, "", 26f, Color.white);
         UiKit.Stretch(row.title.rectTransform);
@@ -119,6 +104,8 @@ public class QuestPanel : MonoBehaviour
         row.count = UiKit.NewText("Count", inside, "", 26f, Color.white, TextAlignmentOptions.Right);
         UiKit.Stretch(row.count.rectTransform);
         row.count.margin = new Vector4(0f, 0f, 20f, 0f);
+        row.frame = InkButton.Attach(frame);
+        row.frame.PickedOnly = true;        // 누르는 것이 아니다. 다 한 퀘스트만 뒤집힌다
         return row;
     }
     #endregion
@@ -158,7 +145,7 @@ public class QuestPanel : MonoBehaviour
             bool done = Quests.IsDone(quest);
             row.title.text = Quests.Title(quest);
             row.count.text = done ? "다 했다!" : $"{quest.progress}/{quest.target}";
-            row.frame.color = row.title.color = row.count.color = done ? Gold : Color.white;
+            row.frame.Picked = done;
         }
     }
 

@@ -8,6 +8,7 @@ using UnityEngine.UI;
 /// 누를 때가 가까워졌다고 미리 알려 주지 않는다. 색이 바뀌는 것을 보고 누르면 늘 딱 맞아서 너무 쉬웠다. 고리의 움직임은 <see cref="ParryRing"/>
 ///   - 겹치는 순간에 맞추면 Perfect, 조금 이르면 Good, 너무 이르거나 못 누르면 Miss
 ///   - 한 번만 누를 수 있다 (마구 누르면 실패)
+/// 고리는 점으로 찍어 그린다: 크기가 달라져도 선의 굵기가 같고, 검은 테두리가 있어서 흰 바닥 위에서도 보인다.
 /// 씬에는 없고 처음 쓸 때 화면 위에 만들어진다. 전투 진행(SkillUI)이 Begin 으로 시작하고 Finished 가 될 때까지 기다린다.
 /// </summary>
 public class ParryUI : MonoBehaviour
@@ -23,14 +24,12 @@ public class ParryUI : MonoBehaviour
 
     private Canvas _canvas;
     private RectTransform _group;
-    private Image _target;
-    private Image _ring;
+    private RawImage _rings;        // 가운데 고리와 줄어드는 고리
     private Image _core;
     private TextMeshProUGUI _label;
     private TextMeshProUGUI _hint;
 
     private Func<Vector3> _worldPoint;
-    private Color _color;
     private ParryRing _shape;
     private float _time;
     private float _perfectBefore;
@@ -99,8 +98,14 @@ public class ParryUI : MonoBehaviour
         _group.sizeDelta = Vector2.zero;
 
         _core = NewImage("Core", Fx.Shape.Dot, TargetSize * 1.5f);
-        _target = NewImage("Target", Fx.Shape.Ring, TargetSize);
-        _ring = NewImage("Ring", Fx.Shape.Ring, TargetSize);
+
+        _texture = new Texture2D(Dots, Dots, TextureFormat.RGBA32, false);
+        _texture.filterMode = FilterMode.Point;
+        _texture.hideFlags = HideFlags.DontSave;
+        _rings = UiKit.NewRect("Rings", _group).gameObject.AddComponent<RawImage>();
+        _rings.texture = _texture;
+        _rings.raycastTarget = false;
+        _rings.rectTransform.sizeDelta = Vector2.one * (Dots * UiKit.BigDot);
 
         _label = NewText("Label", 58f, new Vector2(0f, TargetSize * 0.5f + 70f));
         _hint = NewText("Hint", 30f, new Vector2(0f, -TargetSize * 0.5f - 52f));
@@ -132,8 +137,8 @@ public class ParryUI : MonoBehaviour
         text.alignment = TextAlignmentOptions.Center;
         text.textWrappingMode = TextWrappingModes.NoWrap;
         text.raycastTarget = false;
-        text.outlineWidth = 0.22f;
-        text.outlineColor = new Color32(0, 0, 0, 220);
+        if (Fx.Font != null) text.fontSharedMaterial = UiKit.OutlinedFont;
+        text.color = Color.white;
         text.rectTransform.sizeDelta = new Vector2(700f, 90f);
         text.rectTransform.anchoredPosition = position;
         return text;
@@ -144,14 +149,13 @@ public class ParryUI : MonoBehaviour
     /// 겹치기 perfectBefore 초 전부터 late 초 뒤까지 누르면 Perfect, goodBefore 초 전부터면 Good, 그보다 이르면 Miss.
     /// worldPoint: 고리를 띄울 월드 위치 (매 프레임 다시 읽는다).
     /// </summary>
-    public void Begin(ParryRing shape, Func<Vector3> worldPoint, float perfectBefore, float goodBefore, float late, Color color, string label)
+    public void Begin(ParryRing shape, Func<Vector3> worldPoint, float perfectBefore, float goodBefore, float late, string label)
     {
         _shape = shape;
         _worldPoint = worldPoint;
         _perfectBefore = perfectBefore;
         _goodBefore = Mathf.Max(goodBefore, perfectBefore);
         _late = late;
-        _color = color;
         _time = 0f;
         _pressed = false;
         _resultShown = 0f;
@@ -159,9 +163,8 @@ public class ParryUI : MonoBehaviour
         Running = true;
 
         _label.text = label;
-        _label.color = color;
         _hint.text = "클릭 / Space";
-        _hint.color = new Color(1f, 1f, 1f, 0.85f);
+        SetShown(true);
         _group.localScale = Vector3.one;
         _group.gameObject.SetActive(true);
         Apply();
@@ -185,7 +188,7 @@ public class ParryUI : MonoBehaviour
             {
                 _resultShown += Time.unscaledDeltaTime;
                 _group.localScale = Vector3.one * (1f + _resultShown * 0.8f);
-                SetAlpha(Mathf.Clamp01(1f - _resultShown / 0.35f));
+                SetShown(_resultShown < 0.2f || Mathf.Repeat(_resultShown, 0.08f) < 0.04f);     // 깜빡이다가 사라진다
                 if (_resultShown >= 0.35f) _group.gameObject.SetActive(false);
             }
             return;
@@ -221,7 +224,6 @@ public class ParryUI : MonoBehaviour
         if (Outcome == Result.Miss)
         {
             _label.text = remaining > 0f ? "너무 빨랐다!" : "늦었다!";
-            _label.color = new Color(0.75f, 0.75f, 0.75f, 1f);
         }
     }
 
@@ -240,15 +242,54 @@ public class ParryUI : MonoBehaviour
             }
         }
 
-        _ring.rectTransform.localScale = Vector3.one * Mathf.Lerp(StartScale, 1f, _shape.At(_time));
-
         bool locked = _pressed && Outcome == Result.Miss;
-        bool now = Remaining <= _perfectBefore;     // 겹친 순간의 번쩍임. 이것을 보고 누르면 이미 늦다
-
-        _ring.color = locked ? new Color(0.5f, 0.5f, 0.5f, 0.6f) : (now ? Color.white : _color);
-        _target.color = locked ? new Color(0.5f, 0.5f, 0.5f, 0.5f) : new Color(1f, 1f, 1f, 0.9f);
-        _core.color = new Color(_color.r, _color.g, _color.b, locked ? 0f : (now ? 0.85f : 0.12f));
+        RingScale = Mathf.Lerp(StartScale, 1f, _shape.At(_time));
+        DrawRings(locked ? 0f : RingScale * TargetSize);        // 잘못 눌렀으면 줄어드는 고리가 사라진다
+        // 겹친 순간에는 가운데가 채워진다. 이것을 보고 누르면 이미 늦다
+        _core.enabled = Remaining <= _perfectBefore && !locked;
     }
+
+    #region 고리 그리기
+    private const int Dots = 88;                // 그림 한 변의 점 수. 점 하나가 UiKit.BigDot 이라, 가장 큰 고리가 꼭 들어간다
+    private const float HalfLine = 1.05f;       // 선 굵기의 절반 (점)
+
+    private Texture2D _texture;
+    private readonly Color32[] _pixels = new Color32[Dots * Dots];
+    private int _drawn = -1;
+
+    /// <summary>줄어드는 고리의 크기. 가운데 고리와 겹치면 1 이다.</summary>
+    public float RingScale { get; private set; }
+
+    // 가운데 고리와, 지름이 diameter 인 고리를 그린다 (0 이면 가운데 고리만)
+    private void DrawRings(float diameter)
+    {
+        int step = Mathf.RoundToInt(diameter / UiKit.BigDot * 2f);      // 지름을 반 점씩 끊는다
+        if (step == _drawn) return;
+        _drawn = step;
+
+        const float Middle = (Dots - 1) * 0.5f;
+        const float Target = TargetSize / UiKit.BigDot * 0.5f;
+        float radius = step * 0.25f;
+        Color32 white = Color.white, black = Color.black, clear = Color.clear;
+        for (int y = 0; y < Dots; y++)
+        {
+            for (int x = 0; x < Dots; x++)
+            {
+                float far = Mathf.Sqrt((x - Middle) * (x - Middle) + (y - Middle) * (y - Middle));
+                float off = Mathf.Abs(far - Target);
+                if (step > 0) off = Mathf.Min(off, Mathf.Abs(far - radius));
+                _pixels[y * Dots + x] = off <= HalfLine ? white : off <= HalfLine + 1f ? black : clear;
+            }
+        }
+        _texture.SetPixels32(_pixels);
+        _texture.Apply(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (_texture != null) Destroy(_texture);
+    }
+    #endregion
 
     // 게임이 창 안에서 돌 때는 고리도 그 창 안에 그려야 한다 (화면 위에 바로 그리면 창의 크기와 굴곡을 따르지 않는다)
     private void FollowView(Camera view)
@@ -261,28 +302,16 @@ public class ParryUI : MonoBehaviour
         _canvas.planeDistance = 0.5f;       // 전투 화면의 다른 UI 와 같은 거리
     }
 
-    private void SetAlpha(float alpha)
+    private void SetShown(bool shown)
     {
-        SetAlpha(_ring, alpha);
-        SetAlpha(_target, alpha);
-        SetAlpha(_core, alpha * 0.5f);
-        Color color = _label.color;
-        color.a = alpha;
-        _label.color = color;
-    }
-
-    private static void SetAlpha(Graphic graphic, float alpha)
-    {
-        Color color = graphic.color;
-        color.a = Mathf.Min(color.a, alpha);
-        graphic.color = color;
+        _rings.enabled = _label.enabled = shown;
+        _core.enabled = false;
     }
 
     /// <summary>결과에 맞는 글자로 바꾼다 (결과를 보여 주며 사라질 때 함께 보인다).</summary>
-    public void ShowResult(string text, Color color)
+    public void ShowResult(string text)
     {
         _label.text = text;
-        _label.color = color;
         _resultShown = 0f;
         _group.gameObject.SetActive(true);
     }

@@ -37,19 +37,16 @@ public class StateUI : MonoBehaviour
     #endregion
 
     #region 상태창의 내용
-    private static readonly Color Pale = new Color(0.84f, 0.84f, 0.88f, 1f);
-    private static readonly Color Label = new Color(0.72f, 0.72f, 0.78f, 1f);
-    private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
-    private static readonly Color TileFill = new Color(0.11f, 0.11f, 0.14f, 1f);
-
     private Image _portrait;
     private TextMeshProUGUI _nameText;
     private TextMeshProUGUI _moneyText;
     private TextMeshProUGUI _explain, _explainHint;   // 아이템의 설명과, 설명이 없을 때의 안내
-    private Image _bag, _questIcon;             // 아래의 단추 둘에 든 그림 (싸우는 중에는 흐려진다)
+    private InkButton _bag, _questButton;       // 아래의 단추 둘 (싸우는 중에는 점선이 된다)
     // 체력, 공격력, 방어력, 이속, 공격 스킬, 회복 스킬
     private const int StatCount = 4;
-    private const float StatHeight = 54f;
+    private const float StatHeight = 50f;
+    private const float StatStep = 56f;
+    private const float EquipTop = 400f;        // 끼고 있는 아이템이 시작하는 높이
     private const int TileCount = StatCount + 2;
     private readonly TextMeshProUGUI[] _tileValues = new TextMeshProUGUI[TileCount];
     private HpBar _hp;
@@ -136,7 +133,7 @@ public class StateUI : MonoBehaviour
     // 새 캐릭터가 풀렸다: 오른쪽 위 알림창으로 알린다 (다음 판의 선택 화면에 NEW 로 나온다)
     private void OnCharacterUnlocked(int character)
     {
-        ShowInfo($"새 캐릭터가 열렸다!\n<color=#{ColorUtility.ToHtmlStringRGB(Characters.Color(character))}>{Characters.Name(character)}</color>");
+        ShowInfo("새 캐릭터가 열렸다!\n" + Characters.Name(character));
         SoundClips.Play(Sfx.Unlock);
     }
 
@@ -163,12 +160,12 @@ public class StateUI : MonoBehaviour
         }
 
         const float HeadX = Pad + 116f;
-        _nameText = NewText("CharacterName", 32f, Color.white, HeadX, 32f, Width - HeadX - Pad, 42f);
+        _nameText = NewText("CharacterName", 32f, HeadX, 32f, Width - HeadX - Pad, 42f);
         Image coin = UiKit.NewImage("Coin", transform, Color.white, PixelArt.Coin);
         UiKit.SizeByDots(coin, UiKit.Dot);
         coin.rectTransform.anchorMin = coin.rectTransform.anchorMax = new Vector2(0f, 1f);
-        coin.rectTransform.anchoredPosition = new Vector2(HeadX + 17f, -101f);
-        _moneyText = NewText("Money", 27f, Gold, HeadX + 44f, 82f, Width - HeadX - 44f - Pad, 38f);
+        coin.rectTransform.anchoredPosition = new Vector2(HeadX + 13f, -101f);
+        _moneyText = NewText("Money", 27f, HeadX + 36f, 82f, Width - HeadX - 36f - Pad, 38f);
 
         // 씬에 있던 것들 중 쓰지 않는 것: 톱니바퀴(옛 설정창. 설정은 Esc 나 바탕화면에서 연다), 글로 적던 능력치
         Transform gear = transform.Find("SettingButton");
@@ -176,29 +173,25 @@ public class StateUI : MonoBehaviour
         Transform oldText = transform.Find("PlayerCurrentState");
         if (oldText != null) oldText.gameObject.SetActive(false);
 
-        // 능력치는 넷이다: 체력, 공격력, 방어력, 이속
-        NewLine(148f);
-        NewText("StatLabel", 19f, Label, Pad, 162f, 300f, 28f).text = "내 능력치";
-        NewStat(0, "체력", PixelArt.Heart, 0, 196f);
-        NewStat(1, "공격력", PixelArt.Sword, 1, 196f);
-        NewStat(2, "방어력", PixelArt.Shield, 0, 196f + StatHeight + TileGap);
-        NewStat(3, "이속", PixelArt.Boot, 1, 196f + StatHeight + TileGap);
-        _hp = HpBar.Create("Hp", transform, Gold, new Color(0.8f, 0.8f, 0.85f, 1f), 10, UiKit.Dot);
-        UiKit.PlaceTopLeft((RectTransform)_hp.transform, Pad, 325f, Inner, 24f);
-
-        // 스킬은 몇 개 남았는지만
-        NewLine(370f);
-        NewText("SkillLabel", 19f, Label, Pad, 384f, 300f, 28f).text = "남은 스킬";
-        NewTile(StatCount, "공격 스킬", PixelArt.Sword, 0, 2, 418f, 92f);
-        NewTile(StatCount + 1, "회복 스킬", PixelArt.Plus, 1, 2, 418f, 92f);
+        // 능력치는 넷이다: 체력(막대와 함께), 공격력, 방어력, 이속. 그 아래에 스킬이 몇 개 남았는지
+        _hp = HpBar.Create("Hp", transform);
+        UiKit.PlaceTopLeft((RectTransform)_hp.transform, Pad, 142f, Inner, 42f);
+        NewLine(200f);
+        UiArt art = UiArt.Instance;
+        NewStat(0, "체력", art.heal, UiArt.HealTint, 0, 212f);
+        NewStat(1, "공격력", art.attack, UiArt.AttackTint, 1, 212f);
+        NewStat(2, "방어력", art.defence, UiArt.DefenceTint, 0, 212f + StatStep);
+        NewStat(3, "이속", art.Speed, UiArt.SpeedTint, 1, 212f + StatStep);
+        NewStat(StatCount, "공격 스킬", art.attack, UiArt.AttackTint, 0, 212f + StatStep * 2f);
+        NewStat(StatCount + 1, "회복 스킬", art.heal, UiArt.HealTint, 1, 212f + StatStep * 2f);
 
         // 끼고 있는 아이템 다섯 칸과, 마우스를 올린 아이템의 설명
-        NewLine(532f);
-        NewText("EquipLabel", 19f, Label, Pad, 546f, 300f, 28f).text = "끼고 있는 아이템";
+        NewLine(212f + StatStep * 3f + 6f);
+        NewText("EquipLabel", 20f, Pad, EquipTop, 300f, 28f).text = "끼고 있는 아이템";
         RectTransform slots = transform.Find("PassiveBackground") as RectTransform;
         if (slots != null)
         {
-            UiKit.PlaceTopLeft(slots, Pad, 580f, Inner, 114f);
+            UiKit.PlaceTopLeft(slots, Pad, EquipTop + 34f, Inner, 114f);
             for (int i = 0; i < slots.childCount; i++) ((RectTransform)slots.GetChild(i)).sizeDelta = new Vector2(96f, 96f);
         }
 
@@ -210,51 +203,44 @@ public class StateUI : MonoBehaviour
             explain.fontSize = 20f;
             explain.alignment = TextAlignmentOptions.Top;
             explain.textWrappingMode = TextWrappingModes.Normal;
-            UiKit.PlaceTopLeft(explain.rectTransform, Pad, 710f, Inner, 130f);
+            explain.color = Color.white;
+            UiKit.PlaceTopLeft(explain.rectTransform, Pad, EquipTop + 168f, Inner, 130f);
 
             // 마우스를 올린 아이템이 없을 때 그 자리에 나오는 안내
-            _explainHint = NewText("ExplainHint", 19f, Pale, Pad, 710f, Inner, 90f);
+            _explainHint = NewText("ExplainHint", 20f, Pad, EquipTop + 168f, Inner, 90f);
             _explainHint.alignment = TextAlignmentOptions.Top;
         }
 
         // 아래: 다른 창을 여는 단추
         NewLine(ButtonTop - 24f);
         _bag = NewButton("InventoryButton", "가방", UiArt.Instance.bag, 0, OpenInventory);
-        _questIcon = NewButton("QuestButton", "퀘스트 (Q)", UiArt.Instance.quest, 1, OpenQuests);
+        _questButton = NewButton("QuestButton", "퀘스트 (Q)", UiArt.Instance.quest, 1, OpenQuests);
     }
 
-    // 창의 맨 아래에 나란히 놓인 단추 둘 중 하나. 돌려주는 것은 아이콘이다
-    private Image NewButton(string objectName, string label, Sprite picture, int column, UnityEngine.Events.UnityAction onClick)
+    // 창의 맨 아래에 나란히 놓인 단추 둘 중 하나
+    private InkButton NewButton(string objectName, string label, Sprite picture, int column, UnityEngine.Events.UnityAction onClick)
     {
         float width = (Inner - TileGap) * 0.5f;
         RectTransform inside;
-        Image area = UiKit.NewFrame(objectName, transform, UiArt.Instance.frame, Color.white, out inside);
-        area.raycastTarget = true;
-        PlaceCenter(area.rectTransform, Pad + width * 0.5f + column * (width + TileGap), ButtonTop + ButtonHeight * 0.5f, width, ButtonHeight);
+        InkButton button = UiKit.NewButton(objectName, transform, UiArt.Instance.button, onClick, out inside);
+        PlaceCenter((RectTransform)button.transform, Pad + width * 0.5f + column * (width + TileGap), ButtonTop + ButtonHeight * 0.5f, width, ButtonHeight);
 
         Image icon = UiKit.NewImage("Icon", inside, Color.white, picture);
         UiKit.SizeByDots(icon, UiKit.Dot);
         icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
         icon.rectTransform.anchoredPosition = new Vector2(38f, 0f);
+        if (picture == UiArt.Instance.quest) button.Add(icon);      // 바탕이 비어 있는 그림이라 함께 뒤집는다
 
         TextMeshProUGUI text = UiKit.NewText("Label", inside, label, 22f, Color.white);
         UiKit.Stretch(text.rectTransform);
         text.rectTransform.offsetMin = new Vector2(76f, 0f);
-
-        Button button = area.gameObject.AddComponent<Button>();
-        button.transition = Selectable.Transition.None;
-        Navigation navigation = button.navigation;
-        navigation.mode = Navigation.Mode.None;
-        button.navigation = navigation;
-        button.onClick.AddListener(onClick);
-        UiJuice.Attach(button);
-        return icon;
+        return button.Collect();
     }
 
     // 상태창의 왼쪽 위에서 (x, y) 만큼 떨어진 글자
-    private TextMeshProUGUI NewText(string objectName, float size, Color color, float x, float y, float width, float height)
+    private TextMeshProUGUI NewText(string objectName, float size, float x, float y, float width, float height)
     {
-        TextMeshProUGUI text = UiKit.NewText(objectName, transform, "", size, color);
+        TextMeshProUGUI text = UiKit.NewText(objectName, transform, "", size, Color.white);
         text.richText = true;
         UiKit.PlaceTopLeft(text.rectTransform, x, y, width, height);
         return text;
@@ -270,7 +256,7 @@ public class StateUI : MonoBehaviour
 
     private void NewLine(float y)
     {
-        Image line = UiKit.NewImage("Line", transform, new Color(1f, 1f, 1f, 0.22f));
+        Image line = UiKit.NewImage("Line", transform, Color.white);
         UiKit.PlaceTopLeft(line.rectTransform, Pad, y, Inner, UiKit.Dot);
     }
 
@@ -282,47 +268,24 @@ public class StateUI : MonoBehaviour
         rect.sizeDelta = new Vector2(width, height);
     }
 
-    // 능력치 하나: 아이콘과 이름은 왼쪽, 숫자는 오른쪽. 한 줄에 둘이 나란히 놓인다
-    private void NewStat(int index, string label, Sprite icon, int column, float top)
+    // 능력치 하나: 그림과 이름은 왼쪽, 숫자는 오른쪽. 한 줄에 둘이 나란히 놓인다
+    private void NewStat(int index, string label, Sprite icon, Color tint, int column, float top)
     {
-        float width = (Inner - TileGap) * 0.5f;
+        float width = (Inner - TileGap * 2f) * 0.5f;
+        RectTransform tile = UiKit.NewRect("Tile" + index, transform);
+        UiKit.PlaceTopLeft(tile, Pad + column * (width + TileGap * 2f), top, width, StatHeight);
 
-        Image tile = UiKit.NewImage("Tile" + index, transform, TileFill);
-        UiKit.PlaceTopLeft(tile.rectTransform, Pad + column * (width + TileGap), top, width, StatHeight);
-
-        Image image = UiKit.NewImage("Icon", tile.transform, Color.white, icon);
+        Image image = UiKit.NewImage("Icon", tile, tint, icon);
         UiKit.SizeByDots(image, UiKit.Dot);
         image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-        image.rectTransform.anchoredPosition = new Vector2(30f, 0f);
+        image.rectTransform.anchoredPosition = new Vector2(24f, 0f);
 
-        TextMeshProUGUI name = UiKit.NewText("Label", tile.transform, label, 19f, Pale);
-        UiKit.PlaceTopLeft(name.rectTransform, 56f, 12f, 70f, 30f);
+        TextMeshProUGUI name = UiKit.NewText("Label", tile, label, 20f, Color.white);
+        UiKit.PlaceTopLeft(name.rectTransform, 58f, 9f, 90f, 32f);
 
-        _tileValues[index] = UiKit.NewText("Value", tile.transform, "", 29f, Color.white, TextAlignmentOptions.Right);
+        _tileValues[index] = UiKit.NewText("Value", tile, "", 29f, Color.white, TextAlignmentOptions.Right);
         _tileValues[index].richText = true;
-        UiKit.PlaceTopLeft(_tileValues[index].rectTransform, 116f, 7f, width - 130f, 40f);
-        FitWidth(_tileValues[index], 17f);
-    }
-
-    // 값 하나가 든 칸: 아이콘, 이름, 큰 숫자. 한 줄에 columns 개가 나란히 놓인다
-    private void NewTile(int index, string label, Sprite icon, int column, int columns, float top, float height)
-    {
-        float width = (Inner - TileGap * (columns - 1)) / columns;
-
-        Image tile = UiKit.NewImage("Tile" + index, transform, TileFill);
-        UiKit.PlaceTopLeft(tile.rectTransform, Pad + column * (width + TileGap), top, width, height);
-
-        Image image = UiKit.NewImage("Icon", tile.transform, Color.white, icon);
-        UiKit.SizeByDots(image, UiKit.Dot);
-        image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0f, 1f);
-        image.rectTransform.anchoredPosition = new Vector2(30f, -30f);
-
-        TextMeshProUGUI name = UiKit.NewText("Label", tile.transform, label, 19f, Pale);
-        UiKit.PlaceTopLeft(name.rectTransform, 56f, 15f, width - 62f, 30f);
-
-        _tileValues[index] = UiKit.NewText("Value", tile.transform, "", 31f, Color.white);
-        _tileValues[index].richText = true;
-        UiKit.PlaceTopLeft(_tileValues[index].rectTransform, 16f, height - 48f, width - 24f, 42f);
+        UiKit.PlaceTopLeft(_tileValues[index].rectTransform, 124f, 5f, width - 124f, 40f);
         FitWidth(_tileValues[index], 17f);
     }
     #endregion
@@ -457,7 +420,6 @@ public class StateUI : MonoBehaviour
 
         _shownKey = PanelKey();
         int who = Characters.Current;
-        Color mine = Characters.Color(who);
 
         // 위: 캐릭터
         if (_shownCharacter != who)
@@ -465,26 +427,23 @@ public class StateUI : MonoBehaviour
             _shownCharacter = who;
             if (_portrait != null) _portrait.sprite = PixelArt.Face(who);
             _nameText.text = Characters.Name(who);
-            _nameText.color = mine;
         }
 
         // 네 능력치. 체력이 낮아 공격력이 올라 있으면(파괴하는 자) 오른 값도 보여 준다
-        string tint = "#" + ColorUtility.ToHtmlStringRGB(mine);
         int attackNow = GameManager.AttackNow;
-        _tileValues[0].text = $"{run.health} <size=72%><color=#B9B9C4>/ {GameManager.MaxHealth}</color></size>";
-        _tileValues[1].text = attackNow != GameManager.Attack ? $"{GameManager.Attack} <color={tint}>→ {attackNow}</color>" : GameManager.Attack.ToString();
+        _tileValues[0].text = $"{run.health}<size=70%> / {GameManager.MaxHealth}</size>";
+        _tileValues[1].text = attackNow != GameManager.Attack ? $"{GameManager.Attack} → {attackNow}" : GameManager.Attack.ToString();
         _tileValues[2].text = GameManager.Defence.ToString();
         _tileValues[3].text = GameManager.Speed.ToString();
         for (int i = 0; i < 2; i++)
         {
             int skill = i == 0 ? GameBalance.SkillAttack : GameBalance.SkillHeal;
-            int count = run.skillCount[skill];
-            _tileValues[StatCount + i].text = $"{(count == 0 ? "<color=#FF6B6B>0</color>" : count.ToString())} <size=66%><color=#B9B9C4>/ {GameManager.SkillLimit(skill)}개</color></size>";
+            _tileValues[StatCount + i].text = $"{run.skillCount[skill]}<size=70%> / {GameManager.SkillLimit(skill)}</size>";
         }
         _moneyText.text = $"${run.money:N0}";
         if (_explainHint != null) _explainHint.text = run.EquippedCount() == 0 ? "아직 없다\n상점에서 뽑을 수 있다" : "아이템에 마우스를 올리면\n효과를 볼 수 있다";
         _hp.Set(run.health, GameManager.MaxHealth);
-        _bag.color = _questIcon.color = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
+        _bag.Off = _questButton.Off = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE;
     }
     #endregion
 
