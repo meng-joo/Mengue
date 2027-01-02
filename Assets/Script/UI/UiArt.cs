@@ -23,6 +23,8 @@ public class UiArt : ScriptableObject
     public Sprite heal;
     [Tooltip("필살기")]
     public Sprite special;
+    [Tooltip("상점의 이속 강화. 비어 있으면 코드로 찍은 장화 그림이 나온다 (Mengue_UI_Defence 처럼 16x16, 흰 선)")]
+    public Sprite speed;
 
     private static UiArt _instance;
 

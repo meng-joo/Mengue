@@ -7,7 +7,7 @@ using UnityEngine;
 ///
 /// 필드에서는 스스로 움직인다: 순찰 → (시야에 플레이어가 들어오면) 발견 → 추격 → (놓치면) 두리번 → 순찰.
 /// 위치는 칸(GridX, GridZ)이고 바라보는 방향이 있다. 시야는 바라보는 쪽으로 퍼지는 칸들이며 EnemySight 가 바닥에 그린다.
-/// 플레이어와 맞닿으면 전투가 시작된다. 적이 알아챈 상태였으면 적이 먼저 공격하고, 몰랐으면 플레이어가 먼저다.
+/// 플레이어와 맞닿으면 전투가 시작된다. 적이 몰랐으면 플레이어가 먼저이고, 알아챈 상태였으면 이속이 높은 쪽이 먼저 때린다.
 /// 전투의 계산과 진행은 SkillUI 가 하고, 여기는 능력치와 필드에서의 행동만 맡는다.
 /// </summary>
 public abstract class Enemy : MonoBehaviour
@@ -32,6 +32,7 @@ public abstract class Enemy : MonoBehaviour
     public int Health { get; set; }
     public int Attack { get; private set; }
     public int Defence { get; private set; }
+    public int Speed { get; private set; }
     /// <summary>쓰러뜨리면 주는 돈 (돈가치를 곱하기 전).</summary>
     public int Money { get; private set; }
 
@@ -101,6 +102,7 @@ public abstract class Enemy : MonoBehaviour
         _fieldScale = transform.localScale;
 
         Defence = data.Defence(level);
+        Speed = data.Speed(level);
         SetDanger(danger);
 
         GridX = x;
@@ -119,7 +121,7 @@ public abstract class Enemy : MonoBehaviour
         transform.rotation = FaceRotation();
 
         _mind = Mind.Patrol;
-        _timer = Random.Range(0.2f, GameBalance.EnemyPatrolInterval(IsBoss));
+        _timer = Random.Range(0.2f, GameBalance.EnemyPatrolInterval(IsBoss, Speed));
         _straightGoal = Random.Range(2, 6);
 
         _sight = EnemySight.Create(this, ThemeColor, setting.transform);
@@ -189,7 +191,7 @@ public abstract class Enemy : MonoBehaviour
                 }
                 else if (_timer <= 0f)
                 {
-                    _timer = GameBalance.EnemyPatrolInterval(IsBoss);
+                    _timer = NextStep(GameBalance.EnemyPatrolInterval(IsBoss, Speed));
                     PatrolStep();
                 }
                 break;
@@ -213,7 +215,7 @@ public abstract class Enemy : MonoBehaviour
                 else if (_chaseLeft <= 0f || Distance(player) > GameBalance.EnemyLoseDistance) GiveUp(false);
                 else if (_timer <= 0f)
                 {
-                    _timer = GameBalance.EnemyChaseInterval(IsBoss);
+                    _timer = NextStep(GameBalance.EnemyChaseInterval(IsBoss, Speed));
                     ChaseStep(player);
                 }
                 break;
@@ -226,7 +228,7 @@ public abstract class Enemy : MonoBehaviour
                 else if (_timer <= 0f)
                 {
                     _mind = Mind.Patrol;
-                    _timer = GameBalance.EnemyPatrolInterval(IsBoss);
+                    _timer = GameBalance.EnemyPatrolInterval(IsBoss, Speed);
                     _sight.HideMark();
                     if (_tired) TurnAway();
                 }
@@ -237,6 +239,12 @@ public abstract class Enemy : MonoBehaviour
         if (!_inBattle && !_setting.InGrace && Touches(player.GridX, player.GridZ)) player.BeginEncounter(this);
     }
 
+    // 다음 걸음까지의 시간. 이번 프레임에 지나친 만큼을 빼서, 화면이 1초에 몇 장이든 같은 빠르기로 걷는다
+    private float NextStep(float interval)
+    {
+        return interval + Mathf.Clamp(_timer, -Time.deltaTime, 0f);
+    }
+
     /// <summary>전투가 끝난 뒤: 플레이어를 잊고 순찰로 돌아간다. 자리가 바뀌었으면 그곳으로 옮긴다.</summary>
     public void Calm(int x, int z)
     {
@@ -244,7 +252,7 @@ public abstract class Enemy : MonoBehaviour
 
         _mind = Mind.Patrol;
         _tired = false;
-        _timer = Random.Range(0.3f, GameBalance.EnemyPatrolInterval(IsBoss));
+        _timer = Random.Range(0.3f, GameBalance.EnemyPatrolInterval(IsBoss, Speed));
         _straight = 0;
 
         GridX = x;
@@ -314,7 +322,7 @@ public abstract class Enemy : MonoBehaviour
         }
 
         _straight++;
-        StepTo(nextX, nextZ, 0.24f);
+        StepTo(nextX, nextZ, GameBalance.EnemyPatrolInterval(IsBoss, Speed) * 0.4f);
     }
 
     private void TurnSomewhere()
@@ -360,7 +368,7 @@ public abstract class Enemy : MonoBehaviour
 
             _faceX = sx;
             _faceZ = sz;
-            StepTo(GridX + sx, GridZ + sz, Mathf.Min(0.16f, GameBalance.EnemyChaseInterval(IsBoss) * 0.9f));
+            StepTo(GridX + sx, GridZ + sz, GameBalance.EnemyChaseInterval(IsBoss, Speed) * 0.85f);
             return;
         }
 

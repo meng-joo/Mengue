@@ -16,10 +16,12 @@ MonoBehaviour:
   enemyAttack: 7
   enemyDefence: 2
   enemyMoney: 80
+  enemySpeed: 8
   enemyMoveDeley: 5
   healthPerLevel: 9.5
   attackPerLevel: 3.3
   defencePerLevel: 0.75
+  speedPerLevel: 0.4
   moneyGrowth: 1.22
   displayName: "\uBF40\uC2A4"
   attackName: "\uC804\uAE30\uCC0C\uB9BF"

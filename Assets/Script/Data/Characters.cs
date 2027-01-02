@@ -66,6 +66,7 @@ public static class Characters
         text = Join(text, Percent("체력", GameBalance.CharHealth(character)));
         text = Join(text, Percent("공격", GameBalance.CharAttack(character)));
         text = Join(text, Signed("방어", GameBalance.CharDefence(character)));
+        text = Join(text, Signed("이속", GameBalance.CharSpeed(character)));
         text = Join(text, Signed("버는 돈", GameBalance.CharMoneyValue(character)));
         return text.Length > 0 ? text : "기준";
     }

@@ -9,11 +9,13 @@
 public static class SaveGame
 {
     /// <summary>저장 형식의 버전. RunData 의 내용이 바뀌면 올린다. (예전 저장은 무시된다)</summary>
-    public const int Version = 4;
+    public const int Version = 5;
     /// <summary>퀘스트가 생기기 전의 저장. 퀘스트만 비어 있을 뿐 나머지는 같아서 그대로 이어 쓴다.</summary>
     private const int VersionBeforeQuests = 2;
     /// <summary>캐릭터가 생기기 전의 저장. 맹그로 하던 판이다.</summary>
     private const int VersionBeforeCharacters = 3;
+    /// <summary>이속이 생기기 전의 저장. 이속 강화를 0단계로 더하고 이어받는다.</summary>
+    private const int VersionBeforeSpeed = 4;
 
     /// <summary>true인 동안에는 저장하지 않는다. (죽었거나 클리어한 뒤 새로 시작하기 전)</summary>
     public static bool Suspended;
@@ -69,6 +71,12 @@ public static class SaveGame
         if (data != null && data.version == VersionBeforeCharacters)
         {
             data.character = GameBalance.CharMeng;
+            data.version = VersionBeforeSpeed;
+        }
+
+        if (data != null && data.version == VersionBeforeSpeed)
+        {
+            if (data.upgradeLevel != null && data.upgradeLevel.Length == GameBalance.UpgradeSpeed) System.Array.Resize(ref data.upgradeLevel, GameBalance.UpgradeCount);
             data.version = Version;
         }
 

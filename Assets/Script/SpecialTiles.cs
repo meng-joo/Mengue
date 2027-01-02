@@ -401,7 +401,7 @@ public class SpecialTiles : MonoBehaviour
         SoundClips.Play(Sfx.BossAppear);
     }
 
-    // 보스 칸에서 E: 보스가 칸 앞에 나타나고 바로 전투가 된다 (내 차례부터)
+    // 보스 칸에서 E: 보스가 칸 앞에 나타나고 바로 전투가 된다 (이속이 높은 쪽이 먼저. 같으면 나)
     private void ChallengeBoss(Tile tile, PlayerBehave player)
     {
         int bossZ = Setting.IsCaveFloor(tile.x, tile.z + 3) ? tile.z + 2 : tile.z - 2;

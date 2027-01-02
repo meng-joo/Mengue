@@ -10,6 +10,8 @@ public class PlayerDataSO : ScriptableObject
     public int playerAttack = 3;
     public int playerHealth = 20;
     public int playerDefence = 3;
+    [Tooltip("동굴에서 걷는 빠르기. 적보다 높으면 전투에서 먼저 때린다")]
+    public int playerSpeed = 10;
     [Tooltip("시작할 때 가진 돈")]
     public int currentMoney = 30;
     public int moneyValue = 1;

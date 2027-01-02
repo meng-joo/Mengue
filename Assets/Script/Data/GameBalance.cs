@@ -15,24 +15,26 @@ public static class GameBalance
     #endregion
 
     #region 강화 (상점의 5칸. 순서는 씬의 버튼 번호와 같다)
-    public const int UpgradeCount = 5;
+    public const int UpgradeCount = 6;
     public const int UpgradeAttack = 0;
     public const int UpgradeHealth = 1;
     public const int UpgradeMoney = 2;
     public const int UpgradeDefence = 3;
     public const int UpgradeEnemy = 4;
+    public const int UpgradeSpeed = 5;
 
     /// <summary>강화 0단계의 가격.</summary>
-    private static readonly int[] _upgradeBasePrice = { 10, 10, 20, 10, 15 };
-    /// <summary>한 단계 올릴 때마다 가격에 곱해지는 값. 돈가치만 빨리 비싸진다(초반에만 압도적으로 좋지 않게).</summary>
-    private static readonly float[] _upgradePriceGrowth = { 1.24f, 1.24f, 1.5f, 1.24f, 1.24f };
+    private static readonly int[] _upgradeBasePrice = { 10, 10, 20, 10, 15, 15 };
+    /// <summary>한 단계 올릴 때마다 가격에 곱해지는 값. 돈가치와 이속만 빨리 비싸진다(돈가치는 초반에만 압도적으로 좋지 않게, 이속은 적보다 한참 앞서 가지 못하게).</summary>
+    private static readonly float[] _upgradePriceGrowth = { 1.24f, 1.24f, 1.5f, 1.24f, 1.24f, 1.6f };
     /// <summary>최대 단계. 가격이 int 범위를 넘지 않는 선에서 정했다.</summary>
-    private static readonly int[] _upgradeMaxLevel = { 60, 60, 30, 60, 60 };
+    private static readonly int[] _upgradeMaxLevel = { 60, 60, 30, 60, 60, 30 };
 
     public const int AttackPerLevel = 2;
     public const int HealthPerLevel = 10;
     public const int DefencePerLevel = 1;
     public const int MoneyValuePerLevel = 1;
+    public const int SpeedPerLevel = 1;
 
     public static int UpgradePrice(int upgrade, int level)
     {
@@ -221,17 +223,52 @@ public static class GameBalance
     }
     #endregion
 
-    #region 필드의 적 (순찰, 시야, 추격)
-    /// <summary>순찰할 때 한 칸 움직이는 간격(초).</summary>
-    public static float EnemyPatrolInterval(bool boss)
+    #region 이속 (동굴에서 걷는 빠르기, 누가 먼저 때리는지)
+    /// <summary>걷는 시간의 기준이 되는 이속. 아래의 시간은 모두 이 이속일 때의 값이다.</summary>
+    public const int WalkBaseSpeed = 10;
+    /// <summary>이속 1마다 이만큼 빨리 걷는다 (나와 적이 같다).</summary>
+    public const float WalkPerSpeed = 0.05f;
+    private const float WalkScaleMin = 0.5f;
+    private const float WalkScaleMax = 2.5f;
+
+    /// <summary>동굴에서 내가 한 칸 가는 시간(초).</summary>
+    public const float PlayerStepTime = 0.22f;
+    /// <summary>집에서 한 칸 가는 시간(초). 집은 이속과 상관없이 가볍게 걷는다 (동굴에서 더 빨라지면 집도 그만큼 빨라진다).</summary>
+    public const float HomeStepTime = 0.14f;
+
+    /// <summary>걷는 빠르기. 이속 10 이 1 이다.</summary>
+    public static float WalkScale(int speed)
     {
-        return boss ? 0.85f : 0.6f;
+        return Mathf.Clamp(1f + WalkPerSpeed * (speed - WalkBaseSpeed), WalkScaleMin, WalkScaleMax);
     }
 
-    /// <summary>쫓아올 때 한 칸 움직이는 간격(초). 플레이어는 한 칸에 약 0.12초라 곧게 달리면 따돌릴 수 있다.</summary>
-    public static float EnemyChaseInterval(bool boss)
+    public static float PlayerStep(int speed, bool cave)
     {
-        return boss ? 0.26f : 0.17f;
+        float step = PlayerStepTime / WalkScale(speed);
+        return cave ? step : Mathf.Min(HomeStepTime, step);
+    }
+
+    /// <summary>
+    /// 전투에서 적이 먼저 때리는지. 이속이 높은 쪽이 먼저이고, 같으면 먼저 덤빈 쪽이다.
+    /// enemyStarted: 나를 알아챈 적과 부딪쳤으면 true, 내가 보스에게 도전했으면 false. (기습은 이속을 보지 않는다. 늘 내가 먼저다)
+    /// </summary>
+    public static bool EnemyStrikesFirst(bool enemyStarted, int enemySpeed, int mySpeed)
+    {
+        return enemyStarted ? enemySpeed >= mySpeed : enemySpeed > mySpeed;
+    }
+    #endregion
+
+    #region 필드의 적 (순찰, 시야, 추격)
+    /// <summary>순찰할 때 한 칸 움직이는 간격(초).</summary>
+    public static float EnemyPatrolInterval(bool boss, int speed)
+    {
+        return (boss ? 1.2f : 0.93f) / WalkScale(speed);
+    }
+
+    /// <summary>쫓아올 때 한 칸 움직이는 간격(초). 이속이 같으면 내가 조금 더 빨라서(<see cref="PlayerStepTime"/>) 곧게 달리면 따돌릴 수 있다.</summary>
+    public static float EnemyChaseInterval(bool boss, int speed)
+    {
+        return (boss ? 0.36f : 0.27f) / WalkScale(speed);
     }
 
     /// <summary>바라보는 쪽으로 몇 칸까지 보는지.</summary>
@@ -418,16 +455,18 @@ public static class GameBalance
     public const int CharBreaker = 5;       // 파괴하는 자
     public const int CharDark = 6;          // 검은 맹그
 
-    /// <summary>맹그를 1로 본 공격력·체력의 배율, 더해지는 방어력·돈가치. (강화로 오른 값까지 포함해서 곱한다)</summary>
+    /// <summary>맹그를 1로 본 공격력·체력의 배율, 더해지는 방어력·돈가치·이속. (강화로 오른 값까지 포함해서 곱한다)</summary>
     private static readonly float[] _charAttack = { 1f, 0.8f, 1f, 0.9f, 1f, 1.3f, 1.2f };
     private static readonly float[] _charHealth = { 1f, 1.3f, 0.8f, 1f, 1f, 1f, 0.7f };
     private static readonly int[] _charDefence = { 0, 2, 0, 0, 0, -2, 0 };
     private static readonly int[] _charMoneyValue = { 0, 0, 0, 1, 0, 0, 0 };
+    private static readonly int[] _charSpeed = { 0, -2, 3, 0, 0, 0, 0 };
 
     public static float CharAttack(int character) { return _charAttack[character]; }
     public static float CharHealth(int character) { return _charHealth[character]; }
     public static int CharDefence(int character) { return _charDefence[character]; }
     public static int CharMoneyValue(int character) { return _charMoneyValue[character]; }
+    public static int CharSpeed(int character) { return _charSpeed[character]; }
 
     // 특성
     /// <summary>돌맹: 막기(조금 이른 패링)에 성공했을 때 받는 피해의 비율.</summary>
@@ -487,7 +526,7 @@ public static class GameBalance
     /// <summary>콤보 1마다 내가 주는 피해가 이만큼 늘어난다.</summary>
     public const float ComboDamagePerStack = 0.05f;
     /// <summary>전투 밖에서 콤보가 남아 있는 시간(초). 걸어 다닐 수 있는 동안에만 흐른다.</summary>
-    public const float ComboFieldTime = 20f;
+    public const float ComboFieldTime = 30f;
 
     public static float ComboScale(int combo)
     {

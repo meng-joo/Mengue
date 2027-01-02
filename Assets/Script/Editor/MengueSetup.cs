@@ -181,6 +181,7 @@ public static class MengueSetup
         player.playerAttack = 3;
         player.playerHealth = 20;
         player.playerDefence = 3;
+        player.playerSpeed = 10;
         player.currentMoney = 30;
         player.moneyValue = 1;
 
@@ -191,9 +192,11 @@ public static class MengueSetup
         common.enemyDefence = 0;
         common.enemyMoney = 10;
         common.enemyMoveDeley = 3;
+        common.enemySpeed = 10;
         common.healthPerLevel = 6.5f;
         common.attackPerLevel = 2.8f;
         common.defencePerLevel = 0.75f;
+        common.speedPerLevel = 0.4f;
         common.moneyGrowth = 1.22f;
         common.displayName = "흐헹헹";
         common.attackName = "폭발펀치";
@@ -203,9 +206,11 @@ public static class MengueSetup
         boss.enemyDefence = 2;
         boss.enemyMoney = 80;
         boss.enemyMoveDeley = 5;
+        boss.enemySpeed = 8;
         boss.healthPerLevel = 9.5f;
         boss.attackPerLevel = 3.3f;
         boss.defencePerLevel = 0.75f;
+        boss.speedPerLevel = 0.4f;
         boss.moneyGrowth = 1.22f;
         boss.displayName = "뽀스";
         boss.attackName = "전기찌릿";

@@ -27,8 +27,8 @@ public class SkillUI : MonoBehaviour
     private bool _isPlayerTurn;     // 버튼을 누를 수 있는 때 (SetTurn 으로 바꾼다)
     private bool _bubbleReady;      // 버블버블: 아직 안 터졌다
     private bool _demiGodReady;     // 데미갓: 아직 안 썼다
-    private bool _enemyFirst;       // 들켜서 시작한 전투: 적이 먼저 공격한다
-    private bool _challenge;          // 보스 칸에서 도전해 시작한 전투
+    private bool _enemyFirst;       // 적이 먼저 때리는 전투 (적의 이속이 더 높다)
+    private PlayerBehave.Encounter _start;      // 기습, 들킴, 도전 중 무엇으로 시작했는지
     private bool _skipIntro;        // 전투 시작 소개를 Esc 로 넘겼다
     private bool _ambushBonus;      // 날쌩이: 기습으로 시작했고 아직 첫 공격을 하지 않았다
     private bool _weakenReady;      // 밀치기: 다음 적 공격이 약해진다
@@ -103,17 +103,17 @@ public class SkillUI : MonoBehaviour
     }
 
     #region 전투 시작과 끝
-    /// <summary>전투 상대를 정한다. (적과 맞닿은 순간) enemyFirst: 들켜서 시작했으면 true, 적이 먼저 공격한다.</summary>
-    public void SetEnemy(Enemy enemy, bool enemyFirst = false, bool challenge = false)
+    /// <summary>전투 상대를 정한다. (적과 맞닿은 순간) enemyFirst: 적이 먼저 때리면 true.</summary>
+    public void SetEnemy(Enemy enemy, bool enemyFirst, PlayerBehave.Encounter start)
     {
         _fightingEnemy = enemy;
         SetTurn(false);
         _enemyFirst = enemyFirst;
-        _challenge = challenge;
+        _start = start;
         _skipIntro = false;
         _bubbleReady = GameManager.passive_Bouble;
         _demiGodReady = GameManager.passive_DemiGod;
-        _ambushBonus = Characters.Current == GameBalance.CharSwift && !enemyFirst && !challenge;
+        _ambushBonus = Characters.Current == GameBalance.CharSwift && start == PlayerBehave.Encounter.Ambush;
         _weakenReady = false;
         _wallReady = false;
         _frenzyTurns = 0;
@@ -144,8 +144,10 @@ public class SkillUI : MonoBehaviour
     private async UniTaskVoid BeginBattle(float introTime, CancellationToken stop)
     {
         string name = _fightingEnemy.Name;
-        if (_enemyFirst) OtherWriteText($"{name}에게 들켰습니다! {Josa.Attach(name, "이", "가")} 먼저 덤벼듭니다! ");
-        else if (_challenge) OtherWriteText($"당신은 {name}에게 도전했습니다! ");
+        string faster = _fightingEnemy.Speed > GameManager.Speed ? "더 빨라서 먼저" : "먼저";
+        string rush = $"{Josa.Attach(name, "이", "가")} {faster} 덤벼듭니다! ";
+        if (_start == PlayerBehave.Encounter.Caught) OtherWriteText($"{name}에게 들켰습니다! " + (_enemyFirst ? rush : "하지만 당신이 더 빠릅니다! "));
+        else if (_start == PlayerBehave.Encounter.Challenge) OtherWriteText($"당신은 {name}에게 도전했습니다! " + (_enemyFirst ? rush : ""));
         else OtherWriteText($"당신은 {Josa.Attach(name, "을", "를")} 기습했습니다! ");
 
         float left = introTime;

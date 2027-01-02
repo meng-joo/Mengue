@@ -15,5 +15,6 @@ MonoBehaviour:
   playerAttack: 3
   playerHealth: 20
   playerDefence: 3
+  playerSpeed: 10
   currentMoney: 30
   moneyValue: 1

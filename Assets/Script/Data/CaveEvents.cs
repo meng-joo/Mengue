@@ -21,7 +21,7 @@ public static class CaveEvents
     public const int FightNone = 0;
     /// <summary>싸움이 난다. 내가 먼저 공격한다.</summary>
     public const int FightAmbush = 1;
-    /// <summary>싸움이 난다. 적이 먼저 공격한다.</summary>
+    /// <summary>싸움이 난다. 들켰을 때와 같다: 이속이 높은 쪽이 먼저 공격한다 (같으면 적).</summary>
     public const int FightCaught = 2;
 
     public struct Result

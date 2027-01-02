@@ -78,7 +78,7 @@ public class BattleMenu : MonoBehaviour
 
     // 적 정보
     private TextMeshProUGUI _enemyName;
-    private readonly TextMeshProUGUI[] _enemyStats = new TextMeshProUGUI[3];
+    private readonly TextMeshProUGUI[] _enemyStats = new TextMeshProUGUI[4];
     private TextMeshProUGUI _enemyNote;
 
     // 아이템
@@ -235,13 +235,16 @@ public class BattleMenu : MonoBehaviour
         _enemyName = UiKit.NewText("Name", root, "", 26f, Color.white);
         UiKit.PlaceTopLeft(_enemyName.rectTransform, Pad + 4f, 10f, Inner - Pad * 2f, 38f);
 
-        string[] labels = { "체력", "공격력", "방어력" };
-        Sprite[] icons = { PixelArt.Heart, PixelArt.Sword, PixelArt.Shield };
-        float width = (Inner - Pad * 2f - RowGap * 2f) / 3f;
+        string[] labels = { "체력", "공격력", "방어력", "이속" };
+        Sprite[] icons = { PixelArt.Heart, PixelArt.Sword, PixelArt.Shield, PixelArt.Boot };
+        const float HealthWidth = 262f;        // 체력은 "26/26" 처럼 길어서 넓게
+        float left = Pad;
         for (int i = 0; i < labels.Length; i++)
         {
+            float width = i == 0 ? HealthWidth : (Inner - Pad * 2f - RowGap * 3f - HealthWidth) / 3f;
             Image tile = UiKit.NewImage("Tile" + i, root, RowFill);
-            UiKit.PlaceTopLeft(tile.rectTransform, Pad + i * (width + RowGap), 56f, width, 64f);
+            UiKit.PlaceTopLeft(tile.rectTransform, left, 56f, width, 64f);
+            left += width + RowGap;
 
             Image icon = UiKit.NewImage("Icon", tile.transform, Color.white, icons[i]);
             UiKit.SizeByDots(icon, UiKit.Dot);
@@ -466,6 +469,7 @@ public class BattleMenu : MonoBehaviour
         Set(_enemyStats[0], $"{Mathf.Max(0, enemy.Health)}/{enemy.MaxHealth}", Color.white);
         Set(_enemyStats[1], enemy.Attack.ToString(), Color.white);
         Set(_enemyStats[2], enemy.Defence.ToString(), Color.white);
+        Set(_enemyStats[3], enemy.Speed.ToString(), Color.white);
 
         Set(_enemyNote, $"이기면  <color=#FFD152>${(long)enemy.Money * GameManager.MoneyValue:N0}</color>", Pale);
     }

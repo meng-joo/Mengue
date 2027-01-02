@@ -18,7 +18,7 @@ public class StoreUI : MonoBehaviour
     public Button[] upgradePanel;
     public Button[] skillPanel;
     public Button inventory;
-    private TextMeshProUGUI[] lvText = new TextMeshProUGUI[5];
+    private TextMeshProUGUI[] lvText = new TextMeshProUGUI[GameBalance.UpgradeCount];
     private List<TextMeshProUGUI> priceText = new List<TextMeshProUGUI>();
 
     public int[] price = new int[5];
@@ -68,6 +68,7 @@ public class StoreUI : MonoBehaviour
         if (_randomGacha == null) _randomGacha = FindAnyObjectByType<RandomGacha>(FindObjectsInactive.Include);
         if (_playerBehave == null) _playerBehave = FindAnyObjectByType<PlayerBehave>(FindObjectsInactive.Include);
 
+        AddSpeedPanel();
         StyleScreen();
         SetPrice();
         SetLevel();
@@ -107,6 +108,49 @@ public class StoreUI : MonoBehaviour
         _upgradeNames[GameBalance.UpgradeMoney] = "버는 돈";
         _upgradeNames[GameBalance.UpgradeDefence] = "방어력";
         _upgradeNames[GameBalance.UpgradeEnemy] = "적 레벨";
+        _upgradeNames[GameBalance.UpgradeSpeed] = "이속";
+    }
+
+    // 강화 칸이 놓이는 순서 (적 레벨은 늘 맨 끝)와 자리. 씬의 다섯 칸이 있던 너비를 여섯이 나눠 쓴다
+    private static readonly int[] _panelOrder =
+    {
+        GameBalance.UpgradeAttack, GameBalance.UpgradeHealth, GameBalance.UpgradeMoney,
+        GameBalance.UpgradeDefence, GameBalance.UpgradeSpeed, GameBalance.UpgradeEnemy,
+    };
+    private const float PanelsLeft = -915.8f;
+    private const float PanelsRight = 303.8f;
+    private const float PanelGap = 6.6f;
+    private static readonly Color SpeedColor = new Color(0.4f, 0.65f, 1f, 1f);
+
+    // 씬에는 강화 칸이 다섯뿐이다. 방어력 칸을 베껴 이속 칸을 만들고, 여섯 칸을 나란히 다시 놓는다
+    private void AddSpeedPanel()
+    {
+        if (upgradePanel.Length >= GameBalance.UpgradeCount) return;
+
+        Button source = upgradePanel[GameBalance.UpgradeDefence];
+        Button panel = Instantiate(source, source.transform.parent);
+        panel.name = "SpeedUpgradePanel";
+        panel.transform.SetSiblingIndex(source.transform.GetSiblingIndex() + 1);
+        panel.onClick = new Button.ButtonClickedEvent();        // 베낀 칸에는 방어력을 사는 일이 걸려 있다
+        panel.onClick.AddListener(() => SelectUpgradePanel(GameBalance.UpgradeSpeed));
+        panel.onClick.AddListener(() => SoundClips.Play(Sfx.Click));
+        UiJuice.Attach(panel);
+
+        Image icon = panel.transform.Find("EffectImage").GetComponent<Image>();
+        icon.sprite = UiArt.Instance.speed != null ? UiArt.Instance.speed : PixelArt.BootUp;
+        icon.color = SpeedColor;
+
+        System.Array.Resize(ref upgradePanel, GameBalance.UpgradeCount);
+        System.Array.Resize(ref price, GameBalance.UpgradeCount);
+        upgradePanel[GameBalance.UpgradeSpeed] = panel;
+
+        float width = (PanelsRight - PanelsLeft - PanelGap * (_panelOrder.Length - 1)) / _panelOrder.Length;
+        for (int i = 0; i < _panelOrder.Length; i++)
+        {
+            RectTransform rect = (RectTransform)upgradePanel[_panelOrder[i]].transform;
+            rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
+            rect.anchoredPosition = new Vector2(PanelsLeft + width * 0.5f + i * (width + PanelGap), rect.anchoredPosition.y);
+        }
     }
 
     // 씬에 놓인 것들의 글씨를 줄이고, 그림의 점 크기를 다른 화면과 맞춘다
@@ -363,7 +407,7 @@ public class StoreUI : MonoBehaviour
     public void UpgradeState(int num)
     {
         // 캐릭터와 아이템의 배율 때문에, 실제로 오르는 값은 강화 한 단계의 값과 다를 수 있다
-        int attack = GameManager.Attack, health = GameManager.MaxHealth, defence = GameManager.Defence;
+        int attack = GameManager.Attack, health = GameManager.MaxHealth, defence = GameManager.Defence, speed = GameManager.Speed;
         GameManager.Recalculate();
 
         if (num == GameBalance.UpgradeAttack) SetText($"공격력이 {GameManager.Attack - attack} 올랐습니다. ");
@@ -375,6 +419,7 @@ public class StoreUI : MonoBehaviour
         }
         else if (num == GameBalance.UpgradeMoney) SetText($"이제 돈을 {GameManager.MoneyValue}배로 법니다. ");
         else if (num == GameBalance.UpgradeDefence) SetText($"방어력이 {GameManager.Defence - defence} 올랐습니다. ");
+        else if (num == GameBalance.UpgradeSpeed) SetText($"이속이 {GameManager.Speed - speed} 올랐습니다. ");
         else if (num == GameBalance.UpgradeEnemy)
         {
             int level = GameManager.EnemyLevel;
@@ -550,6 +595,11 @@ public class StoreUI : MonoBehaviour
             long now = (long)commonEnemyData.Money(level) * GameManager.MoneyValue;
             long next = (long)commonEnemyData.Money(level + 1) * GameManager.MoneyValue;
             return $"적 레벨 {level} → {level + 1}\n더 세지지만 잡으면\n${now} → ${next} ";
+        }
+
+        if (num == GameBalance.UpgradeSpeed)
+        {
+            return $"이속 {GameManager.Speed} → {GameManager.Speed + GameBalance.SpeedPerLevel}  (적 {commonEnemyData.Speed(GameManager.EnemyLevel)})\n동굴에서 더 빨리 걷고,\n적보다 높으면 먼저 때립니다. ";
         }
 
         // 아이템 효과까지 넣은 실제 값을 보여 주려고, 한 단계 올린 것으로 잠깐 계산해 본다

@@ -489,7 +489,7 @@ public class InventoryUI : MonoBehaviour
         if (_statText != null)
         {
             const string Head = "<color=#B8B8C7>";
-            _statText.text = $"{Head}체력</color><pos=44%>{run.health}/{GameManager.MaxHealth}\n{Head}공격력</color><pos=44%>{GameManager.AttackNow}\n{Head}방어력</color><pos=44%>{GameManager.Defence}\n"
+            _statText.text = $"{Head}체력</color><pos=44%>{run.health}/{GameManager.MaxHealth}\n{Head}공격력</color><pos=44%>{GameManager.AttackNow}\n{Head}방어력</color><pos=44%>{GameManager.Defence}\n{Head}이속</color><pos=44%>{GameManager.Speed}\n"
                 + $"{Head}아이템</color><pos=44%>{run.ownedItems.Count}/{_gacha.items.Count}";
         }
 

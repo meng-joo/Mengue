@@ -12,6 +12,8 @@ public class EnemyDataSO : ScriptableObject
     public int enemyAttack;
     public int enemyDefence;
     public int enemyMoney;
+    [Tooltip("걷는 빠르기. 나보다 높으면 전투에서 먼저 때린다")]
+    public int enemySpeed = 10;
     [Tooltip("플레이어가 몇 걸음 걸을 때마다 한 칸 움직이는지")]
     public float enemyMoveDeley;
 
@@ -19,6 +21,7 @@ public class EnemyDataSO : ScriptableObject
     public float healthPerLevel = 5f;
     public float attackPerLevel = 2f;
     public float defencePerLevel = 0.75f;
+    public float speedPerLevel = 0.4f;
     [Tooltip("1단계마다 주는 돈에 곱해지는 값")]
     public float moneyGrowth = 1.22f;
 
@@ -39,6 +42,11 @@ public class EnemyDataSO : ScriptableObject
     public int Defence(int level)
     {
         return enemyDefence + Mathf.RoundToInt(defencePerLevel * level);
+    }
+
+    public int Speed(int level)
+    {
+        return enemySpeed + Mathf.RoundToInt(speedPerLevel * level);
     }
 
     /// <summary>쓰러뜨렸을 때 주는 돈 (돈가치를 곱하기 전).</summary>

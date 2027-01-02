@@ -42,6 +42,8 @@ public class GameManager : MonoBehaviour
     public static int Attack;
     public static int MaxHealth;
     public static int Defence;
+    /// <summary>이속: 동굴에서 걷는 빠르기이고, 적과 견주어 누가 먼저 때릴지를 정한다.</summary>
+    public static int Speed;
     public static int MoneyValue;
     #endregion
 
@@ -155,7 +157,7 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        // 캐릭터: 공격력·체력은 배율, 방어력·돈가치는 더한다
+        // 캐릭터: 공격력·체력은 배율, 방어력·돈가치·이속은 더한다
         int who = Characters.IsValid(run.character) ? run.character : GameBalance.CharMeng;
 
         float baseAttack = (start.playerAttack + GameBalance.AttackPerLevel * run.upgradeLevel[GameBalance.UpgradeAttack]) * GameBalance.CharAttack(who);
@@ -165,6 +167,7 @@ public class GameManager : MonoBehaviour
         Attack = Mathf.Max(1, Mathf.RoundToInt(baseAttack * (1f + attackBonus)));
         MaxHealth = Mathf.Max(1, Mathf.RoundToInt(baseHealth * (1f + healthBonus)));
         Defence = Mathf.RoundToInt(baseDefence * (1f + defenceBonus));
+        Speed = Mathf.Max(1, start.playerSpeed + GameBalance.SpeedPerLevel * run.upgradeLevel[GameBalance.UpgradeSpeed] + GameBalance.CharSpeed(who));
         MoneyValue = start.moneyValue + GameBalance.CharMoneyValue(who) + GameBalance.MoneyValuePerLevel * run.upgradeLevel[GameBalance.UpgradeMoney];
 
         // 최대 체력이 줄어드는 쪽으로 아이템을 바꿨으면 지금 체력도 거기에 맞춘다 (늘어날 때는 그대로)

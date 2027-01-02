@@ -41,8 +41,8 @@ public class PlayerBehave : MonoBehaviour
     public Canvas[] _canvas;
     public Camera _battleCam;
 
-    public float moveDelay = 0.01f;
-    public float currentDelay = 0.01f;
+    public float moveDelay = 0.01f;     // 지금은 쓰지 않는다 (한 칸 가는 시간은 GameBalance.PlayerStep 이 정한다)
+    public float currentDelay = 0.01f;  // 다음 칸으로 갈 수 있을 때까지 남은 시간
 
     public bool _isCave = false;
 
@@ -57,16 +57,16 @@ public class PlayerBehave : MonoBehaviour
         INEVENT
     }
 
-    /// <summary>전투가 어떻게 시작됐는지. 누가 먼저 공격하는지와 첫 글자가 달라진다.</summary>
+    /// <summary>전투가 어떻게 시작됐는지. 누가 먼저 때리는지와 첫 글자가 달라진다 (GameBalance.EnemyStrikesFirst).</summary>
     public enum Encounter
     {
-        /// <summary>필드에서 맞닿았다. 적이 나를 알아챈 상태였으면 적이 먼저, 아니면 내가 먼저.</summary>
+        /// <summary>필드에서 맞닿았다. 적이 나를 알아챈 상태였으면 들킨 것(Caught), 아니면 기습(Ambush)이다.</summary>
         Natural,
-        /// <summary>내가 기습했다 (내가 먼저).</summary>
+        /// <summary>내가 기습했다 (늘 내가 먼저).</summary>
         Ambush,
-        /// <summary>들켰다 (적이 먼저).</summary>
+        /// <summary>들켰다 (이속이 높은 쪽이 먼저. 같으면 적).</summary>
         Caught,
-        /// <summary>보스 칸에서 도전했다 (내가 먼저).</summary>
+        /// <summary>보스 칸에서 도전했다 (이속이 높은 쪽이 먼저. 같으면 나).</summary>
         Challenge
     }
 
@@ -104,7 +104,7 @@ public class PlayerBehave : MonoBehaviour
     private readonly TaskSlot _battleIntro = new TaskSlot();
     private Intro _intro = Intro.None;
     private bool _enemyFirst;
-    private bool _challenge;
+    private Encounter _start;          // 기습, 들킴, 도전 중 하나
     #endregion
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -209,7 +209,7 @@ public class PlayerBehave : MonoBehaviour
         transform.DOKill();
         transform.position = Vector3.zero;
         transform.localScale = _fieldScale;
-        currentDelay = moveDelay;
+        currentDelay = StepTime;
         if (_trail != null) _trail.Clear();
     }
 
@@ -262,7 +262,7 @@ public class PlayerBehave : MonoBehaviour
         if (currentDelay > 0)
         {
             currentDelay -= Time.deltaTime;
-            return;
+            if (currentDelay > 0) return;
         }
 
         int first, second;
@@ -292,7 +292,7 @@ public class PlayerBehave : MonoBehaviour
     private static readonly int[] MoveX = { 0, 0, -1, 1 };
     private static readonly int[] MoveZ = { 1, -1, 0, 0 };
     private const float StairFadeTime = 0.8f;   // 계단을 쓰면 듣던 음악이 이만큼에 걸쳐 잦아든다(초)
-    private const float TapMemory = 0.16f;      // 짧게 누른 키를 기억하는 시간(초)
+    private const float TapMemory = 0.16f;      // 짧게 누른 키를 기억하는 시간(초). 걷는 중에 눌렀으면 그 걸음이 끝날 때까지는 기억한다
 
     private readonly int[] _movePressOrder = new int[4];    // 누른 순서 (0: 누르고 있지 않다)
     private int _movePressCount;
@@ -311,7 +311,7 @@ public class PlayerBehave : MonoBehaviour
             {
                 _movePressOrder[i] = ++_movePressCount;
                 _tappedMove = i;
-                _tappedUntil = Time.unscaledTime + TapMemory;
+                _tappedUntil = Time.unscaledTime + Mathf.Max(TapMemory, currentDelay + 0.03f);
             }
             else if (!held) _movePressOrder[i] = 0;
             else if (_movePressOrder[i] == 0) _movePressOrder[i] = 1;      // 전투나 상점에서 돌아왔을 때 이미 누르고 있던 키
@@ -342,6 +342,12 @@ public class PlayerBehave : MonoBehaviour
         _tappedMove = -1;
     }
 
+    /// <summary>지금 있는 곳에서 한 칸 가는 시간(초). 동굴에서는 이속에 따라 달라진다.</summary>
+    public float StepTime
+    {
+        get { return GameBalance.PlayerStep(GameManager.Speed, _isCave); }
+    }
+
     private bool IsWall(int horizontal, int vertical)
     {
         int nextX = GridX + horizontal;
@@ -356,7 +362,9 @@ public class PlayerBehave : MonoBehaviour
     {
         if (_playerState != PlayerState.IDLE) return false;
 
-        currentDelay = moveDelay;
+        // 한 프레임이 안 되게 지나친 시간은 다음 칸에서 뺀다 (화면이 1초에 몇 장이든 같은 빠르기로 걷는다)
+        float step = StepTime;
+        currentDelay = step + Mathf.Clamp(currentDelay, -Time.deltaTime, 0f);
 
         transform.rotation = Quaternion.LookRotation(new Vector3(horizontal, 0, vertical));
 
@@ -382,7 +390,7 @@ public class PlayerBehave : MonoBehaviour
         GridZ = nextZ;
 
         // 가는 방향으로 길쭉해졌다가 통 하고 돌아온다 (판의 z축이 바라보는 방향)
-        float duration = Mathf.Min(0.1f, moveDelay * 0.85f);
+        float duration = step * 0.8f;
         transform.DOMove(new Vector3(GridX, 0, GridZ), duration).SetEase(Ease.OutQuad).SetLink(gameObject);
         transform.DOPunchScale(new Vector3(-0.16f * _fieldScale.x, 0f, 0.26f * _fieldScale.z), duration + 0.12f, 7, 0.55f).SetLink(gameObject);
         SoundClips.Play(Sfx.Step);
@@ -558,7 +566,7 @@ public class PlayerBehave : MonoBehaviour
 
     #region 전투
     /// <summary>
-    /// 적과 맞닿았다. 적이 이미 알아챈 상태였으면 "들켰다"(적이 먼저 공격), 몰랐으면 "기습"(내가 먼저)이다.
+    /// 적과 맞닿았다. 적이 몰랐으면 "기습"(내가 먼저), 이미 알아챈 상태였으면 이속이 높은 쪽이 먼저 때린다.
     /// 필드에서 서로 마주 보고 화면이 당겨진 뒤, 띠가 화면을 덮는 사이에 전투 화면으로 바뀐다.
     /// </summary>
     public void BeginEncounter(Enemy enemy)
@@ -574,9 +582,9 @@ public class PlayerBehave : MonoBehaviour
         SnapToGrid();
         _playerState = PlayerState.BATTLE;
         _battleEnemy = enemy;
-        _enemyFirst = how == Encounter.Caught || (how == Encounter.Natural && enemy.IsAware);
-        _challenge = how == Encounter.Challenge;
-        if (!_enemyFirst && !_challenge)
+        _start = how != Encounter.Natural ? how : enemy.IsAware ? Encounter.Caught : Encounter.Ambush;
+        _enemyFirst = _start != Encounter.Ambush && GameBalance.EnemyStrikesFirst(_start == Encounter.Caught, enemy.Speed, GameManager.Speed);
+        if (_start == Encounter.Ambush)
         {
             Profile.ReportAmbush();       // 기습으로 시작한 전투 (날쌩이의 해금 조건)
             Quests.Report(GameBalance.QuestAmbush);
@@ -585,7 +593,7 @@ public class PlayerBehave : MonoBehaviour
         _setting.ShowEnemySights(false);
         _prompt.SetVisible(false);
 
-        _skillUI.SetEnemy(enemy, _enemyFirst, _challenge);
+        _skillUI.SetEnemy(enemy, _enemyFirst, _start);
         enemy.OnEncounter(this, _enemyFirst);
         _PlayerBattle.Invoke();
 
@@ -608,7 +616,7 @@ public class PlayerBehave : MonoBehaviour
         Vector3 markPoint = new Vector3(0f, 1.2f, 1.05f * markSide);
         Vector3 wordPoint = new Vector3(0f, 1.2f, (markSide > 0f ? 2.1f : -2.0f));
 
-        if (_enemyFirst)
+        if (_start == Encounter.Caught && _enemyFirst)
         {
             // 들켰다: 내 머리 위에 느낌표
             Color red = new Color(1f, 0.25f, 0.25f, 1f);
@@ -616,7 +624,14 @@ public class PlayerBehave : MonoBehaviour
             FloatingText.Spawn(me + wordPoint, "들켰다!", red, 6f, 0.25f, 0.9f);
             Fx.Play(Fx.Clip.Spark, me + Vector3.up * 0.4f, red, 1.8f);
         }
-        else if (_challenge)
+        else if (_start == Encounter.Caught)
+        {
+            // 들켰지만 내가 더 빠르다: 덤벼드는 적을 앞지른다
+            FloatingText.Spawn(me + wordPoint, "내가 먼저!", ThemeColor, 6f, 0.25f, 0.9f);
+            Fx.Icon(PixelArt.Boot, me + markPoint, 1.6f);
+            Fx.Play(Fx.Clip.Spark, foe + Vector3.up * 0.4f, ThemeColor, 1.8f + enemy.BodyRadius);
+        }
+        else if (_start == Encounter.Challenge)
         {
             // 보스 칸에서 불러냈다: 보스가 으르렁댄다
             float foeSide = toFoe.z < -0.5f ? -1f : 1f;
@@ -783,7 +798,7 @@ public class PlayerBehave : MonoBehaviour
 
         BattleSpeed.Apply(false);
         _playerState = PlayerState.IDLE;
-        currentDelay = moveDelay;
+        currentDelay = StepTime;
         _setting.StartGrace();
         _setting.RestartCoinSpawn();
         _stateUI.UpdateStateText();

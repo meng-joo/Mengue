@@ -25,6 +25,7 @@ public static class PixelArt
     private static Sprite _star;
     private static Sprite _up;
     private static Sprite _zap;
+    private static Sprite _boot, _bootUp;
     private static Sprite _speaker, _speakerOff;
 
     public static Sprite Make(string[] rows, params Color[] palette)
@@ -665,6 +666,60 @@ public static class PixelArt
                 }, new Color(0.45f, 0.65f, 1f, 1f), new Color(1f, 1f, 1f, 1f));
             }
             return _up;
+        }
+    }
+
+    /// <summary>이속 (장화).</summary>
+    public static Sprite Boot
+    {
+        get
+        {
+            if (_boot == null)
+            {
+                _boot = Make(new[]
+                {
+                    "1111....",
+                    "1221....",
+                    "1321....",
+                    "1321....",
+                    "132211..",
+                    "13222211",
+                    "12222221",
+                    "11111111",
+                }, new Color(0.25f, 0.4f, 0.75f, 1f), new Color(0.45f, 0.7f, 1f, 1f), new Color(0.85f, 0.95f, 1f, 1f));
+            }
+            return _boot;
+        }
+    }
+
+    /// <summary>상점의 이속 칸. 직접 그린 다른 칸의 그림과 같은 꼴이다 (UiArt.speed 에 그림을 끼우면 그것을 쓴다).</summary>
+    public static Sprite BootUp
+    {
+        get
+        {
+            if (_bootUp == null)
+            {
+                _bootUp = Make(new[]
+                {
+                    ".11111111111111.",
+                    "1..............1",
+                    "1...........1..1",
+                    "1..........111.1",
+                    "1.....1111..1..1",
+                    "1.11..1..1.....1",
+                    "1.....1..1.....1",
+                    "1..11.1..1.....1",
+                    "1.....1..11....1",
+                    "1.11..1....11..1",
+                    "1.....1......1.1",
+                    "1.....11111111.1",
+                    "1.....1......1.1",
+                    "1.....11111111.1",
+                    "1..............1",
+                    ".11111111111111.",
+                }, Color.white);
+            }
+            return _bootUp;
         }
     }
 

@@ -36,7 +36,7 @@ public class CharacterSelect : MonoBehaviour
     private TextMeshProUGUI _new;
     private TextMeshProUGUI _name;
     private TextMeshProUGUI _subtitle;
-    private readonly TextMeshProUGUI[] _stats = new TextMeshProUGUI[4];
+    private readonly TextMeshProUGUI[] _stats = new TextMeshProUGUI[5];
     private Image _traitBorder;
     private Image _traitFill;
     private Image _traitStar;
@@ -168,9 +168,9 @@ public class CharacterSelect : MonoBehaviour
         Fit(_subtitle, 16f);
         Place(_subtitle.rectTransform, 0f, 274f, CardWidth - 40f, 34f);
 
-        string[] labels = { "공격", "방어", "체력", "시작 돈" };
-        float[] at = { -174f, -96f, -10f, 118f };
-        float[] widths = { 76f, 76f, 90f, 160f };
+        string[] labels = { "공격", "방어", "체력", "이속", "시작 돈" };
+        float[] at = { -210f, -130f, -44f, 42f, 168f };
+        float[] widths = { 76f, 76f, 90f, 76f, 160f };
         for (int i = 0; i < labels.Length; i++)
         {
             TextMeshProUGUI label = UiKit.NewText("Label" + i, inside, labels[i], 20f, Grey, TextAlignmentOptions.Center);
@@ -357,7 +357,8 @@ public class CharacterSelect : MonoBehaviour
             _stats[0].text = Mathf.Max(1, Mathf.RoundToInt(start.playerAttack * GameBalance.CharAttack(index))).ToString();
             _stats[1].text = Mathf.Max(0, start.playerDefence + GameBalance.CharDefence(index)).ToString();
             _stats[2].text = Mathf.Max(1, Mathf.RoundToInt(start.playerHealth * GameBalance.CharHealth(index))).ToString();
-            _stats[3].text = "$" + start.currentMoney.ToString("N0");
+            _stats[3].text = Mathf.Max(1, start.playerSpeed + GameBalance.CharSpeed(index)).ToString();
+            _stats[4].text = "$" + start.currentMoney.ToString("N0");
         }
         for (int i = 0; i < _stats.Length; i++) _stats[i].color = unlocked ? Color.white : Grey;
 

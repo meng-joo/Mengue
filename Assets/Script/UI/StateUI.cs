@@ -47,8 +47,9 @@ public class StateUI : MonoBehaviour
     private TextMeshProUGUI _moneyText;
     private TextMeshProUGUI _explain, _explainHint;   // 아이템의 설명과, 설명이 없을 때의 안내
     private Image _bag, _questIcon;             // 아래의 단추 둘에 든 그림 (싸우는 중에는 흐려진다)
-    // 체력, 공격력, 방어력, 공격 스킬, 회복 스킬
-    private const int StatCount = 3;
+    // 체력, 공격력, 방어력, 이속, 공격 스킬, 회복 스킬
+    private const int StatCount = 4;
+    private const float StatHeight = 54f;
     private const int TileCount = StatCount + 2;
     private readonly TextMeshProUGUI[] _tileValues = new TextMeshProUGUI[TileCount];
     private HpBar _hp;
@@ -175,28 +176,29 @@ public class StateUI : MonoBehaviour
         Transform oldText = transform.Find("PlayerCurrentState");
         if (oldText != null) oldText.gameObject.SetActive(false);
 
-        // 능력치는 셋뿐이다: 체력, 공격력, 방어력
+        // 능력치는 넷이다: 체력, 공격력, 방어력, 이속
         NewLine(148f);
         NewText("StatLabel", 19f, Label, Pad, 162f, 300f, 28f).text = "내 능력치";
-        NewTile(0, "체력", PixelArt.Heart, 0, StatCount, 196f, 100f);
-        NewTile(1, "공격력", PixelArt.Sword, 1, StatCount, 196f, 100f);
-        NewTile(2, "방어력", PixelArt.Shield, 2, StatCount, 196f, 100f);
+        NewStat(0, "체력", PixelArt.Heart, 0, 196f);
+        NewStat(1, "공격력", PixelArt.Sword, 1, 196f);
+        NewStat(2, "방어력", PixelArt.Shield, 0, 196f + StatHeight + TileGap);
+        NewStat(3, "이속", PixelArt.Boot, 1, 196f + StatHeight + TileGap);
         _hp = HpBar.Create("Hp", transform, Gold, new Color(0.8f, 0.8f, 0.85f, 1f), 10, UiKit.Dot);
-        UiKit.PlaceTopLeft((RectTransform)_hp.transform, Pad, 308f, Inner, 24f);
+        UiKit.PlaceTopLeft((RectTransform)_hp.transform, Pad, 325f, Inner, 24f);
 
         // 스킬은 몇 개 남았는지만
-        NewLine(356f);
-        NewText("SkillLabel", 19f, Label, Pad, 370f, 300f, 28f).text = "남은 스킬";
-        NewTile(3, "공격 스킬", PixelArt.Sword, 0, 2, 404f, 92f);
-        NewTile(4, "회복 스킬", PixelArt.Plus, 1, 2, 404f, 92f);
+        NewLine(370f);
+        NewText("SkillLabel", 19f, Label, Pad, 384f, 300f, 28f).text = "남은 스킬";
+        NewTile(StatCount, "공격 스킬", PixelArt.Sword, 0, 2, 418f, 92f);
+        NewTile(StatCount + 1, "회복 스킬", PixelArt.Plus, 1, 2, 418f, 92f);
 
         // 끼고 있는 아이템 다섯 칸과, 마우스를 올린 아이템의 설명
-        NewLine(520f);
-        NewText("EquipLabel", 19f, Label, Pad, 534f, 300f, 28f).text = "끼고 있는 아이템";
+        NewLine(532f);
+        NewText("EquipLabel", 19f, Label, Pad, 546f, 300f, 28f).text = "끼고 있는 아이템";
         RectTransform slots = transform.Find("PassiveBackground") as RectTransform;
         if (slots != null)
         {
-            UiKit.PlaceTopLeft(slots, Pad, 568f, Inner, 114f);
+            UiKit.PlaceTopLeft(slots, Pad, 580f, Inner, 114f);
             for (int i = 0; i < slots.childCount; i++) ((RectTransform)slots.GetChild(i)).sizeDelta = new Vector2(96f, 96f);
         }
 
@@ -208,10 +210,10 @@ public class StateUI : MonoBehaviour
             explain.fontSize = 20f;
             explain.alignment = TextAlignmentOptions.Top;
             explain.textWrappingMode = TextWrappingModes.Normal;
-            UiKit.PlaceTopLeft(explain.rectTransform, Pad, 698f, Inner, 130f);
+            UiKit.PlaceTopLeft(explain.rectTransform, Pad, 710f, Inner, 130f);
 
             // 마우스를 올린 아이템이 없을 때 그 자리에 나오는 안내
-            _explainHint = NewText("ExplainHint", 19f, Pale, Pad, 698f, Inner, 90f);
+            _explainHint = NewText("ExplainHint", 19f, Pale, Pad, 710f, Inner, 90f);
             _explainHint.alignment = TextAlignmentOptions.Top;
         }
 
@@ -278,6 +280,28 @@ public class StateUI : MonoBehaviour
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = new Vector2(x, -y);
         rect.sizeDelta = new Vector2(width, height);
+    }
+
+    // 능력치 하나: 아이콘과 이름은 왼쪽, 숫자는 오른쪽. 한 줄에 둘이 나란히 놓인다
+    private void NewStat(int index, string label, Sprite icon, int column, float top)
+    {
+        float width = (Inner - TileGap) * 0.5f;
+
+        Image tile = UiKit.NewImage("Tile" + index, transform, TileFill);
+        UiKit.PlaceTopLeft(tile.rectTransform, Pad + column * (width + TileGap), top, width, StatHeight);
+
+        Image image = UiKit.NewImage("Icon", tile.transform, Color.white, icon);
+        UiKit.SizeByDots(image, UiKit.Dot);
+        image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+        image.rectTransform.anchoredPosition = new Vector2(30f, 0f);
+
+        TextMeshProUGUI name = UiKit.NewText("Label", tile.transform, label, 19f, Pale);
+        UiKit.PlaceTopLeft(name.rectTransform, 56f, 12f, 70f, 30f);
+
+        _tileValues[index] = UiKit.NewText("Value", tile.transform, "", 29f, Color.white, TextAlignmentOptions.Right);
+        _tileValues[index].richText = true;
+        UiKit.PlaceTopLeft(_tileValues[index].rectTransform, 116f, 7f, width - 130f, 40f);
+        FitWidth(_tileValues[index], 17f);
     }
 
     // 값 하나가 든 칸: 아이콘, 이름, 큰 숫자. 한 줄에 columns 개가 나란히 놓인다
@@ -419,6 +443,7 @@ public class StateUI : MonoBehaviour
         key = key * 31 + GameManager.MaxHealth;
         key = key * 31 + GameManager.AttackNow;
         key = key * 31 + GameManager.Defence;
+        key = key * 31 + GameManager.Speed;
         key = key * 31 + run.skillCount[GameBalance.SkillAttack];
         key = key * 31 + run.skillCount[GameBalance.SkillHeal];
         key = key * 31 + GameManager.SkillLimit(GameBalance.SkillAttack);
@@ -443,12 +468,13 @@ public class StateUI : MonoBehaviour
             _nameText.color = mine;
         }
 
-        // 세 능력치. 체력이 낮아 공격력이 올라 있으면(파괴하는 자) 오른 값도 보여 준다
+        // 네 능력치. 체력이 낮아 공격력이 올라 있으면(파괴하는 자) 오른 값도 보여 준다
         string tint = "#" + ColorUtility.ToHtmlStringRGB(mine);
         int attackNow = GameManager.AttackNow;
         _tileValues[0].text = $"{run.health} <size=72%><color=#B9B9C4>/ {GameManager.MaxHealth}</color></size>";
         _tileValues[1].text = attackNow != GameManager.Attack ? $"{GameManager.Attack} <color={tint}>→ {attackNow}</color>" : GameManager.Attack.ToString();
         _tileValues[2].text = GameManager.Defence.ToString();
+        _tileValues[3].text = GameManager.Speed.ToString();
         for (int i = 0; i < 2; i++)
         {
             int skill = i == 0 ? GameBalance.SkillAttack : GameBalance.SkillHeal;
