@@ -6,7 +6,7 @@ using DG.Tweening;
 
 /// <summary>
 /// 전투 카메라. 플레이어와 적이 선 자리를 기준으로 여러 각도(Shot)를 계산해 두고, 장면에 따라 바꿔 가며 비춘다.
-///   - 전투가 시작되면 적 → 나 → 옆에서 대치 → 어깨 너머 순으로 소개한다 (PlayIntro)
+///   - 전투가 시작되면 적을 비춘 뒤 어깨 너머로 물러난다. 보스는 적 → 나 → 옆에서 대치 → 어깨 너머 순으로 소개한다 (PlayIntro)
 ///   - 내 차례를 기다리는 동안에는 어깨 너머 / 옆 / 위에서 본 모습을 천천히 오간다 (SetIdle)
 ///   - 공격할 때는 때리는 쪽을 가까이 잡는다 (Cut, Blend)
 /// 위치·바라보는 곳·시야각을 값으로 들고 있다가 LateUpdate 에서 한 번에 적용하므로, 흔들림이나 느린 움직임을 겹쳐도 어긋나지 않는다.
@@ -411,12 +411,12 @@ public class BattleCamera : MonoBehaviour
     }
 
     /// <summary>
-    /// 전투 시작 소개: 적 → 나 → 옆에서 대치 → 어깨 너머. delay 동안은 적을 비춘 채 기다린다 (화면을 덮은 띠가 걷힐 때까지).
+    /// 전투 시작 소개. 보통 적은 적 → 어깨 너머로 짧게, 보스는 적 → 나 → 옆에서 대치 → 어깨 너머. delay 동안은 적을 비춘 채 기다린다 (화면을 덮은 띠가 걷힐 때까지).
     /// 돌려주는 값은 소개 전체의 길이(초).
     /// </summary>
-    public float PlayIntro(float delay)
+    public float PlayIntro(float delay, bool boss)
     {
-        const float EnemyTime = 0.5f, PlayerTime = 0.5f, SideTime = 0.55f, SettleTime = 0.4f;
+        const float EnemyTime = 0.4f, PlayerTime = 0.4f, SideTime = 0.45f, SettleTime = 0.35f;
 
         KillMoves();
         Cut(Shot.EnemyFocus);
@@ -424,6 +424,13 @@ public class BattleCamera : MonoBehaviour
         _intro = DOTween.Sequence().SetLink(gameObject);
         _intro.AppendCallback(() => PushIn(0.12f, delay + EnemyTime));
         _intro.AppendInterval(delay + EnemyTime);
+        if (!boss)
+        {
+            _intro.AppendCallback(() => Blend(Shot.Wide, SettleTime, Ease.OutCubic));
+            _intro.AppendInterval(SettleTime);
+            return delay + EnemyTime + SettleTime;
+        }
+
         _intro.AppendCallback(() => { Cut(Shot.PlayerFocus); PushIn(0.12f, PlayerTime); });
         _intro.AppendInterval(PlayerTime);
         _intro.AppendCallback(() => { Cut(Shot.Side); PushIn(0.06f, SideTime); });

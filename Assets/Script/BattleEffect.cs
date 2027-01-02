@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// <summary>
 /// 전투에 들어갈 때의 화면 전환. 띠 두 개가 양쪽에서 들어와 화면을 덮고, 그 위에 두 얼굴과 VS 가 부딪힌 뒤 걷힌다.
 /// 화면이 다 덮인 순간(onCovered)에 필드 화면을 전투 화면으로 바꾸므로 바뀌는 순간이 보이지 않는다.
-/// 2022년의 5초짜리 VS 연출을 같은 그림으로 1.2초 남짓으로 줄인 것이다.
+/// 2022년의 5초짜리 VS 연출을 같은 그림으로 1초가 안 되게 줄인 것이다.
 /// </summary>
 public class BattleEffect : MonoBehaviour
 {
@@ -16,10 +16,10 @@ public class BattleEffect : MonoBehaviour
     public Image[] _profileImage;
     public Sprite[] _enemyprofile;
 
-    private const float CoverTime = 0.24f;      // 띠가 들어와 화면을 덮는 시간
-    private const float SlamTime = 0.18f;       // 얼굴과 VS 가 들어오는 시간
-    private const float HoldTime = 0.4f;       // 부딪힌 뒤 머무는 시간
-    private const float LeaveTime = 0.25f;      // 걷히는 시간
+    private const float CoverTime = 0.18f;      // 띠가 들어와 화면을 덮는 시간
+    private const float SlamTime = 0.14f;       // 얼굴과 VS 가 들어오는 시간
+    private const float HoldTime = 0.26f;       // 부딪힌 뒤 머무는 시간
+    private const float LeaveTime = 0.2f;      // 걷히는 시간
 
     /// <summary>화면이 덮인 뒤 띠가 걷히기 시작할 때까지의 시간. 전투 카메라가 이만큼 기다렸다가 움직이기 시작한다.</summary>
     public const float CoveredTime = SlamTime + HoldTime;

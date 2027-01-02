@@ -251,10 +251,13 @@ def expect(p, L, boss, lv=None, dg=0):
     return hits, dmg
 
 # 연출 시간(초): 코드의 대기 시간 + 사람이 버튼을 누르는 시간
-# T_INTRO: 필드에서 마주친 순간(0.75) + 화면이 덮이는 시간(0.24). T_UI: 전투 카메라의 소개(띠가 걷히는 시간 포함)
-T_INPUT, T_INTRO, T_UI = 0.7, 1.0, 3.5
-T_WIN = 0.45 + 1.0 + 2.1 + 1.75      # 쓰러짐 → 보상 → 필드로
-T_RUN = 1.75
+# 실제로 돌려서 잰 값이다 (2027-01. 결과를 클릭으로 넘기지 않았을 때): 들어가기 1.9 (보스 2.9), 내 공격 1.06, 적의 차례 0.75 + 고리, 이긴 뒤 2.4 (보스 2.8)
+# T_INTRO: 필드에서 마주친 순간 + 화면이 덮이는 시간. T_UI: 전투 카메라의 소개와 창이 올라오는 시간
+T_INPUT, T_INTRO, T_UI, T_UI_BOSS = 0.7, 0.65, 1.25, 2.25
+T_HIT, T_COMBO, T_REST, T_DRAIN = 0.51, 0.13, 0.55, 0.45     # 내 공격: 점프해서 닿기까지 / 여러 번 때릴 때의 사이 / 맞힌 뒤 / 피를 빤 뒤
+T_HEAL, T_WALL, T_GUARD, T_HURT, T_EHEAL = 1.0, 0.9, 0.72, 0.77, 1.3    # 회복, 철벽 자세, 막은 뒤, 맞은 뒤, 보스의 회복
+T_WIN, T_WIN_BOSS = 2.4, 2.8         # 쓰러짐 → 보상 → 필드로
+T_RUN = 1.2
 # 커맨드마다: (배율, 타수, 방어력을 무시하는지, 가장 나쁠 때의 배율). 철벽(돌맹의 둘째)은 때리지 않는다
 def command_of(who, slot):
     return [[(B.HEADBUTT, 1, False, B.HEADBUTT), (B.RUSH, B.RUSH_N, False, B.RUSH)],
@@ -272,7 +275,8 @@ def fight(p, boss, rng, dg=0, first=None):
     edf = b_def(L) if boss else e_def(L); eatk = b_atk(L, dg) if boss else e_atk(L, dg)
     bubble = p.has(7); demigod = p.has(18)
     atk, myhp, mydf = p.stats(); unit = p.unit()
-    bt = T_UI
+    bt = T_UI_BOSS if boss else T_UI
+    t_win = T_WIN_BOSS if boss else T_WIN
     fixed = [0.0]    # 전투 속도와 상관없이 걸리는 시간 (패링·반격 고리)
     ring = B.PARRY_RING
     noticed = (rng.random() < p.caught_at(p.lv)) if first is None else first
@@ -349,12 +353,12 @@ def fight(p, boss, rng, dg=0, first=None):
             bt += T_INPUT
             act = choose()
             if act == 'heal':
-                p.sk[1] -= 1; p.hp = min(myhp, p.hp + vary(myhp * B.HEAL_RATIO, rng)); bt += 1.7
+                p.sk[1] -= 1; p.hp = min(myhp, p.hp + vary(myhp * B.HEAL_RATIO, rng)); bt += T_HEAL
             elif act == 'run':
                 p.money -= p.money // p.run_div; p.ranaway += 1; bt += T_RUN
                 return done('run')
             elif p.who == STONE and act == 1:
-                p.combo -= B.CMD_COST[STONE][1]; p.commands += 1; wall = True; bt += 1.5
+                p.combo -= B.CMD_COST[STONE][1]; p.commands += 1; wall = True; bt += T_WALL
             else:
                 mult, n, ignore, steal = 1.0, 1, False, B.STEAL if p.has(15) else 0.0
                 p.combo_sum += p.combo; p.attacks += 1
@@ -372,17 +376,17 @@ def fight(p, boss, rng, dg=0, first=None):
                 dmg = sum(vary(dmg, rng) for _ in range(n))
                 ambush = False
                 if act == 'attack': p.add_combo()
-                hp -= dmg; bt += 0.53 + 0.1 + 0.9 + 0.27 * (n - 1)      # 점프 → 충격이 닿음 → 결과
+                hp -= dmg; bt += T_HIT + T_COMBO * (n - 1)
                 if steal > 0:
                     before = p.hp; p.hp = min(myhp, p.hp + max(1, round(dmg * steal)))
-                    if p.hp > before: bt += 1.2
+                    if p.hp > before: bt += T_DRAIN
                 if hp <= 0:
-                    win(); bt += T_WIN
+                    win(); bt += t_win
                     return done('win')
-                bt += 0.5
+                bt += T_REST
       # 적 차례
       if boss and hp < maxhp / 3 and heals < B.BO_HEALS:
-          heals += 1; hp = min(maxhp, hp + vary(maxhp * B.BO_HEAL_RATIO, rng)); bt += 2.4; frenzy = max(0, frenzy - 1); continue
+          heals += 1; hp = min(maxhp, hp + vary(maxhp * B.BO_HEAL_RATIO, rng)); bt += T_EHEAL; frenzy = max(0, frenzy - 1); continue
       fixed[0] += ring
       weakened, walled = weak, wall; weak = wall = False
       def counter():      # 철벽이 되받아친다
@@ -390,13 +394,13 @@ def fight(p, boss, rng, dg=0, first=None):
           p.add_combo()
           return d
       if walled:
-          hp -= counter(); bt += 0.45 + 0.08
+          hp -= counter(); bt += 0.3
           if hp <= 0:
-              win(); bt += 0.4 + T_WIN
+              win(); bt += t_win
               return done('win')
-          bt += 1.3 + 0.45; continue
-      if p.has(13) and rng.random() < B.DODGE: bt += 1.5 + 0.45; frenzy = max(0, frenzy - 1); continue
-      if bubble: bubble = False; bt += 2.0 + 0.45; frenzy = max(0, frenzy - 1); continue
+          bt += T_GUARD; continue
+      if p.has(13) and rng.random() < B.DODGE: bt += T_GUARD; frenzy = max(0, frenzy - 1); continue
+      if bubble: bubble = False; bt += T_GUARD; frenzy = max(0, frenzy - 1); continue
       dmg = vary(e_hit(e_power(eatk, boss), mydf, boss), rng)
       if p.has(10) and rng.random() < B.POISON_P: dmg = max(1, round(dmg * B.POISON_M))
       if weakened: dmg = max(1, round(dmg * B.SHOVE_WEAK))
@@ -404,22 +408,22 @@ def fight(p, boss, rng, dg=0, first=None):
       if roll < PERFECT:
           # 완벽하게 막았다: 피해 없음, 콤보 +1
           p.report(3); p.add_combo()
-          bt += 1.3 + 0.45; frenzy = max(0, frenzy - 1)
+          bt += T_GUARD; frenzy = max(0, frenzy - 1)
           continue
       if roll < PERFECT + GUARD: dmg = max(1, round(dmg * guard_ratio(p)))
       elif frenzy <= 0: p.break_combo()       # 그대로 맞으면 콤보가 끊긴다 (폭주 중에는 남는다)
-      p.hp -= dmg; bt += 0.6
+      p.hp -= dmg; bt += T_HURT
       if p.hp <= 0:
-          if demigod: demigod = False; p.hp = 1; bt += 1.2
+          if demigod: demigod = False; p.hp = 1; bt += 0.6
           else:
               p.deaths += 1; DEATHS['boss' if boss else 'common'] += 1
               return done('dead')
       if p.has(11):
-          hp -= max(1, round(dmg * B.REFLECT)); bt += 1.15
+          hp -= max(1, round(dmg * B.REFLECT)); bt += 0.4
           if hp <= 0:
-              win(); bt += T_WIN
+              win(); bt += t_win
               return done('win')
-      bt += 1.2 + 0.45; frenzy = max(0, frenzy - 1)
+      frenzy = max(0, frenzy - 1)
 
 def can_farm(p, L, lv=None, boss=False, dg=0):
     lv = lv or p.lv
@@ -434,7 +438,7 @@ def rate(p, lv):
     hits, d = expect(p, L, False, lv)
     maxhp = p.stats(lv)[1]
     first = p.caught_at(lv) if strikes_first(True, e_spd(L), p.speed_at(lv)) else 0.0      # 적에게 한 대 먼저 맞는 비율
-    per_fight = T_INTRO + T_UI + hits * (T_INPUT + 2.0) + (hits - 1 + first) * 3.4 + T_WIN + 6 / (WALK_SLOW * walk_scale(p.speed_at(lv)))
+    per_fight = T_INTRO + T_UI + hits * (T_INPUT + T_HIT + T_REST) + (hits - 1 + first) * (B.PARRY_RING + T_HURT) + T_WIN + 6 / (WALK_SLOW * walk_scale(p.speed_at(lv)))
     by_skill = max(0.0, p.limit / float(hits))
     by_hp = (maxhp * (1 + 3 * B.HEAL_RATIO)) / max(0.5, (hits - 1 + first) * d)
     fights = min(by_skill, by_hp)

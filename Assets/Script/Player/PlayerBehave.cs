@@ -652,11 +652,11 @@ public class PlayerBehave : MonoBehaviour
         SoundClips.Play(Sfx.Encounter, 1f, enemy.IsBoss ? 0.8f : 1f);
         if (_fieldCamera != null)
         {
-            _fieldCamera.Focus((me + foe) * 0.5f, Mathf.Min(FieldCameraSize, 3.1f + enemy.BodyRadius), 0.4f);
+            _fieldCamera.Focus((me + foe) * 0.5f, Mathf.Min(FieldCameraSize, 3.1f + enemy.BodyRadius), 0.28f);
             _fieldCamera.Shake(0.16f, 0.28f);
         }
 
-        await Waits.Seconds(0.75f, stop);
+        await Waits.Seconds(enemy.IsBoss ? 0.7f : 0.45f, stop);
 
         _battleIntro.End(stop);
         StartTransition(enemy);
@@ -722,7 +722,7 @@ public class PlayerBehave : MonoBehaviour
         if (_effectCanvas != null) _effectCanvas.worldCamera = _battleCam;   // 띠가 전투 화면 위에서 걷히도록
         if (_fieldCamera != null) _fieldCamera.Release(FieldCameraSize, 0f);
 
-        float intro = _battleCamera.PlayIntro(BattleEffect.CoveredTime);
+        float intro = _battleCamera.PlayIntro(BattleEffect.CoveredTime, enemy.IsBoss);
         _skillUI.ViewSkillUI(intro);
     }
 
@@ -774,7 +774,7 @@ public class PlayerBehave : MonoBehaviour
     {
         _skillUI.HideSkillUI();
         _battleCamera.SetIdle(false);
-        await Waits.Seconds(1.3f, stop);
+        await Waits.Seconds(0.42f, stop);
 
         _battleCamera.gameObject.SetActive(false);
         SetMainCanvasCamera();
@@ -794,7 +794,7 @@ public class PlayerBehave : MonoBehaviour
         _prompt.SetVisible(true);
         SoundClips.instance.PlayFieldBgm();
 
-        await Waits.Seconds(0.45f, stop);
+        await Waits.Seconds(0.12f, stop);
 
         BattleSpeed.Apply(false);
         _playerState = PlayerState.IDLE;

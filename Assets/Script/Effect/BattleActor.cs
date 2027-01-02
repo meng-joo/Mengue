@@ -158,7 +158,7 @@ public class BattleActor : MonoBehaviour
     /// </summary>
     public float JumpSlam(float height, System.Action onLand)
     {
-        const float Crouch = 0.14f, Rise = 0.22f, Hang = 0.07f, Fall = 0.1f;
+        const float Crouch = 0.09f, Rise = 0.17f, Hang = 0.05f, Fall = 0.08f;
 
         KillMotion();
         ResetMotion();

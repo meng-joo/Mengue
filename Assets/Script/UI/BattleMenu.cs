@@ -4,17 +4,17 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 전투 화면 아래의 메뉴. 오른쪽의 네 가지 — 스킬, 적 정보, 아이템, 도망치기! — 중 하나를 고르면 가운데 상자가 그 내용으로 바뀐다.
+/// 전투 화면 아래의 메뉴. 오른쪽의 세 가지 — 스킬, 적 정보, 도망치기! — 중 하나를 고르면 가운데 상자가 그 내용으로 바뀐다.
 ///  - 스킬: 공격·회복 스킬과 이 캐릭터의 전용기 둘이 한곳에 있다 (클릭 또는 숫자 키 1~4). 내 차례가 열릴 때마다 여기서 시작한다.
 ///    이름과 남은 수(필살기는 드는 콤보)만 보이고, 우클릭하면 무엇을 하는 스킬인지 왼쪽의 대사 칸에 나온다 (정확한 수치는 알려 주지 않는다)
-///  - 적 정보: 적의 세 능력치와 이기면 받는 돈
-///  - 아이템: 지금 장착한 아이템과 효과 (보기만 한다)
+///  - 적 정보: 적의 네 능력치와 이기면 받는 돈
 /// 맨 위의 줄은 내 체력과 콤보다. 내 차례가 아니면 메뉴는 어두워지고 마우스를 받지 않는다.
+/// 끼고 있는 아이템은 여기서 보여 주지 않는다 (2027-01 사용자의 요청. 싸우는 중에도 Tab 창에서 볼 수 있다)
 /// 오른쪽 단추 셋은 씬에 있던 것을 옮겨 쓴다. 나머지는 씬에 없고 <see cref="SkillUI"/> 가 자기 밑에 만든다.
 /// </summary>
 public class BattleMenu : MonoBehaviour
 {
-    public enum Page { Skills, Enemy, Items }
+    public enum Page { Skills, Enemy }
 
     #region 배치 (SkillBackground 의 가운데가 0, 위가 +)
     private const float Left = -282f;
@@ -48,7 +48,6 @@ public class BattleMenu : MonoBehaviour
     private const int RowCount = BasicCount + GameBalance.CommandCount;
 
     private SkillUI _owner;
-    private RandomGacha _gacha;
     private CanvasGroup _turnGroup;         // 내 차례에만 밝고 마우스를 받는 부분 (가운데 상자와 단추들)
     private RectTransform _turnRoot;
     private Page _page;
@@ -62,11 +61,12 @@ public class BattleMenu : MonoBehaviour
     private TextMeshProUGUI _combo;
     private TextMeshProUGUI _frenzy;
 
-    // 오른쪽 단추: 스킬, 적 정보, 아이템, 도망치기
-    private readonly Image[] _entries = new Image[4];
-    private readonly TextMeshProUGUI[] _entryTexts = new TextMeshProUGUI[4];
+    // 오른쪽 단추: 스킬, 적 정보, 도망치기
+    private const int EntryCount = 3;
+    private readonly Image[] _entries = new Image[EntryCount];
+    private readonly TextMeshProUGUI[] _entryTexts = new TextMeshProUGUI[EntryCount];
 
-    private readonly GameObject[] _pages = new GameObject[3];
+    private readonly GameObject[] _pages = new GameObject[2];
 
     // 스킬
     private TextMeshProUGUI _commandLabel;
@@ -80,11 +80,6 @@ public class BattleMenu : MonoBehaviour
     private TextMeshProUGUI _enemyName;
     private readonly TextMeshProUGUI[] _enemyStats = new TextMeshProUGUI[4];
     private TextMeshProUGUI _enemyNote;
-
-    // 아이템
-    private readonly Image[] _itemIcons = new Image[GameBalance.EquipSlotCount];
-    private readonly TextMeshProUGUI[] _itemNames = new TextMeshProUGUI[GameBalance.EquipSlotCount];
-    private readonly TextMeshProUGUI[] _itemNotes = new TextMeshProUGUI[GameBalance.EquipSlotCount];
 
     private int _comboSerial = -1;
 
@@ -104,7 +99,6 @@ public class BattleMenu : MonoBehaviour
 
         BattleMenu menu = root.gameObject.AddComponent<BattleMenu>();
         menu._owner = owner;
-        menu._gacha = FindAnyObjectByType<RandomGacha>(FindObjectsInactive.Include);
         menu.Build(root, skills, enemy, run);
         return menu;
     }
@@ -126,22 +120,10 @@ public class BattleMenu : MonoBehaviour
         Place(frame.rectTransform, Left, Top - StripHeight - Gap, PageWidth, PageHeight);
         BuildSkills(NewPage(Page.Skills, inside));
         BuildEnemy(NewPage(Page.Enemy, inside));
-        BuildItems(NewPage(Page.Items, inside));
-
-        // 아이템 단추는 씬에 없다. 적 정보 단추를 베껴 만들고 하는 일만 바꾼다
-        Button items = Instantiate(enemy, enemy.transform.parent);
-        items.name = "ItemButton";
-        items.onClick = new Button.ButtonClickedEvent();
-        items.onClick.AddListener(() =>
-        {
-            SoundClips.Play(Sfx.Click);
-            Show(Page.Items);
-        });
 
         NewEntry(0, skills, "스킬");
         NewEntry(1, enemy, "적 정보");
-        NewEntry(2, items, "아이템");
-        NewEntry(3, run, "도망치기!");
+        NewEntry(2, run, "도망치기!");
         Show(Page.Skills);
     }
 
@@ -261,28 +243,10 @@ public class BattleMenu : MonoBehaviour
         UiKit.PlaceTopLeft(_enemyNote.rectTransform, Pad + 4f, 140f, Inner - Pad * 2f, 60f);
     }
 
-    private void BuildItems(RectTransform root)
-    {
-        for (int i = 0; i < _itemIcons.Length; i++)
-        {
-            float y = 9f + i * 42f;
-            // 아이템 그림은 32점이라 이 줄 높이에는 한 점이 1칸이다 (제 크기는 인벤토리와 Tab 창에서 본다)
-            _itemIcons[i] = UiKit.NewImage("Icon" + i, root, Color.white);
-            UiKit.PlaceTopLeft(_itemIcons[i].rectTransform, Pad, y + 3f, 32f, 32f);
-            _itemNames[i] = UiKit.NewText("Name" + i, root, "", 20f, Color.white);
-            UiKit.PlaceTopLeft(_itemNames[i].rectTransform, Pad + 46f, y + 2f, 200f, 34f);
-            _itemNotes[i] = UiKit.NewText("Note" + i, root, "", 18f, Pale);
-            _itemNotes[i].enableAutoSizing = true;
-            _itemNotes[i].fontSizeMax = 18f;
-            _itemNotes[i].fontSizeMin = 13f;
-            UiKit.PlaceTopLeft(_itemNotes[i].rectTransform, Pad + 250f, y + 2f, Inner - Pad * 2f - 250f, 34f);
-        }
-    }
-
     // 씬에 있던 단추를 오른쪽 줄의 index 번째 자리에 놓는다
     private void NewEntry(int index, Button button, string label)
     {
-        float height = (PageHeight - MenuGap * 3f) / 4f;
+        float height = (PageHeight - MenuGap * (EntryCount - 1)) / EntryCount;
         RectTransform rect = (RectTransform)button.transform;
         rect.SetParent(_turnRoot, false);
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
@@ -414,8 +378,7 @@ public class BattleMenu : MonoBehaviour
         }
 
         if (_page == Page.Skills) RefreshSkills(mine);
-        else if (_page == Page.Enemy) RefreshEnemy();
-        else RefreshItems();
+        else RefreshEnemy();
     }
 
     private void RefreshSkills(Color mine)
@@ -472,31 +435,6 @@ public class BattleMenu : MonoBehaviour
         Set(_enemyStats[3], enemy.Speed.ToString(), Color.white);
 
         Set(_enemyNote, $"이기면  <color=#FFD152>${(long)enemy.Money * GameManager.MoneyValue:N0}</color>", Pale);
-    }
-
-    private void RefreshItems()
-    {
-        RunData run = GameManager.Run;
-        int row = 0;
-        for (int i = 0; i < run.equipped.Length && row < _itemIcons.Length; i++)
-        {
-            int item = run.equipped[i];
-            if (item < 0 || _gacha == null || item >= _gacha.items.Count) continue;
-
-            RandomItemValue value = _gacha.items[item];
-            _itemIcons[row].enabled = true;
-            _itemIcons[row].sprite = value.passiveImage;
-            Set(_itemNames[row], value.skillName, Color.white);
-            Set(_itemNotes[row], _gacha.Describe(item).Replace("\n", " "), Pale);
-            row++;
-        }
-
-        for (int i = row; i < _itemIcons.Length; i++)
-        {
-            _itemIcons[i].enabled = false;
-            Set(_itemNames[i], row == 0 && i == 0 ? "끼고 있는 아이템이 없다" : "", Dim);
-            Set(_itemNotes[i], "", Dim);
-        }
     }
 
     // 글이 달라졌을 때만 다시 쓴다 (같은 글을 매 프레임 넣으면 글자를 매번 다시 만든다)

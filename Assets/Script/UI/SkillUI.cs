@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 전투 화면과 전투 진행. 내 차례(공격·회복·도망) → 적의 차례 → ... 를 async 메서드 한 줄기로 차례대로 돌린다.
-/// 피해 계산식은 GameBalance, 능력치와 아이템 효과는 GameManager 에 있다. 아래의 메뉴(스킬·적 정보·아이템·도망치기)는 BattleMenu 다.
+/// 피해 계산식은 GameBalance, 능력치와 아이템 효과는 GameManager 에 있다. 아래의 메뉴(스킬·적 정보·도망치기)는 BattleMenu 다.
 /// 몸짓은 BattleActor, 이펙트는 BattleFx, 카메라 각도는 BattleCamera, 적의 차례에 타이밍 맞춰 누르기는 ParryUI 가 맡는다.
 /// </summary>
 public class SkillUI : MonoBehaviour
@@ -48,10 +48,30 @@ public class SkillUI : MonoBehaviour
         get { return _frenzyTurns; }
     }
 
+    #region 전투의 박자 (초)
+    // 지루하지 않게 짧게 둔다. 결과를 읽는 동안(Rest)에는 클릭이나 Space 로 바로 넘어갈 수 있다.
+    // 막기 고리가 줄어드는 시간은 여기 없다 (그것은 어려움이라서 GameBalance 에 있다)
+
     /// <summary>적이 튀어나와 때리는 데 걸리는 시간. 패링 고리가 겹치는 순간에 맞춰 닿는다.</summary>
     private const float StrikeTime = 0.09f;
     /// <summary>내려찍은 뒤 충격이 적에게 닿기까지의 시간.</summary>
-    private const float SlamTravelTime = 0.1f;
+    private const float SlamTravelTime = 0.08f;
+    private const float LetterTime = 0.014f;        // 대사 한 글자
+    private const float OpenTime = 0.45f;           // 전투 창이 올라오는 시간
+    private const float ComboGap = 0.13f;           // 여러 번 때릴 때의 사이
+    private const float MyHitRest = 0.55f;          // 내가 때린 뒤
+    private const float MyHealRest = 0.7f;          // 내가 회복한 뒤
+    private const float WallRest = 0.6f;            // 철벽 자세를 잡은 뒤
+    private const float DrainRest = 0.45f;          // 피를 빤 뒤
+    private const float GuardRest = 0.6f;           // 완벽하게 막거나 피하거나 비눗방울이 막은 뒤
+    private const float HurtShow = 0.22f;           // 맞은 순간부터 글이 나올 때까지
+    private const float HurtRest = 0.55f;           // 맞은 뒤
+    private const float EnemyHealRest = 1f;         // 보스가 회복한 뒤
+    private const float DownTime = 0.5f;            // 적이 쓰러지는 시간
+    private const float RewardRest = 1f;            // 받은 돈을 보여 주는 시간
+    private const float LearnedRest = 2f;           // 새 필살기가 열렸을 때는 조금 더
+    private const float SkipFrom = 0.08f;           // Rest 가 시작되고 이만큼은 눌러도 넘어가지 않는다
+    #endregion
 
     private static readonly Color _damageColor = new Color(1f, 0.95f, 0.6f, 1f);
     private static readonly Color _criticalColor = new Color(1f, 0.45f, 0.15f, 1f);
@@ -127,10 +147,10 @@ public class SkillUI : MonoBehaviour
     {
         BattleSpeed.Apply(true);
 
-        if (EnemyHpBox.Instance != null) EnemyHpBox.Instance.Show(_fightingEnemy, 0.7f);
+        if (EnemyHpBox.Instance != null) EnemyHpBox.Instance.Show(_fightingEnemy, 0.35f);
 
         UpdateRunAwayCost();
-        skillUI.transform.DOLocalMoveY(-354f, 1.3f).SetLink(gameObject);
+        skillUI.transform.DOLocalMoveY(-354f, OpenTime).SetLink(gameObject);
 
         BeginBattle(introTime, destroyCancellationToken).Forget();
     }
@@ -162,7 +182,7 @@ public class SkillUI : MonoBehaviour
 
         if (_enemyFirst)
         {
-            await Waits.Seconds(0.3f, stop);
+            await Waits.Seconds(0.15f, stop);
             await EnemyTurn(stop);
         }
         else
@@ -191,10 +211,24 @@ public class SkillUI : MonoBehaviour
 
     public void HideSkillUI()
     {
-        Sequence sequence = DOTween.Sequence().SetLink(gameObject);
+        skillUI.transform.DOKill();
+        skillUI.transform.DOLocalMoveY(-800f, 0.3f).SetEase(Ease.InQuad).SetLink(gameObject);
+    }
 
-        sequence.AppendInterval(0.5f);
-        sequence.Append(skillUI.transform.DOLocalMoveY(-800, 0.7f));
+    /// <summary>
+    /// 결과를 읽을 시간을 준다. 기다리는 동안 클릭하거나 Space 를 누르면 바로 다음으로 넘어간다
+    /// (글이 아직 다 안 나왔으면 그 클릭은 글을 끝까지 보여 주는 데 쓰인다)
+    /// </summary>
+    private async UniTask Rest(float seconds, CancellationToken stop)
+    {
+        float time = 0f;
+        while (time < seconds)
+        {
+            await Waits.Frame(stop);
+            time += Time.deltaTime;
+            if (time < SkipFrom || _typingChars != null || PauseMenu.IsOpen) continue;
+            if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space)) return;
+        }
     }
 
     private void UpdateRunAwayCost()
@@ -268,9 +302,9 @@ public class SkillUI : MonoBehaviour
         // 적의 반대쪽으로 튀어 나간다
         PlayerBehave runner = PlayerBehave.instance;
         runner._battleCamera.SetIdle(false);
-        runner._battleCamera.Blend(BattleCamera.Shot.High, 0.5f, Ease.OutCubic);
+        runner._battleCamera.Blend(BattleCamera.Shot.High, 0.3f, Ease.OutCubic);
         Vector3 away = runner.Actor.BasePosition - _fightingEnemy.Actor.BasePosition;
-        runner.Actor.Flee(away, 5f, 0.5f);
+        runner.Actor.Flee(away, 5f, 0.4f);
         BattleFx.Jump(runner.Actor.BasePosition + Vector3.down * 0.45f);
         SoundClips.Play(Sfx.Flee);
 
@@ -527,10 +561,10 @@ public class SkillUI : MonoBehaviour
             if (hit > 0)
             {
                 // 이어 치기: 짧게 튀어 나가 한 번 더
-                await Waits.Seconds(0.2f, stop);
-                me.Strike(push, push.magnitude * 0.5f, 0.07f, 0.12f);
+                await Waits.Seconds(ComboGap, stop);
+                me.Strike(push, push.magnitude * 0.5f, 0.06f, 0.1f);
                 SoundClips.Play(Sfx.Jump, 0.8f, 1.2f + hit * 0.15f);
-                await Waits.Seconds(0.07f, stop);
+                await Waits.Seconds(0.06f, stop);
             }
 
             damage = GameBalance.Vary(power);
@@ -587,7 +621,7 @@ public class SkillUI : MonoBehaviour
         string head = critical ? "치명적인 공격!!! " : (plan.hits > 1 ? $"{plan.hits}번 때렸다! " : "");
         OtherWriteText($"{head}당신은 {name}의 피를 {dealt}{bonus} 만큼 깎았습니다. ");
 
-        await Waits.Seconds(0.9f, stop);
+        await Rest(enemy.Health <= 0 && plan.healRatio <= 0f ? 0.3f : MyHitRest, stop);
 
         // 흡혈(아이템)과 암흑 박치기: 준 피해의 일부를 회복한다
         float healRatio = plan.healRatio + (GameManager.passive_Boold ? GameBalance.LifeStealRatio : 0f);
@@ -600,8 +634,8 @@ public class SkillUI : MonoBehaviour
             if (healed > 0)
             {
                 // 적에게서 붉은 빛이 빨려 온다
-                BattleFx.LifeSteal(foe.BasePosition, me.BasePosition, 0.3f);
-                await Waits.Seconds(0.3f, stop);
+                BattleFx.LifeSteal(foe.BasePosition, me.BasePosition, 0.22f);
+                await Waits.Seconds(0.22f, stop);
 
                 BattleFx.LifeStealArrive(me.BasePosition);
                 SoundClips.Play(Sfx.Heal, 0.7f, 1.2f);
@@ -609,7 +643,7 @@ public class SkillUI : MonoBehaviour
                 FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f, "+" + healed, _hurtColor, 4.5f, 0.6f, 0.9f);
                 OtherWriteText($"당신은 +{healed}만큼 피를 빨았습니다. ");
                 _stateUI.UpdateStateText();
-                await Waits.Seconds(0.9f, stop);
+                await Rest(DrainRest, stop);
             }
         }
 
@@ -619,7 +653,6 @@ public class SkillUI : MonoBehaviour
             return;
         }
 
-        await Waits.Seconds(0.5f, stop);
         await EnemyTurn(stop);
     }
 
@@ -640,9 +673,7 @@ public class SkillUI : MonoBehaviour
         FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f + cam.ViewRight * 1.3f, "철벽!", PlayerBehave.ThemeColor, 6f, 0.3f, 1f);
         OtherWriteText("철벽! 단단히 버티고 섭니다. ");
 
-        await Waits.Seconds(1.1f, stop);
-        cam.Blend(BattleCamera.Shot.Wide, 0.4f);
-        await Waits.Seconds(0.4f, stop);
+        await Rest(WallRest, stop);
         await EnemyTurn(stop);
     }
 
@@ -661,9 +692,7 @@ public class SkillUI : MonoBehaviour
         FloatingText.Spawn(player.Actor.BasePosition + Vector3.up * 0.6f + cam.ViewRight * 1.3f, "+" + healed, _healColor, 6.5f, 0.35f, 1.1f);
         _stateUI.UpdateStateText();
 
-        await Waits.Seconds(1.3f, stop);
-        cam.Blend(BattleCamera.Shot.Wide, 0.4f);
-        await Waits.Seconds(0.4f, stop);
+        await Rest(MyHealRest, stop);
         await EnemyTurn(stop);
     }
 
@@ -675,17 +704,15 @@ public class SkillUI : MonoBehaviour
         BattleCamera cam = player._battleCamera;
         float size = enemy.IsBoss ? 2f : 1f;
 
-        await Waits.Seconds(0.45f, stop);
-
         // 돌면서 쓰러져 사라진다
         cam.Cut(BattleCamera.Shot.EnemyFocus);
         cam.Shake(0.3f, 0.4f);
-        enemy.Actor.Defeat(0.7f);
+        enemy.Actor.Defeat(DownTime);
         BattleFx.Defeat(enemy.Actor.BasePosition, enemy.ThemeColor, size);
         SoundClips.Play(Sfx.EnemyDown, 1f, enemy.IsBoss ? 0.85f : 1f);
         if (enemy.IsBoss) SoundClips.Play(Sfx.BossDown);
 
-        await Waits.Seconds(1f, stop);
+        await Waits.Seconds(enemy.IsBoss ? DownTime * 1.8f : DownTime, stop);
 
         long reward = (long)GameManager.MoneyValue * enemy.Money;
         if (reward > GameBalance.GoalMoney) reward = GameBalance.GoalMoney;
@@ -710,7 +737,7 @@ public class SkillUI : MonoBehaviour
         player._setting.AddDanger(enemy.IsBoss);     // 잡을수록 동굴이 위험해진다
         _stateUI.UpdateStateText();
 
-        cam.Blend(BattleCamera.Shot.PlayerFocus, 0.45f, Ease.OutCubic);
+        cam.Blend(BattleCamera.Shot.PlayerFocus, 0.3f, Ease.OutCubic);
         BattleFx.Reward(player.Actor.BasePosition);
         player.Actor.HopTwice(0.4f);
         SoundClips.Play(enemy.IsBoss ? Sfx.Jackpot : Sfx.Victory);
@@ -726,7 +753,7 @@ public class SkillUI : MonoBehaviour
             FloatingText.Spawn(news, "새 필살기!", PlayerBehave.ThemeColor, 5f, 0.2f, 1.9f);
         }
 
-        await Waits.Seconds(learned.Length > 0 ? 3.2f : 2.1f, stop);
+        await Rest(learned.Length > 0 ? LearnedRest : RewardRest, stop);
 
         if (GameManager.ReachedGoal)
         {
@@ -760,23 +787,22 @@ public class SkillUI : MonoBehaviour
             OtherWriteText($"{Josa.Attach(name, "은", "는")} 위기를 느껴 피를 {healed}회복하였습니다! ");
 
             cam.Cut(BattleCamera.Shot.EnemyFocus);
-            cam.PushIn(0.12f, 1.4f);
-            cam.Shake(0.06f, 1.2f);
+            cam.PushIn(0.12f, 0.9f);
+            cam.Shake(0.06f, 0.8f);
             foe.Pop(0.25f);
             BattleFx.BossHeal(foe.BasePosition, size);
             SoundClips.Play(Sfx.Heal, 1f, 0.7f);
             FloatingText.Spawn(foe.BasePosition + Vector3.up * 1.6f, "+" + healed, _healColor, 6f, 0.8f, 1.2f);
 
-            await Waits.Seconds(1.9f, stop);
-            cam.Blend(BattleCamera.Shot.Wide, 0.45f);
-            await Waits.Seconds(0.5f, stop);
+            await Rest(EnemyHealRest, stop);
+            cam.Blend(BattleCamera.Shot.Wide, 0.3f);
         }
         else
         {
             await EnemyAttack(enemy, stop);
             if (_fightingEnemy == null || enemy.Health <= 0 || run.health <= 0) return;   // 전투가 끝났다
 
-            cam.Blend(BattleCamera.Shot.Wide, 0.45f);
+            cam.Blend(BattleCamera.Shot.Wide, 0.3f);
         }
 
         // 다시 내 차례
@@ -814,7 +840,7 @@ public class SkillUI : MonoBehaviour
         bool canParry = !walled && !dodged && !bubbled;
 
         OtherWriteText($"{name}의 {enemy.Data.attackName}!! ");
-        cam.Blend(BattleCamera.Shot.Clash, 0.3f, Ease.OutCubic);
+        cam.Blend(BattleCamera.Shot.Clash, 0.25f, Ease.OutCubic);
 
         if (poisoned)
         {
@@ -876,7 +902,7 @@ public class SkillUI : MonoBehaviour
             FloatingText.Spawn(me.BasePosition + Vector3.up * 0.95f, "철벽!", _parryColor, 7f, 0.6f, 0.9f);
             OtherWriteText("철벽! 공격을 받아 내고 되받아칩니다! ");
 
-            await Waits.Seconds(0.45f, stop);
+            await Waits.Seconds(0.25f, stop);
             await CounterStrike(enemy, stop);
             return;
         }
@@ -888,7 +914,7 @@ public class SkillUI : MonoBehaviour
             SoundClips.Play(Sfx.Dodge);
             FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "피했다!", _parryColor, 5f, 0.6f, 1f);
             OtherWriteText("적은 당신에게 손이 닿지 않습니다! ");
-            await Waits.Seconds(1.5f, stop);
+            await Rest(GuardRest, stop);
             return;
         }
 
@@ -901,7 +927,7 @@ public class SkillUI : MonoBehaviour
             foe.Recoil(-toPlayer, 0.5f);
             FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "퐁!", _parryColor, 5.5f, 0.6f, 1f);
             OtherWriteText("당신은 비눗방울로 공격을 막았습니다! 비눗방울은 터졌습니다. ");
-            await Waits.Seconds(2f, stop);
+            await Rest(GuardRest, stop);
             return;
         }
 
@@ -929,7 +955,7 @@ public class SkillUI : MonoBehaviour
             FloatingText.Spawn(me.BasePosition + Vector3.up * 0.95f, "완벽!", Color.white, 8f, 0.6f, 0.9f);
             OtherWriteText("완벽하게 막았다! ");
 
-            await Waits.Seconds(1.3f, stop);
+            await Rest(GuardRest, stop);
             return;
         }
 
@@ -969,7 +995,7 @@ public class SkillUI : MonoBehaviour
         FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "-" + damage, _hurtColor, guarded ? 4.5f : 6f, 0.7f, 1f);
         _stateUI.UpdateStateText();
 
-        await Waits.Seconds(0.6f, stop);
+        await Waits.Seconds(HurtShow, stop);
 
         string subject = Josa.Attach(name, "이", "가");
         string prefix = (poisoned ? "[독에 걸린] " : "") + (weakened ? "[밀려난] " : "");
@@ -982,7 +1008,7 @@ public class SkillUI : MonoBehaviour
             {
                 _demiGodReady = false;
                 run.health = 1;
-                await Waits.Seconds(1.2f, stop);
+                await Waits.Seconds(0.6f, stop);
                 BattleFx.DemiGod(me.BasePosition);
                 me.Pop(0.35f);
                 SoundClips.Play(Sfx.Revive);
@@ -1003,9 +1029,9 @@ public class SkillUI : MonoBehaviour
             int reflected = GameBalance.Vary(damage * GameBalance.ReflectRatio);
             enemy.Health -= reflected;
 
-            await Waits.Seconds(1f, stop);
-            BattleFx.Thorns(me.BasePosition, foe.BasePosition, 0.15f);
-            await Waits.Seconds(0.15f, stop);
+            await Rest(0.4f, stop);
+            BattleFx.Thorns(me.BasePosition, foe.BasePosition, 0.12f);
+            await Waits.Seconds(0.12f, stop);
             BattleFx.ThornsHit(foe.BasePosition, size);
             foe.Recoil(-toPlayer, 0.25f);
             SoundClips.Play(Sfx.Thorns);
@@ -1019,7 +1045,7 @@ public class SkillUI : MonoBehaviour
             }
         }
 
-        await Waits.Seconds(1.2f, stop);
+        await Rest(HurtRest, stop);
     }
 
     // 철벽이 받아 낸 공격을 되받아친다: 앞으로 튀어 나가 벤다
@@ -1053,12 +1079,12 @@ public class SkillUI : MonoBehaviour
 
         if (enemy.Health <= 0)
         {
-            await Waits.Seconds(0.4f, stop);
+            await Waits.Seconds(0.25f, stop);
             await EnemyDead(stop);
             return;
         }
 
-        await Waits.Seconds(1.3f, stop);
+        await Rest(MyHitRest, stop);
     }
 
     private async UniTask PlayerDead(string enemyName, CancellationToken stop)
@@ -1069,12 +1095,12 @@ public class SkillUI : MonoBehaviour
         BattleFx.Defeat(player.Actor.BasePosition, PlayerBehave.ThemeColor, 1f);
         SoundClips.Play(Sfx.PlayerDown);
 
-        await Waits.Seconds(1.8f, stop);
+        await Waits.Seconds(1.2f, stop);
         OtherWriteText($"헐... 당신은 {enemyName}에게 죽고 말았습니다!! ");
         SoundClips.Play(Sfx.GameOver);
-        await Waits.Seconds(3.3f, stop);
+        await Rest(2.2f, stop);
         OtherWriteText("풉.. 창피하지도 않으신가요? 당신은 모든 것을 잃었습니다. 처음으로 돌아갑니다 ");
-        await Waits.Seconds(4f, stop);
+        await Rest(3f, stop);
 
         PlayerBehave.instance.PlayerDead();
     }
@@ -1099,7 +1125,7 @@ public class SkillUI : MonoBehaviour
         {
             if (serial <= _typeSkipSerial) break;   // 클릭으로 이미 다 보여 줬다
             _stateText.SetCharArray(chars, 0, i);
-            await Waits.Seconds(0.037f, stop);
+            await Waits.Seconds(LetterTime, stop);
         }
 
         if (serial == _typeSerial) _typingChars = null;
