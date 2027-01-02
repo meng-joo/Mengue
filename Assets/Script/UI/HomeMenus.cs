@@ -56,10 +56,16 @@ public class HomeMenus : MonoBehaviour
         get { return GameManager.Run.training >= GameBalance.ExamCount; }
     }
 
+    // 연습은 처음부터 할 수 있고, 시험은 적을 어느 만큼 잡아야 열린다
+    private static bool ExamOpen
+    {
+        get { return Buildings.IsOpen(Buildings.Training); }
+    }
+
     // 시험은 한 번 보면 동굴에서 적을 잡고 와야 다시 볼 수 있다
     private static bool ExamReady
     {
-        get { return !ExamPassedAll && GameManager.Run.kills > GameManager.Run.examKills; }
+        get { return ExamOpen && !ExamPassedAll && GameManager.Run.kills > GameManager.Run.examKills; }
     }
 
     private static string RewardName(int stage)
@@ -80,8 +86,8 @@ public class HomeMenus : MonoBehaviour
         {
             new ListPanel.Row { text = "연습: 똑같은 빠르기", right = $"{GameBalance.PracticeRings}번" },
             new ListPanel.Row { text = "연습: 제멋대로", right = $"{GameBalance.PracticeRings}번" },
-            ExamPassedAll
-                ? new ListPanel.Row { text = "시험을 모두 통과했다", off = true }
+            !ExamOpen ? new ListPanel.Row { text = "시험", right = Buildings.Condition(Buildings.Training), off = true }
+                : ExamPassedAll ? new ListPanel.Row { text = "시험을 모두 통과했다", off = true }
                 : new ListPanel.Row { text = $"시험 {stage + 1}단계", right = RewardName(stage), off = !ExamReady },
         };
     }
@@ -93,6 +99,7 @@ public class HomeMenus : MonoBehaviour
             case LessonSteady: return "줄어드는 고리가 가운데 고리와 겹칠 때 누른다.\n다치지 않으니 마음껏 틀려도 된다. (Esc 그만하기)";
             case LessonMixed: return "고리가 멈칫하기도 하고 갑자기 빨라지기도 한다.\n동굴의 적은 이렇게 덤빈다. (Esc 그만하기)";
         }
+        if (!ExamOpen) return $"통과할 때마다 강해지는 시험이다.\n적을 {GameBalance.OpenTrainingKills}마리 잡으면 볼 수 있다.";
         if (ExamPassedAll) return "더 배울 것이 없다!";
         string need = $"{GameBalance.ExamRings}번 중 {GameBalance.ExamNeed(GameManager.Run.training)}번을 완벽하게 막으면 강해진다.";
         return ExamReady ? need + "\n한 번 보면 동굴에서 적을 잡고 와야 다시 볼 수 있다." : need + "\n동굴에서 적을 잡고 오면 다시 볼 수 있다.";
@@ -112,7 +119,11 @@ public class HomeMenus : MonoBehaviour
         PlayerBehave._playerState = PlayerBehave.PlayerState.INEVENT;
         IsTraining = true;
         bool exam = lesson == LessonExam;
-        if (exam) GameManager.Run.examKills = GameManager.Run.kills;
+        if (exam)
+        {
+            GameManager.Run.examKills = GameManager.Run.kills;
+            SaveGame.Save();        // 시험을 보다가 꺼도 본 것이다
+        }
 
         Vector3 me = new Vector3(player.GridX, 0f, player.GridZ);
         float side = player.GridX > 0 ? -1f : 1f;       // 집 안쪽에서 덤빈다

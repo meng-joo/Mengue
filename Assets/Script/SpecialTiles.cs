@@ -197,7 +197,7 @@ public class SpecialTiles : MonoBehaviour
         }
         for (int i = 0; i < _home.Count; i++)
         {
-            if (_home[i].block != null) SetLock(_home[i], Buildings.IsOpen(i) ? null : Buildings.Condition(i));
+            if (_home[i].block != null) SetLock(_home[i], Buildings.CanEnter(i) ? null : Buildings.Condition(i));
         }
         RefreshPrompts();
     }

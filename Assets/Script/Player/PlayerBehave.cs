@@ -542,7 +542,7 @@ public class PlayerBehave : MonoBehaviour
         if (opened == null) return;
 
         string names = "";
-        for (int i = 0; i < opened.Count; i++) names += (i > 0 ? ", " : "") + opened[i].name;
+        for (int i = 0; i < opened.Count; i++) names += (i > 0 ? ", " : "") + Buildings.OpenName(opened[i].id);
         _stateUI.ShowInfo($"{Josa.Attach(names, "이", "가")} 열렸다!\n{(opened.Count == 1 ? opened[0].use : "집에서 쓸 수 있다")}");
         SoundClips.Play(Sfx.Unlock);
         if (_setting.Tiles != null) _setting.Tiles.RefreshLocks();
