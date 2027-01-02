@@ -30,7 +30,7 @@ public static class Combo
     /// <summary>지금 콤보가 곱해 주는 피해의 배율.</summary>
     public static float Scale
     {
-        get { return GameBalance.ComboScale(Count); }
+        get { return GameBalance.ComboScale(Count) + Count * GameManager.GearBonus(GearPower.ComboHit); }
     }
 
     public static void Reset()

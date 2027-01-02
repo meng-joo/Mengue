@@ -467,7 +467,24 @@ public class SpecialTiles : MonoBehaviour
         return GameBalance.RewardMoney(GameManager.RewardUnit, scale * GameBalance.DangerReward(_setting.Danger));
     }
 
-    // 상자: 돈이 가장 흔하고, 가끔 큰돈이나 스킬이 나온다
+    /// <summary>싸움 밖에서 아이템을 얻는다 (상자, 이벤트): 머리 위에 그림과 이름이 튀어나오고, 어떻게 됐는지는 오른쪽 위에 나온다.</summary>
+    public static void GiveGear(PlayerBehave player, int code)
+    {
+        Gear.Taken taken = Gear.Take(GameManager.Run, code);
+        player.PassiveApply();
+
+        Vector3 at = new Vector3(player.GridX, 1f, player.GridZ);
+        Fx.Icon(GearArt.Icon(Gear.Info(code).shape), Gear.Tint(code), at + new Vector3(0f, 0.3f, 2.5f), 1.8f, 1.5f);
+        FloatingText.Spawn(at + new Vector3(0f, 0f, 1.05f), Gear.Name(code), 4f, 0.25f, 1.6f);
+        SoundClips.Play(Sfx.ItemReveal, 0.8f);
+
+        string what = taken.worn ? "바로 꼈다" : (taken.better ? "지금 것보다 좋아 보인다" : "가방에 넣었다");
+        if (taken.sold == code) what = $"가방이 가득 차서\n${taken.money}에 팔았다";
+        else if (taken.sold != 0) what = $"가방이 가득 차서\n{Josa.Attach(Gear.Name(taken.sold), "을", "를")} ${taken.money}에 팔았다";
+        ShowInfo(Gear.Name(code) + "\n" + what);
+    }
+
+    // 상자: 돈이 가장 흔하고, 가끔 큰돈이나 스킬, 아이템이 나온다
     private void OpenChest(Tile tile, PlayerBehave player)
     {
         RunData run = GameManager.Run;
@@ -481,12 +498,14 @@ public class SpecialTiles : MonoBehaviour
 
         string text;
         float size = 4.4f;
+        float more = 1f + GameManager.GearBonus(GearPower.ChestMoney);
+        int gear = 0;
         Sfx sound = Sfx.Money;
         switch (pick)
         {
             case 1:
             {
-                int money = Money(GameBalance.ChestJackpot);
+                int money = Money(GameBalance.ChestJackpot * more);
                 GameManager.AddMoney(money);
                 text = "대박! +$" + money;
                 sound = Sfx.Jackpot;
@@ -504,9 +523,15 @@ public class SpecialTiles : MonoBehaviour
                 color = new Color(0.5f, 1f, 0.55f, 1f);
                 sound = Sfx.SkillGain;
                 break;
+            case 4:
+                gear = Gear.Roll(Gear.RollTier(GameManager.EnemyLevel, false));
+                text = "";       // 이름은 GiveGear 가 띄운다
+                color = Gear.Tint(gear);
+                sound = Sfx.SkillGain;
+                break;
             default:
             {
-                int money = Money(GameBalance.ChestMoney * Random.Range(0.8f, 1.3f));
+                int money = Money(GameBalance.ChestMoney * more * Random.Range(0.8f, 1.3f));
                 GameManager.AddMoney(money);
                 text = "+$" + money;
                 break;
@@ -514,9 +539,10 @@ public class SpecialTiles : MonoBehaviour
         }
 
         Fx.Play(Fx.Clip.Pickup, at, color, 1.3f);
-        FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.6f), text, size, 0.9f, 1.1f);
+        if (text.Length > 0) FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.6f), text, size, 0.9f, 1.1f);
         SoundClips.Play(Sfx.Chest);
         SoundClips.Play(sound);
+        if (gear != 0) GiveGear(player, gear);
 
         Remove(tile);
         Quests.Report(GameBalance.QuestChest);
@@ -538,7 +564,7 @@ public class SpecialTiles : MonoBehaviour
         spinner.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         TextMeshPro text = FloatingText.NewWorldText(spinner, "", 7f);
 
-        int pick = GameBalance.Pick(GameBalance.LuckWeightsFor(Characters.Current), Random.value);
+        int pick = GameBalance.Pick(GameBalance.LuckWeightsFor(Characters.Current, GameManager.GearBonus(GearPower.GoodLuck)), Random.value);
         RunData run = GameManager.Run;
         if (pick == 2 && run.health >= GameManager.MaxHealth) pick = 1;     // 다칠 데가 없으면 회복 대신 돈
 

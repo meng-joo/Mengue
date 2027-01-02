@@ -378,10 +378,10 @@ public class Setting : MonoBehaviour
     #endregion
 
     #region 코인
-    /// <summary>코인이 나오는 간격. (아이템 '골드러쉬'가 있으면 빨라진다)</summary>
+    /// <summary>코인이 나오는 간격. (맹파워 '골드러쉬'와 아이템의 능력이 줄여 준다)</summary>
     private float CoinDelay
     {
-        get { return GameManager.passive_GoldRush ? GameBalance.CoinSpawnDelayGoldRush : GameBalance.CoinSpawnDelay; }
+        get { return (GameManager.passive_GoldRush ? GameBalance.CoinSpawnDelayGoldRush : GameBalance.CoinSpawnDelay) / (1f + GameManager.GearBonus(GearPower.CoinRain)); }
     }
 
     private int CoinLimit

@@ -547,7 +547,7 @@ public class PlayerBehave : MonoBehaviour
     }
 
     /// <summary>
-    /// 강화·장착 아이템이 바뀐 뒤 능력치와 화면을 맞춘다. (씬의 뽑기 닫기 버튼도 이 메서드를 부른다)
+    /// 강화나 낀 것(아이템, 맹파워)이 바뀐 뒤 능력치와 화면을 맞춘다. (씬의 뽑기 닫기 버튼도 이 메서드를 부른다)
     /// </summary>
     public void PassiveApply()
     {

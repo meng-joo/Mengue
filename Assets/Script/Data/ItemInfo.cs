@@ -1,7 +1,8 @@
 ﻿/// <summary>
-/// 아이템 번호(RandomGacha.items 의 순서)와 설명 글.
+/// 맹파워(뽑기로만 얻는 특수 능력 20가지)의 번호와 설명 글. 번호는 RandomGacha.items 의 순서다.
+/// 적이 떨어뜨리는 무기·투구·갑옷은 이것이 아니라 <see cref="Gear"/> 다 (2027-01 사용자의 요청으로 나눴다. 그 전에는 이것을 "아이템" 이라고 불렀다).
 /// 설명의 숫자는 GameBalance 의 값으로 만들기 때문에 수치를 바꾸면 설명도 같이 바뀐다.
-/// 아이템의 실제 효과는 GameManager.Recalculate 와 SkillUI(전투)에 있다.
+/// 실제 효과는 GameManager.Recalculate 와 SkillUI(전투)에 있다.
 /// </summary>
 public static class ItemInfo
 {
@@ -26,7 +27,7 @@ public static class ItemInfo
     public const int DemiGod = 18;      // 데미갓
     public const int TheKing = 19;      // 던전의 지배자
 
-    /// <summary>아이템 종류 수.</summary>
+    /// <summary>맹파워의 수.</summary>
     public const int Count = 20;
 
     private static readonly string[] _fateStatName = { "공격력", "방어력", "체력" };
@@ -36,7 +37,7 @@ public static class ItemInfo
         return fateStat >= 0 && fateStat < _fateStatName.Length ? _fateStatName[fateStat] : "";
     }
 
-    /// <summary>아이템 설명. 모르는 번호면 fallback(씬에 적혀 있는 글)을 그대로 돌려준다.</summary>
+    /// <summary>맹파워의 설명. 모르는 번호면 fallback(씬에 적혀 있는 글)을 그대로 돌려준다.</summary>
     public static string Describe(int item, string fallback)
     {
         switch (item)

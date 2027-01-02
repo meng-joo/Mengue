@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 전투 화면과 전투 진행. 내 차례(공격·회복·도망) → 적의 차례 → ... 를 async 메서드 한 줄기로 차례대로 돌린다.
-/// 피해 계산식은 GameBalance, 능력치와 아이템 효과는 GameManager 에 있다. 아래의 메뉴(스킬·적 정보·도망치기)는 BattleMenu 다.
+/// 피해 계산식은 GameBalance, 능력치와 맹파워·아이템의 효과는 GameManager 에 있다. 아래의 메뉴(스킬·적 정보·도망치기)는 BattleMenu 다.
 /// 몸짓은 BattleActor, 이펙트는 BattleFx, 카메라 각도는 BattleCamera, 적의 차례에 타이밍 맞춰 누르기는 ParryUI 가 맡는다.
 /// </summary>
 public class SkillUI : MonoBehaviour
@@ -34,6 +34,8 @@ public class SkillUI : MonoBehaviour
     private bool _weakenReady;      // 밀치기: 다음 적 공격이 약해진다
     private bool _wallReady;        // 철벽: 다음 적 공격을 막고 반격한다
     private int _frenzyTurns;       // 폭주: 남은 내 차례 수
+    private bool _firstHit;         // 이번 전투에서 아직 때리지 않았다 (아이템의 능력)
+    private bool _payback;          // 완벽 막기를 했고, 그 뒤로 아직 때리지 않았다 (아이템의 능력)
     #endregion
 
     /// <summary>버튼을 누를 수 있는 때인지. (<see cref="BattleMenu"/> 가 읽는다)</summary>
@@ -69,6 +71,7 @@ public class SkillUI : MonoBehaviour
     private const float EnemyHealRest = 1f;         // 보스가 회복한 뒤
     private const float DownTime = 0.5f;            // 적이 쓰러지는 시간
     private const float RewardRest = 1f;            // 받은 돈을 보여 주는 시간
+    private const float LootRest = 1.6f;            // 아이템도 얻었을 때
     private const float LearnedRest = 2f;           // 새 필살기가 열렸을 때는 조금 더
     private const float SkipFrom = 0.08f;           // Rest 가 시작되고 이만큼은 눌러도 넘어가지 않는다
     #endregion
@@ -134,6 +137,8 @@ public class SkillUI : MonoBehaviour
         _weakenReady = false;
         _wallReady = false;
         _frenzyTurns = 0;
+        _firstHit = true;
+        _payback = false;
 
         Boss boss = enemy as Boss;
         if (boss != null) boss.healCount = 0;
@@ -230,7 +235,7 @@ public class SkillUI : MonoBehaviour
 
     private void UpdateRunAwayCost()
     {
-        _runAwayCost.text = $"-{GameBalance.RunAwayCost(GameManager.Run.money, GameManager.RunDivisor)}$";
+        _runAwayCost.text = $"-{GameManager.RunAwayCost}$";
     }
 
     // 전투가 끝나 필드로 돌아간다. (싸운 적을 없애고 새 적을 놓는 것은 PlayerBehave 가 전투 화면을 닫을 때 한다)
@@ -291,7 +296,7 @@ public class SkillUI : MonoBehaviour
 
         SetTurn(false);
 
-        int cost = GameBalance.RunAwayCost(GameManager.Run.money, GameManager.RunDivisor);
+        int cost = GameManager.RunAwayCost;
         GameManager.AddMoney(-cost);
         OtherWriteText(cost > 0 ? $"도망가~~! (-${cost}) " : "도망가~~! ");
         _stateUI.UpdateStateText();
@@ -485,6 +490,21 @@ public class SkillUI : MonoBehaviour
         PlayerAttack(plan, destroyCancellationToken).Forget();
     }
 
+    // 낀 아이템의 능력이 이번 공격에 곱하는 것. 능력끼리는 더하고, 콤보·필살기·폭주에는 곱한다
+    private float GearScale(Enemy enemy, bool command)
+    {
+        float bonus = 0f;
+        int health = GameManager.Run.health;
+        if (enemy.IsBoss) bonus += GameManager.GearBonus(GearPower.BossHit);
+        if (command) bonus += GameManager.GearBonus(GearPower.CommandHit);
+        if (_firstHit) bonus += GameManager.GearBonus(GearPower.FirstHit);
+        if (_firstHit && _start == PlayerBehave.Encounter.Ambush) bonus += GameManager.GearBonus(GearPower.Ambush);
+        if (_payback) bonus += GameManager.GearBonus(GearPower.Payback);
+        if (health * 2 < GameManager.MaxHealth) bonus += GameManager.GearBonus(GearPower.LowHealth);
+        if (health >= GameManager.MaxHealth) bonus += GameManager.GearBonus(GearPower.FullHealth);
+        return 1f + bonus;
+    }
+
     private async UniTaskVoid PlayerAttack(AttackPlan plan, CancellationToken stop)
     {
         Enemy enemy = _fightingEnemy;
@@ -496,20 +516,22 @@ public class SkillUI : MonoBehaviour
         float size = enemy.IsBoss ? 2f : 1f;
         Color mine = PlayerBehave.ThemeColor;
 
-        // 피해 계산: 기본 피해 → 강강약약 → 치명타 → 커맨드·콤보·폭주·기습의 배율 → 한 대마다 ±10% → 미다스
-        int damage = GameBalance.PlayerHit(GameManager.AttackNow, plan.ignoreDefence ? 0 : enemy.Defence);
+        // 피해 계산: 기본 피해 → 강강약약 → 치명타 → 커맨드·콤보·폭주·기습·아이템의 배율 → 한 대마다 ±10% → 미다스
+        int damage = GameBalance.PlayerHit(GameManager.AttackNow, plan.ignoreDefence ? 0 : GameManager.PiercedDefence(enemy));
         bool giantSlayer = GameManager.passive_David && GameManager.MaxHealth < enemy.MaxHealth;
         if (giantSlayer) damage = Mathf.RoundToInt(damage * GameBalance.GiantSlayerMultiplier);
 
-        bool critical = GameManager.passive_Critical && Random.value < GameBalance.CriticalChance;
+        bool critical = Random.value < GameManager.CriticalChance;
         if (critical) damage = Mathf.RoundToInt(damage * GameBalance.CriticalMultiplier);
 
         bool ambush = _ambushBonus;     // 날쌩이: 기습으로 시작한 전투의 첫 공격
         _ambushBonus = false;
 
-        float scale = plan.multiplier * Combo.Scale;
+        float scale = plan.multiplier * Combo.Scale * GearScale(enemy, plan.command);
         if (_frenzyTurns > 0) scale *= 1f + GameBalance.FrenzyBonus;
         if (ambush) scale *= GameBalance.SwiftAmbushMultiplier;
+        _firstHit = false;
+        _payback = false;
         float power = damage * scale;
 
         bool big = critical || plan.heavy;
@@ -612,6 +634,16 @@ public class SkillUI : MonoBehaviour
 
         if (!plan.command) Combo.Add();     // 기본 공격만 콤보가 쌓인다
 
+        // 아이템의 흡혈은 조금씩이라 멈추지 않고 바로 찬다
+        float sip = GameManager.GearBonus(GearPower.LifeSteal);
+        int sipped = sip > 0f && run.health < GameManager.MaxHealth ? GameManager.HealAbout((dealt + midasDealt) * sip) : 0;
+        if (sipped > 0)
+        {
+            BattleFx.LifeStealArrive(me.BasePosition);
+            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.8f, "+" + sipped, 4f, 0.6f, 0.9f);
+            _stateUI.UpdateStateText();
+        }
+
         string name = enemy.Name;
         string bonus = midasDealt > 0 ? $"(+{midasDealt})" : "";
         string head = critical ? "치명적인 공격!!! " : (plan.hits > 1 ? $"{plan.hits}번 때렸다! " : "");
@@ -619,13 +651,11 @@ public class SkillUI : MonoBehaviour
 
         await Rest(enemy.Health <= 0 && plan.healRatio <= 0f ? 0.3f : MyHitRest, stop);
 
-        // 흡혈(아이템)과 암흑 박치기: 준 피해의 일부를 회복한다
+        // 피해흡혈(맹파워)과 암흑 박치기: 준 피해의 일부를 회복한다
         float healRatio = plan.healRatio + (GameManager.passive_Boold ? GameBalance.LifeStealRatio : 0f);
         if (healRatio > 0f)
         {
-            int before = run.health;
-            GameManager.Heal(GameBalance.Vary((dealt + midasDealt) * healRatio));
-            int healed = run.health - before;
+            int healed = GameManager.HealAbout((dealt + midasDealt) * healRatio);
 
             if (healed > 0)
             {
@@ -710,8 +740,7 @@ public class SkillUI : MonoBehaviour
 
         await Waits.Seconds(enemy.IsBoss ? DownTime * 1.8f : DownTime, stop);
 
-        long reward = (long)GameManager.MoneyValue * enemy.Money;
-        if (reward > GameBalance.GoalMoney) reward = GameBalance.GoalMoney;
+        int reward = GameManager.RewardOf(enemy);
 
         // 숙련: 이 캐릭터로 잡은 수가 차면 전용 커맨드가 열린다
         int who = Characters.Current;
@@ -724,8 +753,26 @@ public class SkillUI : MonoBehaviour
             learned = $"새 필살기 '{Characters.CommandName(who, slot)}'! ";
         }
 
-        OtherWriteText($"당신은 {Josa.Attach(enemy.Name, "을", "를")} 죽이고 {reward}원을 얻었습니다! {learned}");
-        GameManager.AddMoney((int)reward);
+        // 아이템: 일반 적은 가끔, 보스는 늘 하나를 떨어뜨린다
+        int loot = Gear.RollDrop(enemy.Level, enemy.IsBoss);
+        string found = "";
+        if (loot != 0)
+        {
+            Gear.Taken taken = Gear.Take(run, loot);
+            string what = Josa.Attach(Gear.Name(loot), "을", "를");
+            if (taken.worn) found = $"{what} 주워서 바로 꼈습니다! ";
+            else if (taken.sold == 0) found = $"{what} 주웠습니다! ";
+            else if (taken.sold == loot) found = $"{what} 주웠지만 가방이 가득 차서 ${taken.money}에 팔았습니다. ";
+            else found = $"{what} 주웠습니다! 가방이 가득 차서 {Josa.Attach(Gear.Name(taken.sold), "을", "를")} ${taken.money}에 팔았습니다. ";
+            player.PassiveApply();
+        }
+
+        OtherWriteText($"당신은 {Josa.Attach(enemy.Name, "을", "를")} 죽이고 {reward}원을 얻었습니다! {learned}{found}");
+        GameManager.AddMoney(reward);
+
+        // 적을 잡으면 회복하는 아이템
+        float snack = GameManager.GearBonus(GearPower.KillHeal);
+        int healed = snack > 0f && run.health < GameManager.MaxHealth ? GameManager.HealByRatio(snack) : 0;
         if (enemy.IsBoss) run.bossKills++;
         else run.kills++;
         Quests.Report(enemy.IsBoss ? GameBalance.QuestBoss : GameBalance.QuestKill);
@@ -741,6 +788,15 @@ public class SkillUI : MonoBehaviour
         // (오른쪽 가운데는 위험도 안내가 나오는 자리)
         Vector3 body = player.Actor.BasePosition;
         FloatingText.Spawn(body - cam.ViewRight * 1.1f, "+$" + reward, 5.5f, 0.15f, 1.5f);
+        if (healed > 0) FloatingText.Spawn(body + Vector3.up * 0.8f, "+" + healed, 4.5f, 0.5f, 1f);
+        if (loot != 0)
+        {
+            // 주운 것의 그림과 이름은 돈의 반대쪽에
+            Vector3 drop = body + cam.ViewRight * 1.35f;
+            Fx.Icon(GearArt.Icon(Gear.Info(loot).shape), Gear.Tint(loot), drop + Vector3.up * 0.45f, 1.6f, 1.5f);
+            FloatingText.Spawn(drop, Gear.Name(loot), 3.6f, 0.15f, 1.6f);
+            SoundClips.Play(Sfx.ItemReveal, 0.8f);
+        }
         if (learned.Length > 0)
         {
             Vector3 news = body + cam.ViewRight * 1.72f + Vector3.up * 0.9f;
@@ -749,7 +805,7 @@ public class SkillUI : MonoBehaviour
             FloatingText.Spawn(news, "새 필살기!", 5f, 0.2f, 1.9f);
         }
 
-        await Rest(learned.Length > 0 ? LearnedRest : RewardRest, stop);
+        await Rest(learned.Length > 0 ? LearnedRest : (loot != 0 ? LootRest : RewardRest), stop);
 
         if (GameManager.ReachedGoal)
         {
@@ -830,7 +886,7 @@ public class SkillUI : MonoBehaviour
         _wallReady = false;
         _weakenReady = false;
 
-        bool dodged = !walled && GameManager.passive_Dodge && Random.value < GameBalance.DodgeChance;
+        bool dodged = !walled && Random.value < GameManager.DodgeChance;
         bool bubbled = !walled && !dodged && _bubbleReady;
         bool poisoned = GameManager.passive_Poison && Random.value < GameBalance.PoisonChance;
         bool canParry = !walled && !dodged && !bubbled;
@@ -927,10 +983,11 @@ public class SkillUI : MonoBehaviour
             return;
         }
 
-        // 피해 계산: 공격 세기 - 방어력 → 독 → 밀치기 → 막기 → ±10%
+        // 피해 계산: 공격 세기 - 방어력 → 독 → 밀치기 → 아이템(보스에게 덜 맞는다) → 막기 → ±10%
         float power = GameBalance.EnemyHit(GameBalance.EnemyPower(enemy.Attack, isBoss), GameManager.Defence, isBoss);
         if (poisoned) power *= GameBalance.PoisonDamageMultiplier;
         if (weakened) power *= GameBalance.ShoveWeaken;
+        if (isBoss) power *= 1f - GameManager.GearBonus(GearPower.BossArmor);
 
         ParryUI.Result result = parry.Outcome;
 
@@ -940,6 +997,7 @@ public class SkillUI : MonoBehaviour
             Quests.Report(GameBalance.QuestParry);
             Profile.ReportParry();
             Combo.Add();
+            _payback = true;
             BattleFx.ParryPerfect(hitPoint, foe.BasePosition);
             SoundClips.Play(Sfx.Parry);
             cam.Shake(0.3f, 0.3f);
@@ -1020,9 +1078,9 @@ public class SkillUI : MonoBehaviour
             }
         }
 
-        if (GameManager.passive_Reflect)
+        if (GameManager.ReflectRatio > 0f)
         {
-            int reflected = GameBalance.Vary(damage * GameBalance.ReflectRatio);
+            int reflected = GameBalance.Vary(damage * GameManager.ReflectRatio);
             enemy.Health -= reflected;
 
             await Rest(0.4f, stop);
@@ -1056,7 +1114,7 @@ public class SkillUI : MonoBehaviour
         toEnemy.y = 0f;
 
         float scale = Combo.Scale * (_frenzyTurns > 0 ? 1f + GameBalance.FrenzyBonus : 1f);
-        int damage = GameBalance.Vary(GameBalance.PlayerHit(GameManager.AttackNow, enemy.Defence) * GameBalance.WallCounterRatio * scale);
+        int damage = GameBalance.Vary(GameBalance.PlayerHit(GameManager.AttackNow, GameManager.PiercedDefence(enemy)) * GameBalance.WallCounterRatio * scale);
         cam.Blend(BattleCamera.Shot.Wide, 0.2f, Ease.OutCubic);
         me.Strike(toEnemy, toEnemy.magnitude * 0.62f, 0.08f, 0.3f);
         SoundClips.Play(Sfx.Jump, 1f, 1.3f);

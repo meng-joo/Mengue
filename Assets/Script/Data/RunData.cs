@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 /// <summary>
 /// 한 판의 진행 상황 전부. 저장 파일의 내용이기도 하다. (GameManager.Run)
-/// 공격력·최대 체력 같은 값은 여기 없다. 강화 단계와 장착 아이템으로 GameManager.Recalculate 가 계산한다.
+/// 공격력·최대 체력 같은 값은 여기 없다. 강화 단계와 낀 아이템·맹파워로 GameManager.Recalculate 가 계산한다.
 /// 진행에 영향을 주는 값을 새로 만들면 여기에 넣고 SaveGame.Version 을 올린다.
 /// </summary>
 [Serializable]
@@ -22,13 +22,18 @@ public class RunData
     /// <summary>가진 스킬 수. [0] 공격, [1] 회복</summary>
     public int[] skillCount = new int[2];
 
-    /// <summary>뽑은 아이템 전부 (RandomGacha.items 의 번호, 뽑은 순서).</summary>
+    /// <summary>뽑은 맹파워 전부 (RandomGacha.items 의 번호, 뽑은 순서).</summary>
     public List<int> ownedItems = new List<int>();
-    /// <summary>장착 칸. 아이템 번호, 비어 있으면 -1.</summary>
+    /// <summary>맹파워를 낀 칸. 맹파워의 번호, 비어 있으면 -1.</summary>
     public int[] equipped = new int[GameBalance.EquipSlotCount];
-    /// <summary>아이템 '운명'이 올려 주는 능력치. -1: 아직 안 정해짐, 0: 공격력, 1: 방어력, 2: 체력</summary>
+    /// <summary>맹파워 '운명'이 올려 주는 능력치. -1: 아직 안 정해짐, 0: 공격력, 1: 방어력, 2: 체력</summary>
     public int fateStat = -1;
     public int gachaCount;
+
+    /// <summary>가방에 든 아이템 (무기·투구·갑옷), 얻은 순서. 낀 것은 들어 있지 않다. 숫자의 뜻은 <see cref="Gear"/>.</summary>
+    public List<int> gearBag = new List<int>();
+    /// <summary>끼고 있는 무기, 투구, 갑옷. 비어 있으면 0.</summary>
+    public int[] gearWorn = new int[Gear.SlotCount];
 
     public int kills;
     public int bossKills;
@@ -56,7 +61,7 @@ public class RunData
         return ownedItems.Contains(item);
     }
 
-    /// <summary>아이템이 장착된 칸. 장착돼 있지 않으면 -1.</summary>
+    /// <summary>그 맹파워를 낀 칸. 끼지 않았으면 -1.</summary>
     public int EquipSlotOf(int item)
     {
         for (int i = 0; i < equipped.Length; i++)
@@ -87,7 +92,7 @@ public class RunData
         return count;
     }
 
-    /// <summary>손상됐거나 다른 버전의 저장인지 확인한다. itemCount 는 게임에 있는 아이템 종류 수.</summary>
+    /// <summary>손상됐거나 다른 버전의 저장인지 확인한다. itemCount 는 게임에 있는 맹파워의 수.</summary>
     public bool IsValid(int itemCount)
     {
         if (version != SaveGame.Version) return false;
@@ -108,17 +113,18 @@ public class RunData
         for (int i = 0; i < ownedItems.Count; i++)
         {
             if (ownedItems[i] < 0 || ownedItems[i] >= itemCount) return false;
-            if (ownedItems.IndexOf(ownedItems[i]) != i) return false;   // 같은 아이템이 두 번
+            if (ownedItems.IndexOf(ownedItems[i]) != i) return false;   // 같은 맹파워가 두 번
         }
 
         for (int i = 0; i < equipped.Length; i++)
         {
             if (equipped[i] == -1) continue;
             if (!ownedItems.Contains(equipped[i])) return false;
-            if (EquipSlotOf(equipped[i]) != i) return false;            // 같은 아이템을 두 칸에
+            if (EquipSlotOf(equipped[i]) != i) return false;            // 같은 맹파워를 두 칸에
         }
 
         if (fateStat < -1 || fateStat > 2 || gachaCount < 0) return false;
+        if (gearBag == null || gearBag.Count > GameBalance.GearBagSize || gearWorn == null || gearWorn.Length != Gear.SlotCount) return false;
 
         if (quests == null || quests.Count > GameBalance.QuestBoardSize || questsDone < 0) return false;
         for (int i = 0; i < quests.Count; i++)

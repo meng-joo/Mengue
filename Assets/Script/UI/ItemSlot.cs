@@ -1,24 +1,29 @@
-﻿using UnityEngine;
+﻿using TMPro;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// 인벤토리의 칸 하나 (장착 칸이나 보관함 칸). 누르기·끌기·마우스 올리기를 <see cref="InventoryUI"/> 에 알린다.
+/// 가방 화면의 칸 하나 (낀 칸이나 안 낀 것이 든 칸). 누르기·끌기·마우스 올리기를 <see cref="InventoryUI"/> 에 알린다.
 /// EventTrigger 를 쓰면 끌기를 가로채서 누르기가 취소되므로 필요한 것만 직접 받는다.
 /// </summary>
 public class ItemSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
-    /// <summary>장착 칸이면 true, 보관함 칸이면 false.</summary>
+    /// <summary>낀 칸이면 true, 아래의 안 낀 칸이면 false.</summary>
     public bool Equip { get; private set; }
     public int Index { get; private set; }
 
     public Image Frame { get; private set; }
     public Image Fill { get; private set; }
     public Image Icon { get; private set; }
+    /// <summary>지금 낀 아이템보다 좋다는 표시.</summary>
+    public TextMeshProUGUI Mark { get; private set; }
+    /// <summary>강화한 횟수.</summary>
+    public TextMeshProUGUI Plus { get; private set; }
 
     private InventoryUI _owner;
 
-    public void Setup(InventoryUI owner, bool equip, int index, Image frame, Image fill, Image icon)
+    public void Setup(InventoryUI owner, bool equip, int index, Image frame, Image fill, Image icon, TextMeshProUGUI mark, TextMeshProUGUI plus)
     {
         _owner = owner;
         Equip = equip;
@@ -26,6 +31,8 @@ public class ItemSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         Frame = frame;
         Fill = fill;
         Icon = icon;
+        Mark = mark;
+        Plus = plus;
     }
 
     public void OnPointerEnter(PointerEventData eventData)

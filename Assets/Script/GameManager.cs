@@ -2,7 +2,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 한 판의 진행 상황(Run)과 거기서 계산한 능력치·아이템 효과를 들고 있는 곳.
+/// 한 판의 진행 상황(Run)과 거기서 계산한 능력치, 맹파워와 아이템의 효과를 들고 있는 곳.
 /// 메인 게임 씬이 열릴 때마다 Run 을 새로 만들기 때문에(이어하기면 저장된 것을 받는다)
 /// 죽거나 엔딩을 본 뒤에 이전 판의 값이 남지 않는다.
 /// </summary>
@@ -13,7 +13,7 @@ public class GameManager : MonoBehaviour
 
     public static bool _isGacha = false, _isStoresetting = false;
 
-    #region 장착한 아이템의 효과 (Recalculate 가 켜고 끈다)
+    #region 낀 맹파워의 효과 (Recalculate 가 켜고 끈다)
     public static bool passive_Critical = false;
     public static bool passive_Bouble = false;
     public static bool passive_Midas = false;
@@ -45,6 +45,16 @@ public class GameManager : MonoBehaviour
     /// <summary>이속: 동굴에서 걷는 빠르기이고, 적과 견주어 누가 먼저 때릴지를 정한다.</summary>
     public static int Speed;
     public static int MoneyValue;
+    #endregion
+
+    #region 낀 아이템(무기·투구·갑옷)의 특수 능력
+    private static readonly float[] _gearPower = new float[(int)GearPower.Coward + 1];      // 능력마다 낀 것들의 합 (Recalculate 가 채운다)
+
+    /// <summary>낀 아이템들의 그 특수 능력을 더한 것 (0.2 = 20%). 없으면 0.</summary>
+    public static float GearBonus(GearPower power)
+    {
+        return Mathf.Min(GameBalance.GearPowerMax(power), _gearPower[(int)power]);
+    }
     #endregion
 
     [SerializeField]
@@ -108,8 +118,8 @@ public class GameManager : MonoBehaviour
 
     #region 능력치 계산
     /// <summary>
-    /// 강화 단계와 장착한 아이템으로 능력치와 아이템 효과를 다시 계산한다.
-    /// 강화를 사거나 아이템을 바꿔 낀 뒤에는 반드시 부른다. (PlayerBehave.PassiveApply 가 대신 불러 준다)
+    /// 강화 단계와 낀 맹파워·아이템으로 능력치와 특수 효과를 다시 계산한다.
+    /// 강화를 사거나 바꿔 낀 뒤에는 반드시 부른다. (PlayerBehave.PassiveApply 가 대신 불러 준다)
     /// </summary>
     public static void Recalculate()
     {
@@ -157,20 +167,36 @@ public class GameManager : MonoBehaviour
             }
         }
 
+        // 아이템: 능력치는 그대로 더하고(캐릭터의 배율은 걸리지 않고, 맹파워의 %는 걸린다) 특수 능력은 종류마다 모은다
+        int gearAttack = 0, gearHealth = 0, gearDefence = 0, gearSpeed = 0;
+        System.Array.Clear(_gearPower, 0, _gearPower.Length);
+        for (int i = 0; i < run.gearWorn.Length; i++)
+        {
+            int code = run.gearWorn[i];
+            GearInfo gear = Gear.Info(code);
+            if (gear == null) continue;
+
+            gearAttack += Gear.Attack(code);
+            gearHealth += Gear.Health(code);
+            gearDefence += Gear.Defence(code);
+            gearSpeed += Gear.Speed(code);
+            _gearPower[(int)gear.power] += gear.value * 0.01f;
+        }
+
         // 캐릭터: 공격력·체력은 배율, 방어력·돈가치·이속은 더한다
         int who = Characters.IsValid(run.character) ? run.character : GameBalance.CharMeng;
 
-        float baseAttack = (start.playerAttack + GameBalance.AttackPerLevel * run.upgradeLevel[GameBalance.UpgradeAttack]) * GameBalance.CharAttack(who);
-        float baseHealth = (start.playerHealth + GameBalance.HealthPerLevel * run.upgradeLevel[GameBalance.UpgradeHealth]) * GameBalance.CharHealth(who);
-        int baseDefence = Mathf.Max(0, start.playerDefence + GameBalance.DefencePerLevel * run.upgradeLevel[GameBalance.UpgradeDefence] + GameBalance.CharDefence(who));
+        float baseAttack = (start.playerAttack + GameBalance.AttackPerLevel * run.upgradeLevel[GameBalance.UpgradeAttack]) * GameBalance.CharAttack(who) + gearAttack;
+        float baseHealth = (start.playerHealth + GameBalance.HealthPerLevel * run.upgradeLevel[GameBalance.UpgradeHealth]) * GameBalance.CharHealth(who) + gearHealth;
+        int baseDefence = Mathf.Max(0, start.playerDefence + GameBalance.DefencePerLevel * run.upgradeLevel[GameBalance.UpgradeDefence] + GameBalance.CharDefence(who)) + gearDefence;
 
         Attack = Mathf.Max(1, Mathf.RoundToInt(baseAttack * (1f + attackBonus)));
         MaxHealth = Mathf.Max(1, Mathf.RoundToInt(baseHealth * (1f + healthBonus)));
         Defence = Mathf.RoundToInt(baseDefence * (1f + defenceBonus));
-        Speed = Mathf.Max(1, start.playerSpeed + GameBalance.SpeedPerLevel * run.upgradeLevel[GameBalance.UpgradeSpeed] + GameBalance.CharSpeed(who));
+        Speed = Mathf.Max(1, start.playerSpeed + GameBalance.SpeedPerLevel * run.upgradeLevel[GameBalance.UpgradeSpeed] + GameBalance.CharSpeed(who) + gearSpeed);
         MoneyValue = start.moneyValue + GameBalance.CharMoneyValue(who) + GameBalance.MoneyValuePerLevel * run.upgradeLevel[GameBalance.UpgradeMoney];
 
-        // 최대 체력이 줄어드는 쪽으로 아이템을 바꿨으면 지금 체력도 거기에 맞춘다 (늘어날 때는 그대로)
+        // 최대 체력이 줄어드는 쪽으로 바꿔 꼈으면 지금 체력도 거기에 맞춘다 (늘어날 때는 그대로)
         if (run.health > MaxHealth) run.health = MaxHealth;
     }
 
@@ -190,6 +216,12 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    /// <summary>지금 도망치면 잃는 돈.</summary>
+    public static int RunAwayCost
+    {
+        get { return Mathf.RoundToInt(GameBalance.RunAwayCost(Run.money, RunDivisor) * (1f - GearBonus(GearPower.Coward))); }
+    }
+
     /// <summary>지금 이 순간의 공격력. 파괴하는 자는 잃은 체력만큼 오른다. 전투의 피해 계산은 이 값을 쓴다.</summary>
     public static int AttackNow
     {
@@ -206,7 +238,29 @@ public class GameManager : MonoBehaviour
     /// <summary>막기(조금 이른 패링)에 성공했을 때 받는 피해의 비율.</summary>
     public static float GuardRatio
     {
-        get { return Characters.Current == GameBalance.CharStone ? GameBalance.StoneGuardRatio : GameBalance.ParryGoodDamageRatio; }
+        get { return (Characters.Current == GameBalance.CharStone ? GameBalance.StoneGuardRatio : GameBalance.ParryGoodDamageRatio) * (1f - GearBonus(GearPower.Guard)); }
+    }
+
+    /// <summary>내가 때릴 때 계산에 들어가는 적의 방어력 (아이템이 일부를 무시하게 한다).</summary>
+    public static int PiercedDefence(Enemy enemy)
+    {
+        return Mathf.RoundToInt(enemy.Defence * (1f - GearBonus(GearPower.Pierce)));
+    }
+
+    public static float CriticalChance
+    {
+        get { return (passive_Critical ? GameBalance.CriticalChance : 0f) + GearBonus(GearPower.Critical); }
+    }
+
+    public static float DodgeChance
+    {
+        get { return (passive_Dodge ? GameBalance.DodgeChance : 0f) + GearBonus(GearPower.Dodge); }
+    }
+
+    /// <summary>맞았을 때 받은 피해 중 적에게 돌려주는 비율.</summary>
+    public static float ReflectRatio
+    {
+        get { return (passive_Reflect ? GameBalance.ReflectRatio : 0f) + GearBonus(GearPower.Thorns); }
     }
     #endregion
 
@@ -226,8 +280,8 @@ public class GameManager : MonoBehaviour
     {
         get
         {
-            int value = GameBalance.CoinValue(MoneyValue, EnemyMoneyNow);
-            return Characters.Current == GameBalance.CharRich ? Mathf.RoundToInt(value * GameBalance.RichCoinMultiplier) : value;
+            float scale = (Characters.Current == GameBalance.CharRich ? GameBalance.RichCoinMultiplier : 1f) * (1f + GearBonus(GearPower.CoinMoney));
+            return Mathf.RoundToInt(GameBalance.CoinValue(MoneyValue, EnemyMoneyNow) * scale);
         }
     }
 
@@ -236,14 +290,23 @@ public class GameManager : MonoBehaviour
     {
         get { return (long)MoneyValue * EnemyMoneyNow; }
     }
+
+    /// <summary>그 적을 잡으면 받는 돈.</summary>
+    public static int RewardOf(Enemy enemy)
+    {
+        return GameBalance.RewardMoney((long)MoneyValue * enemy.Money, 1f + GearBonus(GearPower.HuntMoney));
+    }
     #endregion
 
     #region 돈
-    /// <summary>상점 가격에 할인(바겐세일)을 적용한다.</summary>
+    /// <summary>상점 가격에 할인(맹파워 '바겐세일'과 아이템의 능력)을 적용한다.</summary>
     public static int Discount(int price)
     {
-        if (!passive_Sale) return price;
-        return Mathf.Max(1, price / GameBalance.SaleDivisor);
+        float cut = GearBonus(GearPower.Sale);
+        if (!passive_Sale && cut <= 0f) return price;
+
+        if (passive_Sale) price /= GameBalance.SaleDivisor;
+        return Mathf.Max(1, Mathf.RoundToInt(price * (1f - cut)));
     }
 
     public static void AddMoney(int amount)
@@ -265,12 +328,18 @@ public class GameManager : MonoBehaviour
         Run.health = Mathf.Min(MaxHealth, Run.health + Mathf.Max(0, amount));
     }
 
-    /// <summary>최대 체력의 ratio 만큼 회복한다 (다른 회복처럼 조금씩 다르게 찬다). 실제로 찬 양을 돌려준다.</summary>
-    public static int HealByRatio(float ratio)
+    /// <summary>그만큼 회복한다 (조금씩 다르게 찬다. 아이템이 늘려 줄 수 있다). 실제로 찬 양을 돌려준다.</summary>
+    public static int HealAbout(float amount)
     {
         int before = Run.health;
-        Heal(GameBalance.Vary(MaxHealth * ratio));
+        Heal(GameBalance.Vary(amount * (1f + GearBonus(GearPower.HealUp))));
         return Run.health - before;
+    }
+
+    /// <summary>최대 체력의 ratio 만큼 회복한다. 실제로 찬 양을 돌려준다.</summary>
+    public static int HealByRatio(float ratio)
+    {
+        return HealAbout(MaxHealth * ratio);
     }
     #endregion
 

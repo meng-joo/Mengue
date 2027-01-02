@@ -201,7 +201,7 @@ public abstract class Enemy : MonoBehaviour
                 {
                     _mind = Mind.Chase;
                     _chaseLeft = GameBalance.EnemyChaseTime;
-                    _stamina = GameBalance.EnemyChaseLimit;
+                    _stamina = GameBalance.EnemyChaseLimit * (1f - GameManager.GearBonus(GearPower.Slippery));
                     _timer = 0f;
                 }
                 break;
@@ -277,7 +277,7 @@ public abstract class Enemy : MonoBehaviour
     private void Notice(PlayerBehave player)
     {
         _mind = Mind.Alert;
-        _timer = GameBalance.EnemyAlertTime;
+        _timer = GameBalance.EnemyAlertTime * (1f + GameManager.GearBonus(GearPower.Quiet));
         FaceToward(player.GridX, player.GridZ);
         ShowFacing(0.1f);
         _sight.Rebuild();

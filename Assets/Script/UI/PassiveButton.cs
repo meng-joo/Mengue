@@ -1,11 +1,11 @@
 ﻿using UnityEngine;
 using UnityEngine.EventSystems;
 
-/// <summary>상태창의 장착 칸 하나. 마우스를 올리면 그 아이템의 설명을 보여 준다.</summary>
+/// <summary>정보창의 맹파워 칸 하나. 마우스를 올리면 그 맹파워의 설명을 보여 준다.</summary>
 public class PassiveButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     public RandomItemValue itemData = null;
-    /// <summary>이 칸에 장착된 아이템 번호. 비어 있으면 -1. (RandomGacha.RefreshEquipped 가 넣는다)</summary>
+    /// <summary>이 칸에 낀 맹파워의 번호. 비어 있으면 -1. (RandomGacha.RefreshEquipped 가 넣는다)</summary>
     public int itemIndex = -1;
     RandomGacha randomGacha;
 

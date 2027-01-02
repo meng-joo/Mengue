@@ -8,7 +8,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// 상점. 강화 5종, 스킬 채우기, 회복약, 아이템 뽑기, 인벤토리 열기.
+/// 상점. 강화 6종, 스킬 채우기, 회복약, 맹파워 뽑기, 가방 열기.
 /// 가격과 강화 폭은 GameBalance 에서 가져온다.
 /// </summary>
 public class StoreUI : MonoBehaviour
@@ -86,7 +86,7 @@ public class StoreUI : MonoBehaviour
             Button button = skillPanel[i];
             AddHover(button, () => SkillHint(button));
         }
-        AddHover(inventory, () => "뽑은 아이템을 보고\n바꿔 낄 수 있습니다. ");
+        AddHover(inventory, () => "아이템과 맹파워를\n바꿔 낄 수 있습니다. ");
 
         UpdatePriceText();
     }
@@ -179,10 +179,10 @@ public class StoreUI : MonoBehaviour
             Transform button = skillPanel[i].transform;
             Transform count = button.Find("SkillCount");
             TextMeshProUGUI label = Shrink(button.Find("Text (TMP)"), count != null ? NameSize : 23f);
-            if (button.name == "RandomSkillButton") label.text = "아이템 뽑기";
-            Shrink(button.Find("PriceText"), PriceSize);
+            if (button.name == "RandomSkillButton") label.text = "맹파워 뽑기";
+            TextMeshProUGUI price = Shrink(button.Find("PriceText"), PriceSize);
             if (count != null) Shrink(count, 18f);
-            InkButton.Attach(skillPanel[i].image).Collect();
+            InkButton.Attach(skillPanel[i].image).Collect().Leave(price);      // 값은 단추의 옆에 있다
         }
 
         Shrink(_storeBuyPanelText.transform, 24f);
@@ -318,20 +318,20 @@ public class StoreUI : MonoBehaviour
         {
             bool max = run.upgradeLevel[i] >= GameBalance.UpgradeMaxLevel(i);
             price[i] = max ? 0 : UpgradePrice(i);
-            priceText[i].text = max ? "최대" : $"$ {price[i]}";
+            priceText[i].text = max ? "최대" : $"$ {price[i]:N0}";
             lvText[i].text = $"레벨 {run.upgradeLevel[i]}";
         }
 
         for (int i = 0; i < skillPrice.Length; i++) skillPrice[i] = SkillPrice(i);
 
-        skillPricetext[0].text = $"$ {skillPrice[GameBalance.SkillAttack]}";
-        skillPricetext[1].text = $"$ {skillPrice[GameBalance.SkillHeal]}";
+        skillPricetext[0].text = $"$ {skillPrice[GameBalance.SkillAttack]:N0}";
+        skillPricetext[1].text = $"$ {skillPrice[GameBalance.SkillHeal]:N0}";
 
         TextMeshProUGUI gachaPrice = PriceTextOf(_gachaButton);
-        if (gachaPrice != null) gachaPrice.text = _randomGacha != null && _randomGacha.RemainingCount == 0 ? "-" : $"$ {skillPrice[SkillGacha]}";
+        if (gachaPrice != null) gachaPrice.text = _randomGacha != null && _randomGacha.RemainingCount == 0 ? "-" : $"$ {skillPrice[SkillGacha]:N0}";
 
         TextMeshProUGUI potionPrice = PriceTextOf(_potionButton);
-        if (potionPrice != null) potionPrice.text = $"$ {skillPrice[SkillPotion]}";
+        if (potionPrice != null) potionPrice.text = $"$ {skillPrice[SkillPotion]:N0}";
         if (_potionLabel != null) _potionLabel.text = "체력 회복";
 
         _skillCountText[0].text = $"({run.skillCount[0]}/{GameManager.SkillLimit(0)})";
@@ -342,7 +342,7 @@ public class StoreUI : MonoBehaviour
     #endregion
 
     #region 사기 (씬의 버튼이 이름으로 부른다)
-    /// <summary>num 2: 아이템 뽑기, 3: 회복약. (공격·회복 스킬은 SkillUI.BuySkills)</summary>
+    /// <summary>num 2: 맹파워 뽑기, 3: 회복약. (공격·회복 스킬은 SkillUI.BuySkills)</summary>
     public void BuySkills(int num)
     {
         RunData run = GameManager.Run;
@@ -364,7 +364,7 @@ public class StoreUI : MonoBehaviour
         else if (num == SkillGacha)
         {
             if (GameManager._isGacha) return;
-            if (_randomGacha.RemainingCount == 0) { Refuse("더 뽑을 아이템이 없습니다. "); return; }
+            if (_randomGacha.RemainingCount == 0) { Refuse("더 뽑을 맹파워가 없습니다. "); return; }
 
             int cost = SkillPrice(SkillGacha);
             if (run.money < cost) { Refuse("돈이 모자랍니다. "); return; }
@@ -409,7 +409,7 @@ public class StoreUI : MonoBehaviour
 
     public void UpgradeState(int num)
     {
-        // 캐릭터와 아이템의 배율 때문에, 실제로 오르는 값은 강화 한 단계의 값과 다를 수 있다
+        // 캐릭터와 맹파워의 배율 때문에, 실제로 오르는 값은 강화 한 단계의 값과 다를 수 있다
         int attack = GameManager.Attack, health = GameManager.MaxHealth, defence = GameManager.Defence, speed = GameManager.Speed;
         GameManager.Recalculate();
 
@@ -526,7 +526,7 @@ public class StoreUI : MonoBehaviour
         if (Inventory != null) Inventory.Open();
     }
 
-    /// <summary>인벤토리 화면 (처음 쓸 때 만든다). 상점과 Tab 창이 함께 쓴다.</summary>
+    /// <summary>가방 화면 (처음 쓸 때 만든다). 상점과 Tab 창이 함께 쓴다.</summary>
     public InventoryUI Inventory
     {
         get
@@ -605,7 +605,7 @@ public class StoreUI : MonoBehaviour
             return $"이속 {GameManager.Speed} → {GameManager.Speed + GameBalance.SpeedPerLevel}  (적 {commonEnemyData.Speed(GameManager.EnemyLevel)})\n동굴에서 더 빨리 걷고,\n적보다 높으면 먼저 때립니다. ";
         }
 
-        // 아이템 효과까지 넣은 실제 값을 보여 주려고, 한 단계 올린 것으로 잠깐 계산해 본다
+        // 낀 것들의 효과까지 넣은 실제 값을 보여 주려고, 한 단계 올린 것으로 잠깐 계산해 본다
         int attack = GameManager.Attack, health = GameManager.MaxHealth, defence = GameManager.Defence;
         run.upgradeLevel[num]++;
         GameManager.Recalculate();
@@ -625,8 +625,8 @@ public class StoreUI : MonoBehaviour
         if (button == _gachaButton)
         {
             int remaining = _randomGacha != null ? _randomGacha.RemainingCount : 0;
-            if (remaining == 0) return "아이템을 모두 모았습니다. ";
-            return $"아이템 뽑기 (남은 것 {remaining}개)\n{GameBalance.EquipSlotCount}개까지 낄 수 있고\n가방에서 바꿔 낍니다. ";
+            if (remaining == 0) return "맹파워를 모두 모았습니다. ";
+            return $"맹파워 뽑기 (남은 것 {remaining}개)\n아이템에는 없는\n아주 특별한 힘이 나옵니다. ";
         }
         if (button == _potionButton)
         {

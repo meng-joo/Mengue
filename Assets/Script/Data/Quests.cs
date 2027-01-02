@@ -162,7 +162,7 @@ public static class Quests
 
     private static int MoneyReward(QuestState quest)
     {
-        return GameBalance.RewardMoney(GameManager.RewardUnit, quest.amount / 10f);
+        return GameBalance.RewardMoney(GameManager.RewardUnit, quest.amount / 10f * (1f + GameManager.GearBonus(GearPower.QuestMoney)));
     }
 
     /// <summary>끝낸 퀘스트의 보상을 모두 주고 새 퀘스트로 바꾼다. 받은 것을 lines 에 적는다. 받은 퀘스트의 수를 돌려준다.</summary>

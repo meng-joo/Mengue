@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Tab 으로 여는 정보창과 오른쪽 위 알림창.
-/// 정보창에는 꼭 필요한 것만 있다: 얼굴·이름·돈, 체력·공격력·방어력, 스킬의 수, 끼고 있는 아이템. (2027-01 사용자의 요청. 퀘스트는 따로 뜨는 창이다: <see cref="QuestPanel"/>)
+/// 정보창에는 꼭 필요한 것만 있다: 얼굴·이름·돈, 네 능력치, 스킬의 수, 끼고 있는 아이템과 맹파워. (2027-01 사용자의 요청. 퀘스트는 따로 뜨는 창이다: <see cref="QuestPanel"/>)
 /// Tab 을 누르기 전에는 화면 왼쪽에 아무것도 나오지 않고, 누르면 왼쪽 끝에 딱 붙어서 나온다. 열려 있는 동안 미니맵이 커진다.
 /// 아래의 단추 둘은 가방(<see cref="InventoryUI"/>)과 퀘스트 창(Q)을 연다.
 /// 씬에는 작은 창(StateBackGround)으로 놓여 있고, 시작할 때 코드가 크기와 자리를 다시 짠다 (<see cref="BuildPanel"/>).
@@ -40,13 +40,20 @@ public class StateUI : MonoBehaviour
     private Image _portrait;
     private TextMeshProUGUI _nameText;
     private TextMeshProUGUI _moneyText;
-    private TextMeshProUGUI _explain, _explainHint;   // 아이템의 설명과, 설명이 없을 때의 안내
+    private TextMeshProUGUI _explain, _explainHint;   // 마우스를 올린 것의 설명과, 설명이 없을 때의 안내
     private InkButton _bag, _questButton;       // 아래의 단추 둘 (싸우는 중에는 점선이 된다)
     // 체력, 공격력, 방어력, 이속, 공격 스킬, 회복 스킬
     private const int StatCount = 4;
     private const float StatHeight = 50f;
     private const float StatStep = 56f;
-    private const float EquipTop = 400f;        // 끼고 있는 아이템이 시작하는 높이
+    private const float GearTop = 398f;         // 아이템(무기, 투구, 갑옷)이 시작하는 높이
+    private const float GearSize = 108f;
+    private const float GearStep = Inner / Gear.SlotCount;
+    private const float PowerTop = 554f;        // 맹파워가 시작하는 높이
+    private const float ExplainTop = 714f;
+    private readonly Image[] _gearIcons = new Image[Gear.SlotCount];
+    private readonly Image[] _gearStats = new Image[Gear.SlotCount];
+    private readonly TextMeshProUGUI[] _gearValues = new TextMeshProUGUI[Gear.SlotCount];
     private const int TileCount = StatCount + 2;
     private readonly TextMeshProUGUI[] _tileValues = new TextMeshProUGUI[TileCount];
     private HpBar _hp;
@@ -185,13 +192,17 @@ public class StateUI : MonoBehaviour
         NewStat(StatCount, "공격 스킬", art.attack, UiArt.AttackTint, 0, 212f + StatStep * 2f);
         NewStat(StatCount + 1, "회복 스킬", art.heal, UiArt.HealTint, 1, 212f + StatStep * 2f);
 
-        // 끼고 있는 아이템 다섯 칸과, 마우스를 올린 아이템의 설명
-        NewLine(212f + StatStep * 3f + 6f);
-        NewText("EquipLabel", 20f, Pad, EquipTop, 300f, 28f).text = "끼고 있는 아이템";
+        // 낀 아이템 셋과 맹파워 다섯, 그 아래에 마우스를 올린 것의 설명
+        NewLine(212f + StatStep * 3f + 4f);
+        NewText("GearLabel", 20f, Pad, GearTop, 300f, 28f).text = "아이템";
+        NewGear(Gear.Weapon, art.attack, UiArt.AttackTint);
+        NewGear(Gear.Helmet, art.heal, UiArt.HealTint);
+        NewGear(Gear.Armor, art.defence, UiArt.DefenceTint);
+        NewText("EquipLabel", 20f, Pad, PowerTop, 300f, 28f).text = "맹파워";
         RectTransform slots = transform.Find("PassiveBackground") as RectTransform;
         if (slots != null)
         {
-            UiKit.PlaceTopLeft(slots, Pad, EquipTop + 34f, Inner, 114f);
+            UiKit.PlaceTopLeft(slots, Pad, PowerTop + 32f, Inner, 114f);
             for (int i = 0; i < slots.childCount; i++) ((RectTransform)slots.GetChild(i)).sizeDelta = new Vector2(96f, 96f);
         }
 
@@ -204,10 +215,10 @@ public class StateUI : MonoBehaviour
             explain.alignment = TextAlignmentOptions.Top;
             explain.textWrappingMode = TextWrappingModes.Normal;
             explain.color = Color.white;
-            UiKit.PlaceTopLeft(explain.rectTransform, Pad, EquipTop + 168f, Inner, 130f);
+            UiKit.PlaceTopLeft(explain.rectTransform, Pad, ExplainTop, Inner, 150f);
 
-            // 마우스를 올린 아이템이 없을 때 그 자리에 나오는 안내
-            _explainHint = NewText("ExplainHint", 20f, Pad, EquipTop + 168f, Inner, 90f);
+            // 마우스를 올린 것이 없을 때 그 자리에 나오는 안내
+            _explainHint = NewText("ExplainHint", 20f, Pad, ExplainTop, Inner, 90f);
             _explainHint.alignment = TextAlignmentOptions.Top;
         }
 
@@ -215,6 +226,46 @@ public class StateUI : MonoBehaviour
         NewLine(ButtonTop - 24f);
         _bag = NewButton("InventoryButton", "가방", UiArt.Instance.bag, 0, OpenInventory);
         _questButton = NewButton("QuestButton", "퀘스트 (Q)", UiArt.Instance.quest, 1, OpenQuests);
+    }
+
+    // 낀 아이템 하나: 그림 칸과, 그 옆에 올려 주는 능력치(무기 공격력, 투구 체력, 갑옷 방어력). 비어 있으면 무슨 자리인지 쓴다
+    private void NewGear(int slot, Sprite stat, Color tint)
+    {
+        float x = Pad + slot * GearStep, top = GearTop + 34f;
+        RectTransform inside;
+        Image frame = UiKit.NewFrame("Gear" + slot, transform, UiArt.Instance.frame, Color.white, out inside);
+        frame.raycastTarget = true;
+        UiKit.PlaceTopLeft(frame.rectTransform, x, top, GearSize, GearSize);
+        HoverAction.Attach(frame.gameObject, () => ExplainGear(slot), () => _explain.gameObject.SetActive(false));
+
+        _gearIcons[slot] = UiKit.NewImage("Icon", inside, Color.white);
+        _gearIcons[slot].rectTransform.sizeDelta = new Vector2(96f, 96f);
+
+        float beside = x + GearSize + (GearStep - GearSize) * 0.5f;
+        Image icon = _gearStats[slot] = UiKit.NewImage("GearStat" + slot, transform, tint, stat);
+        UiKit.SizeByDots(icon, UiKit.Dot);
+        PlaceCenter(icon.rectTransform, beside, top + 36f, icon.rectTransform.sizeDelta.x, icon.rectTransform.sizeDelta.y);
+        TextMeshProUGUI value = _gearValues[slot] = UiKit.NewText("GearValue" + slot, transform, "", 22f, Color.white, TextAlignmentOptions.Center);
+        PlaceCenter(value.rectTransform, beside, top + 80f, GearStep - GearSize, 30f);
+    }
+
+    private void ExplainGear(int slot)
+    {
+        int code = GameManager.Run.gearWorn[slot];
+        if (code == 0) return;
+        _explain.text = $"[{Gear.Name(code)}]\n{Gear.StatText(code)}\n{Gear.PowerText(code)}";
+        _explain.gameObject.SetActive(true);
+    }
+
+    private void DrawGear(int slot)
+    {
+        int code = GameManager.Run.gearWorn[slot];
+        bool worn = code != 0;
+        _gearIcons[slot].sprite = worn ? GearArt.Icon(Gear.Info(code).shape) : UiArt.Instance.empty;
+        _gearIcons[slot].color = worn ? Gear.Tint(code) : Color.white;
+        _gearStats[slot].enabled = worn;
+        int value = slot == Gear.Weapon ? Gear.Attack(code) : (slot == Gear.Helmet ? Gear.Health(code) : Gear.Defence(code));
+        _gearValues[slot].text = worn ? "+" + value : Gear.SlotName(slot);
     }
 
     // 창의 맨 아래에 나란히 놓인 단추 둘 중 하나
@@ -360,7 +411,7 @@ public class StateUI : MonoBehaviour
 
         if (PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE)
         {
-            ShowInfo("싸우는 중에는 아이템을\n바꿀 수 없다");
+            ShowInfo("싸우는 중에는\n바꿔 낄 수 없다");
             SoundClips.Play(Sfx.Denied);
             return;
         }
@@ -410,6 +461,7 @@ public class StateUI : MonoBehaviour
         key = key * 31 + run.skillCount[GameBalance.SkillAttack];
         key = key * 31 + run.skillCount[GameBalance.SkillHeal];
         key = key * 31 + GameManager.SkillLimit(GameBalance.SkillAttack);
+        for (int i = 0; i < run.gearWorn.Length; i++) key = key * 31 + run.gearWorn[i];
         return key;
     }
 
@@ -441,7 +493,13 @@ public class StateUI : MonoBehaviour
             _tileValues[StatCount + i].text = $"{run.skillCount[skill]}<size=70%> / {GameManager.SkillLimit(skill)}</size>";
         }
         _moneyText.text = $"${run.money:N0}";
-        if (_explainHint != null) _explainHint.text = run.EquippedCount() == 0 ? "아직 없다\n상점에서 뽑을 수 있다" : "아이템에 마우스를 올리면\n효과를 볼 수 있다";
+        bool any = run.EquippedCount() > 0;
+        for (int i = 0; i < Gear.SlotCount; i++)
+        {
+            DrawGear(i);
+            any |= run.gearWorn[i] != 0;
+        }
+        if (_explainHint != null) _explainHint.text = any ? "마우스를 올리면\n무엇인지 볼 수 있다" : "아직 낀 것이 없다\n적을 잡거나 상자를 열면 아이템이 나온다";
         _hp.Set(run.health, GameManager.MaxHealth);
         _bag.Off = _questButton.Off = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE;
     }

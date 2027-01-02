@@ -49,7 +49,7 @@ public static class Fx
 
     private static Transform _root;
     private static ParticleSystem[] _clipSystems;                   // [클립 x 2 + (바닥에 눕힘 ? 1 : 0)]
-    private static Dictionary<Texture, Material> _iconMaterials;
+    private static Dictionary<(Texture, Color32), Material> _iconMaterials;        // 그림과 색마다 하나
     private static ParticleSystem _chips;       // 튀는 네모 조각
     private static ParticleSystem _floaters;    // 천천히 떠오르는 네모 조각
     private static ParticleSystem _stars;       // 픽셀 별
@@ -485,14 +485,22 @@ public static class Fx
     /// </summary>
     public static void Icon(Sprite sprite, Vector3 position, float scale = 1f, float life = 0.7f)
     {
+        Icon(sprite, Color.white, position, scale, life);
+    }
+
+    /// <summary>흰 그림에 색을 입혀 보여 준다 (아이템: 재질의 색).</summary>
+    public static void Icon(Sprite sprite, Color tint, Vector3 position, float scale = 1f, float life = 0.7f)
+    {
         if (sprite == null) return;
 
         Texture2D texture = sprite.texture;
-        if (_iconMaterials == null) _iconMaterials = new Dictionary<Texture, Material>();
-        if (!_iconMaterials.TryGetValue(texture, out Material material) || material == null)
+        if (_iconMaterials == null) _iconMaterials = new Dictionary<(Texture, Color32), Material>();
+        (Texture, Color32) key = (texture, tint);
+        if (!_iconMaterials.TryGetValue(key, out Material material) || material == null)
         {
             material = NewBlended(texture, "Fx_Icon");
-            _iconMaterials[texture] = material;
+            if (material.HasProperty("_TintColor")) material.SetColor("_TintColor", new Color(tint.r * 0.5f, tint.g * 0.5f, tint.b * 0.5f, 0.5f));
+            _iconMaterials[key] = material;
         }
         FxIcon.Spawn(material, position, scale, life);
     }

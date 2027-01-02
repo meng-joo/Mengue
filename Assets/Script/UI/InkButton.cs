@@ -72,6 +72,13 @@ public class InkButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         return this;
     }
 
+    /// <summary>뒤집지 않는다. 단추의 안이 아니라 옆에 놓인 글자 (상점의 값). 뒤집으면 검은 바탕 위의 검은 글자가 된다.</summary>
+    public InkButton Leave(Graphic graphic)
+    {
+        if (graphic != null && _inks.Remove(graphic)) graphic.color = Color.white;
+        return this;
+    }
+
     /// <summary>바탕이 비어 있는 흰 그림도 함께 뒤집는다.</summary>
     public InkButton Add(Graphic graphic)
     {

@@ -405,7 +405,7 @@ public class BattleMenu : MonoBehaviour
         Set(_enemyStats[2], enemy.Defence.ToString());
         Set(_enemyStats[3], enemy.Speed.ToString());
 
-        Set(_enemyNote, $"이기면  ${(long)enemy.Money * GameManager.MoneyValue:N0}");
+        Set(_enemyNote, $"이기면  ${GameManager.RewardOf(enemy):N0}");
     }
 
     // 글이 달라졌을 때만 다시 쓴다 (같은 글을 매 프레임 넣으면 글자를 매번 다시 만든다)

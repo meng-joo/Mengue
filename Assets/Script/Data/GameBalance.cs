@@ -10,7 +10,7 @@ public static class GameBalance
     #region 목표, 장착
     /// <summary>이만큼 모으면 클리어.</summary>
     public const int GoalMoney = 1000000;
-    /// <summary>동시에 장착할 수 있는 아이템 수.</summary>
+    /// <summary>동시에 낄 수 있는 맹파워의 수.</summary>
     public const int EquipSlotCount = 5;
     #endregion
 
@@ -83,14 +83,52 @@ public static class GameBalance
     }
     #endregion
 
-    #region 뽑기
-    public const int GachaBasePrice = 60;
-    public const float GachaPriceGrowth = 1.48f;
+    #region 맹파워 뽑기
+    /// <summary>처음부터 뽑지는 못하게 비싸게 시작한다 (2027-01 사용자가 정한 값).</summary>
+    public const int GachaBasePrice = 20000;
+    public const float GachaPriceGrowth = 1.25f;
 
     /// <summary>지금까지 뽑은 횟수에 따른 다음 뽑기 값.</summary>
     public static int GachaPrice(int drawCount)
     {
         return Mathf.RoundToInt(GachaBasePrice * Mathf.Pow(GachaPriceGrowth, drawCount));
+    }
+    #endregion
+
+    #region 아이템 (무기·투구·갑옷. 무엇이 있는지는 Assets/Resources/Gear.txt, 쓰는 곳은 Gear)
+    /// <summary>가방에 들어가는 아이템의 수 (낀 것은 빼고). 가방 창의 칸 수와 같다.</summary>
+    public const int GearBagSize = 21;
+    /// <summary>적이 아이템을 떨어뜨릴 확률.</summary>
+    public const float GearDropChance = 0.35f;
+    public const float GearDropChanceBoss = 1f;
+    /// <summary>적의 레벨이 이만큼 오를 때마다 나오는 아이템의 재질이 한 단계 좋아진다.</summary>
+    public const int GearLevelsPerTier = 4;
+    /// <summary>재질이 한 단계 낮거나 / 그대로거나 / 한 단계 높을 가중치. 보스는 거기서 한 단계 더 높다.</summary>
+    public static readonly int[] GearTierWeights = { 25, 60, 15 };
+    /// <summary>팔면 "그 재질이 나오기 시작하는 레벨의 일반 적이 주는 돈"의 이만큼을 받는다.</summary>
+    public const float GearSellRatio = 0.4f;
+
+    public const int GearPlusMax = 5;
+    /// <summary>대장간에서 강화할 때마다 능력치가 이만큼 커진다.</summary>
+    public const float GearPlusRatio = 0.12f;
+    /// <summary>강화한 아이템은 한 번에 이만큼 더 비싸게 팔린다.</summary>
+    public const float GearSellPerPlus = 0.3f;
+
+    /// <summary>특수 능력은 여러 개를 껴도 이보다 커지지 않는다 (1 = 100%).</summary>
+    public static float GearPowerMax(GearPower power)
+    {
+        switch (power)
+        {
+            case GearPower.Sale: return 0.4f;
+            case GearPower.GoodLuck: return 0.9f;
+            case GearPower.Pierce: return 0.8f;
+            case GearPower.Dodge: return 0.3f;
+            case GearPower.Guard: return 0.8f;
+            case GearPower.BossArmor: return 0.75f;
+            case GearPower.Slippery: return 0.7f;
+            case GearPower.Coward: return 0.9f;
+        }
+        return 10f;
     }
     #endregion
 
@@ -353,12 +391,12 @@ public static class GameBalance
     public const float BossTileInterval = 45f;
 
     // 아래 돈은 모두 "지금 단계의 일반 적 한 마리가 주는 돈"(GameManager.RewardUnit)의 배수다
-    /// <summary>상자: 돈(이 값의 0.8~1.3배) / 큰돈 / 공격 스킬 / 회복 스킬. 확률은 <see cref="ChestWeights"/> 순서대로.</summary>
+    /// <summary>상자: 돈(이 값의 0.8~1.3배) / 큰돈 / 공격 스킬 / 회복 스킬 / 아이템. 확률은 <see cref="ChestWeights"/> 순서대로.</summary>
     public const float ChestMoney = 1.1f;
     public const float ChestJackpot = 3f;
     public const int ChestAttackSkill = 3;
     public const int ChestHealSkill = 1;
-    public static readonly int[] ChestWeights = { 55, 10, 20, 15 };
+    public static readonly int[] ChestWeights = { 55, 10, 20, 15, 20 };
 
     /// <summary>행운 칸: 대박 / 행운 / 회복 / 꽝 / 불운(돈을 잃음) / 저주(체력을 잃음). 확률은 <see cref="LuckWeights"/> 순서대로.</summary>
     public const float LuckJackpot = 4f;
@@ -367,6 +405,7 @@ public static class GameBalance
     public const float LuckHurtRatio = 0.25f;
     public const float LuckHealRatio = 0.5f;
     public static readonly int[] LuckWeights = { 12, 30, 20, 18, 12, 8 };
+    private const int LuckBadFrom = 4;      // 여기부터가 나쁜 일이다
 
     // 이벤트 칸의 선택지가 쓰는 값
     public const float EventSmallMoney = 1f;
@@ -498,18 +537,17 @@ public static class GameBalance
     public static int[] ChestWeightsFor(int character)
     {
         if (character != CharLucky) return ChestWeights;
-        return new[] { ChestWeights[0], ChestWeights[1] * LuckyChestJackpotScale, ChestWeights[2], ChestWeights[3] };
+        return new[] { ChestWeights[0], ChestWeights[1] * LuckyChestJackpotScale, ChestWeights[2], ChestWeights[3], ChestWeights[4] };
     }
 
-    /// <summary>그 캐릭터가 행운 칸을 쓸 때의 가중치.</summary>
-    public static int[] LuckWeightsFor(int character)
+    /// <summary>그 캐릭터가 행운 칸을 쓸 때의 가중치. luck: 나쁜 일이 그만큼 덜 나온다 (아이템의 능력. 0.2 = 20%).</summary>
+    public static int[] LuckWeightsFor(int character, float luck)
     {
-        if (character != CharLucky) return LuckWeights;
-        return new[]
-        {
-            LuckWeights[0], LuckWeights[1], LuckWeights[2], LuckWeights[3],
-            Mathf.RoundToInt(LuckWeights[4] * LuckyBadScale), Mathf.RoundToInt(LuckWeights[5] * LuckyBadScale),
-        };
+        const int Fine = 100;       // 작은 차이가 반올림에 묻히지 않게 키워서 센다
+        int[] weights = new int[LuckWeights.Length];
+        float bad = (character == CharLucky ? LuckyBadScale : 1f) * (1f - luck);
+        for (int i = 0; i < weights.Length; i++) weights[i] = Mathf.RoundToInt(LuckWeights[i] * Fine * (i >= LuckBadFrom ? bad : 1f));
+        return weights;
     }
 
     // 해금 조건 (맹그는 처음부터 쓸 수 있다)
@@ -591,7 +629,7 @@ public static class GameBalance
     }
     #endregion
 
-    #region 아이템 수치
+    #region 맹파워 수치
     public const float DaggerAttack = 0.15f;
     public const float FateBonus = 0.2f;
     public const float CriticalChance = 0.25f;

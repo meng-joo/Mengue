@@ -7,9 +7,9 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 아이템 뽑기와 아이템 목록(items). 상태창의 장착 칸 5개도 여기서 그린다.
-/// 뽑은 아이템은 전부 보관함(GameManager.Run.ownedItems)에 들어가고, 장착 칸이 비어 있으면 바로 장착된다.
-/// 같은 아이템은 두 번 나오지 않는다.
+/// 맹파워 뽑기와 맹파워의 목록(items). 정보창의 맹파워 칸 5개도 여기서 그린다.
+/// 뽑은 것은 전부 GameManager.Run.ownedItems 에 들어가고, 낀 칸이 비어 있으면 바로 낀다. 같은 것은 두 번 나오지 않는다.
+/// (적이 떨어뜨리는 무기·투구·갑옷은 뽑기에서 나오지 않는다. 그것은 <see cref="Gear"/>)
 /// </summary>
 public class RandomGacha : MonoBehaviour
 {
@@ -56,7 +56,7 @@ public class RandomGacha : MonoBehaviour
         // 설명 칸은 장착 칸에 마우스를 올렸을 때만 보인다
         if (skillExplanText != null) skillExplanText.gameObject.SetActive(false);
 
-        // 뽑는 화면의 상자(아이템 그림 32점 x 9)와 글씨
+        // 뽑는 화면의 상자(맹파워 그림 32점 x 9)와 글씨
         _showGachaItem.image.rectTransform.sizeDelta = new Vector2(288f, 288f);
         whiteImage.rectTransform.sizeDelta = new Vector2(288f, 288f);
         _exitButton.image.type = Image.Type.Simple;
@@ -80,8 +80,8 @@ public class RandomGacha : MonoBehaviour
         RefreshEquipped();
     }
 
-    #region 아이템 정보
-    /// <summary>아직 뽑지 않은 아이템 수.</summary>
+    #region 맹파워 정보
+    /// <summary>아직 뽑지 않은 맹파워의 수.</summary>
     public int RemainingCount
     {
         get
@@ -102,7 +102,7 @@ public class RandomGacha : MonoBehaviour
         return ItemInfo.Describe(item, items[item].itemText);
     }
 
-    /// <summary>상태창의 장착 칸 5개를 지금 장착 상태로 다시 그린다.</summary>
+    /// <summary>정보창의 맹파워 칸 5개를 지금 낀 것으로 다시 그린다.</summary>
     public void RefreshEquipped()
     {
         RunData run = GameManager.Run;
@@ -126,7 +126,7 @@ public class RandomGacha : MonoBehaviour
     #region 뽑기
     /// <summary>
     /// 뽑기를 시작한다. 무엇이 나올지는 여기서 바로 정해서 기록해 둔다.
-    /// (연출 도중에 게임을 꺼도 값을 낸 아이템이 사라지지 않게)
+    /// (연출 도중에 게임을 꺼도 값을 낸 것이 사라지지 않게)
     /// </summary>
     public void SetPassiveItem()
     {
@@ -140,7 +140,7 @@ public class RandomGacha : MonoBehaviour
         StartGachaEffect(destroyCancellationToken).Forget();
     }
 
-    /// <summary>남은 아이템 중 하나를 가중치에 따라 뽑아 보관함에 넣는다. 남은 것이 없으면 -1.</summary>
+    /// <summary>남은 맹파워 중 하나를 가중치에 따라 뽑는다. 남은 것이 없으면 -1.</summary>
     public int StartGacha()
     {
         RunData run = GameManager.Run;
@@ -206,7 +206,7 @@ public class RandomGacha : MonoBehaviour
         _showGachaItem.transform.DOLocalMoveY(0, 0.4f).SetLink(gameObject);
     }
 
-    /// <summary>물음표 상자를 눌렀을 때: 등급에 맞는 연출 뒤에 아이템을 보여 준다. (씬의 버튼이 부른다)</summary>
+    /// <summary>물음표 상자를 눌렀을 때: 등급에 맞는 연출 뒤에 무엇이 나왔는지 보여 준다. (씬의 버튼이 부른다)</summary>
     public void GachaEffect()
     {
         if (_lastDrawn < 0) return;
