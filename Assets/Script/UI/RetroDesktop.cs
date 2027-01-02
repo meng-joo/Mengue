@@ -1255,8 +1255,13 @@ public class RetroDesktop : MonoBehaviour
         if (!_running || _launching) return;
         if (GameManager.instance == null) { Leave(true); return; }
 
-        bool battle = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE;
-        string what = SaveGame.Suspended || GameManager.PickPending ? "" : battle ? "\n지금 하는 전투는 저장되지 않습니다." : "\n여기까지 저장됩니다.";
+        string what = "\n여기까지 저장됩니다.";
+        if (SaveGame.Suspended || GameManager.PickPending) what = "";
+        else if (PlayerBehave.IsFighting)
+        {
+            int cost = GameManager.RunAwayCost;
+            what = "\n지금 끝내면 도망친 것이 됩니다." + (cost > 0 ? $" (-${cost:N0})" : "");
+        }
         Ask("게임을 끝낼까요?" + what, () => Leave(false));
     }
 

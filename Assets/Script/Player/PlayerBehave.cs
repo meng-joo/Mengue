@@ -594,6 +594,12 @@ public class PlayerBehave : MonoBehaviour
         {
             _stateUI.ShowPlace($"{Floors.Name(GameManager.Floor)}  (적 레벨 {GameManager.FieldLevel})\n코인 1개에 ${GameManager.CoinValue}");
         }
+        else if (GameManager.Run.quitLoss >= 0)
+        {
+            int loss = GameManager.Run.quitLoss;
+            GameManager.Run.quitLoss = -1;
+            _stateUI.ShowPlace("싸우다가 게임을 껐다\n도망친 것이 됐다" + (loss > 0 ? $" (-${loss:N0})" : ""));
+        }
         else if (GameManager.Run.playTime < 1f)
         {
             _stateUI.ShowInfo($"${GameBalance.GoalMoney:N0} 을 모아\n던전을 탈출하자!");
@@ -680,6 +686,7 @@ public class PlayerBehave : MonoBehaviour
 
         _skillUI.SetEnemy(enemy, _enemyFirst, _start);
         enemy.OnEncounter(this, _enemyFirst);
+        SaveGame.Save();        // 여기서부터는 꺼지면 도망친 것이다
         _PlayerBattle.Invoke();
 
         _intro = Intro.Field;
@@ -836,6 +843,12 @@ public class PlayerBehave : MonoBehaviour
         playerPosition = enemyPosition - axis * enemy.BattleDistance;
     }
 
+    /// <summary>싸우고 있고 아직 승부가 나지 않았는지. 이때 게임을 끄면 도망친 것이 된다 (<see cref="SaveGame"/>).</summary>
+    public static bool IsFighting
+    {
+        get { return _playerState == PlayerState.BATTLE && instance != null && instance._skillUI.IsFighting; }
+    }
+
     /// <summary>전투에서의 몸짓 (점프, 밀려남, 번쩍임).</summary>
     public BattleActor Actor
     {
@@ -893,9 +906,7 @@ public class PlayerBehave : MonoBehaviour
     public void PlayerDead()
     {
         // 죽으면 모든 것을 잃는다. 씬을 다시 부르면 GameManager 가 새 판을 만든다 (해금·숙련 기록은 남는다)
-        Profile.Flush();
-        SaveGame.Delete();
-        SaveGame.Suspended = true;
+        SaveGame.End();
         BattleSpeed.Apply(false);
 
         RetroDesktop.Instance.Restart();
@@ -916,8 +927,7 @@ public class PlayerBehave : MonoBehaviour
         // 클리어하면 이어할 것이 없다
         _playerState = PlayerState.NONE;
         Profile.ReportClear();      // 검은 맹그의 해금 조건
-        SaveGame.Delete();
-        SaveGame.Suspended = true;
+        SaveGame.End();
         BattleSpeed.Apply(false);
 
         SceneManager.LoadScene("END");

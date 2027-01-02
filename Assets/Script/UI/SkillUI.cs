@@ -36,7 +36,14 @@ public class SkillUI : MonoBehaviour
     private int _frenzyTurns;       // 폭주: 남은 내 차례 수
     private bool _firstHit;         // 이번 전투에서 아직 때리지 않았다 (아이템의 능력)
     private bool _payback;          // 완벽 막기를 했고, 그 뒤로 아직 때리지 않았다 (아이템의 능력)
+    private bool _decided;          // 승부가 났다 (이겼거나, 졌거나, 적이 없어졌다). 남은 것은 보여 주는 일뿐이다
     #endregion
+
+    /// <summary>싸우고 있고 아직 승부가 나지 않았는지. 이때 게임을 끄면 도망친 것이 된다.</summary>
+    public bool IsFighting
+    {
+        get { return _fightingEnemy != null && !_decided && _fightingEnemy.Health > 0; }
+    }
 
     /// <summary>버튼을 누를 수 있는 때인지. (<see cref="BattleMenu"/> 가 읽는다)</summary>
     public bool IsPlayerTurn
@@ -163,6 +170,7 @@ public class SkillUI : MonoBehaviour
         _frenzyTurns = 0;
         _firstHit = true;
         _payback = false;
+        _decided = false;
 
         Boss boss = enemy as Boss;
         if (boss != null) boss.healCount = 0;
@@ -346,7 +354,7 @@ public class SkillUI : MonoBehaviour
 
         int cost = GameManager.RunAwayCost;
         GameManager.AddMoney(-cost);
-        OtherWriteText(cost > 0 ? $"도망가~~! (-${cost}) " : "도망가~~! ");
+        OtherWriteText(cost > 0 ? $"도망가~~! (-${cost:N0}) " : "도망가~~! ");
         _stateUI.UpdateStateText();
 
         // 적의 반대쪽으로 튀어 나간다
@@ -822,6 +830,7 @@ public class SkillUI : MonoBehaviour
         PlayerBehave player = PlayerBehave.instance;
         BattleCamera cam = player._battleCamera;
         float size = enemy.IsBoss ? 2f : 1f;
+        _decided = true;
 
         // 돌면서 쓰러져 사라진다
         cam.Cut(BattleCamera.Shot.EnemyFocus);
@@ -962,6 +971,7 @@ public class SkillUI : MonoBehaviour
         if (move == EnemyTactics.Move.Explode)
         {
             // 터진 적은 잡은 것이 아니라서 아무것도 주지 않는다
+            _decided = true;
             OtherWriteText($"{who} 터져서 사라졌습니다. 아무것도 남지 않았습니다. ");
             await Rest(EnemyGoneRest, stop);
             LeaveBattle();
@@ -1017,6 +1027,7 @@ public class SkillUI : MonoBehaviour
     {
         PlayerBehave player = PlayerBehave.instance;
         BattleActor foe = enemy.Actor;
+        _decided = true;
 
         player._battleCamera.Blend(BattleCamera.Shot.High, 0.3f, Ease.OutCubic);
         BattleFx.Jump(foe.BasePosition + Vector3.down * 0.45f);
@@ -1286,6 +1297,12 @@ public class SkillUI : MonoBehaviour
 
         SoundClips.Play(isBoss ? Sfx.BossHurt : Sfx.Hurt, guarded ? 0.45f : 1f);
         run.health -= damage;
+        if (run.health <= 0 && !_demiGodReady)
+        {
+            // 죽었다. 쓰러지는 것을 보는 동안 꺼도 되살아나지 않게 지금 바로 저장을 지운다
+            _decided = true;
+            SaveGame.End();
+        }
 
         if (guarded)
         {

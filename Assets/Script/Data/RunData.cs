@@ -46,6 +46,11 @@ public class RunData
     public int bossKills;
     public float playTime;
 
+    /// <summary>싸우는 중에 저장했으면 그때 도망치면 잃을 돈, 아니면 -1. 이대로 게임을 끄면 이어할 때 이만큼 잃는다 (<see cref="SaveGame"/>).</summary>
+    public int fleeCost = -1;
+    /// <summary>싸우다가 꺼서 방금 잃은 돈. 집에 도착하면 알려 주고 -1 로 되돌린다 (저장하지 않는다).</summary>
+    [NonSerialized] public int quitLoss = -1;
+
     /// <summary>훈련장의 시험을 몇 단계까지 통과했는지. 통과한 만큼 능력치가 올라 있다 (GameBalance.ExamSteps).</summary>
     public int training;
     /// <summary>마지막으로 시험을 보았을 때까지 잡은 적의 수. 그 뒤로 적을 잡아야 다시 볼 수 있다.</summary>
