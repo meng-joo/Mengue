@@ -57,6 +57,12 @@ public class InteractPrompt : MonoBehaviour
             else if (block.is_Luck) Add(block, "행운", "돌려 보기");
             else if (block.is_Event) Add(block, "?", "살펴보기");
             else if (block.is_Boss) Add(block, "보스", "도전하기");
+            else if (block.tile >= 0)
+            {
+                string action;
+                string name = SpecialTiles.NameOf((SpecialTiles.Kind)block.tile, out action);
+                Add(block, name, action);
+            }
         }
     }
 
@@ -73,6 +79,7 @@ public class InteractPrompt : MonoBehaviour
         label.name = name;
         label.action = action;
         label.text = FloatingText.NewWorldText(go, name, NameSize);
+        Write(label);
         label.root = label.text.transform;      // 글자를 붙이면 Transform 이 RectTransform 으로 바뀐다. 그 뒤의 것을 잡아 둔다
         _labels.Add(label);
     }
@@ -100,7 +107,8 @@ public class InteractPrompt : MonoBehaviour
     {
         label.note = label.block.note;
         string note = string.IsNullOrEmpty(label.note) ? "" : " " + label.note;
-        label.text.text = label.standing ? $"[E] {label.name} {label.action}{note}" : label.name + note;
+        if (label.block.locked != null) label.text.text = label.standing ? $"{label.name}: {label.block.locked}" : label.name + " (잠김)";
+        else label.text.text = label.standing ? $"[E] {label.name} {label.action}{note}" : label.name + note;
     }
 
     /// <summary>전투나 맵 전환 중에는 숨긴다.</summary>

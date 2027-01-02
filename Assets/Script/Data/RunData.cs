@@ -35,6 +35,13 @@ public class RunData
     /// <summary>끼고 있는 무기, 투구, 갑옷. 비어 있으면 0.</summary>
     public int[] gearWorn = new int[Gear.SlotCount];
 
+    /// <summary>이번 판에 한 번에 가지고 있던 가장 많은 돈 (층이 열리는 조건).</summary>
+    public int bestMoney;
+    /// <summary>마지막으로 간 동굴의 층 (1부터).</summary>
+    public int floor = 1;
+    /// <summary>열렸다고 알려 준 가장 깊은 층.</summary>
+    public int floorTold = 1;
+
     public int kills;
     public int bossKills;
     public float playTime;
@@ -48,7 +55,7 @@ public class RunData
     {
         RunData run = new RunData();
         run.version = SaveGame.Version;
-        run.money = start.currentMoney;
+        run.money = run.bestMoney = start.currentMoney;
         run.health = start.playerHealth;
         run.skillCount[GameBalance.SkillAttack] = GameBalance.StartAttackSkill;
         run.skillCount[GameBalance.SkillHeal] = GameBalance.StartHealSkill;
@@ -123,6 +130,7 @@ public class RunData
             if (EquipSlotOf(equipped[i]) != i) return false;            // 같은 맹파워를 두 칸에
         }
 
+        if (bestMoney < 0 || bossKills < 0 || floor < 1 || floor > GameBalance.FloorCount || floorTold < 1) return false;
         if (fateStat < -1 || fateStat > 2 || gachaCount < 0) return false;
         if (gearBag == null || gearBag.Count > GameBalance.GearBagSize || gearWorn == null || gearWorn.Length != Gear.SlotCount) return false;
 

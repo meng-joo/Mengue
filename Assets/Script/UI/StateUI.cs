@@ -125,6 +125,7 @@ public class StateUI : MonoBehaviour
         EnemyHpBox.Create(transform.parent);
         ChoicePanel.Create(transform.parent);
         QuestPanel.Create(transform.parent);
+        ListPanel.Create(transform.parent);
         CharacterSelect.Create(transform.parent);
         PlaceInfo();
 
@@ -522,6 +523,33 @@ public class StateUI : MonoBehaviour
         }
 
         PlayInfo(text);
+    }
+
+    private string _placeText;      // 마지막으로 도착한 곳의 안내
+
+    /// <summary>새 곳에 도착했다는 안내. 지난 곳의 안내가 아직 남아 있으면 그것을 지우고 이것만 보여 준다 (층을 빨리 옮겨 다녀도 밀리지 않게).</summary>
+    public void ShowPlace(string text)
+    {
+        if (_info == null || _infoText == null) return;
+
+        string last = _placeText;
+        _placeText = text;
+        if (last != null && _infoSequence != null && _infoSequence.IsActive())
+        {
+            if (_infoText.text == last)
+            {
+                _infoSequence.Kill();
+                PlayInfo(text);
+                return;
+            }
+
+            for (int i = _infoQueue.Count; i > 0; i--)
+            {
+                string waiting = _infoQueue.Dequeue();
+                if (waiting != last) _infoQueue.Enqueue(waiting);
+            }
+        }
+        ShowInfo(text);
     }
 
     private void PlayInfo(string text)

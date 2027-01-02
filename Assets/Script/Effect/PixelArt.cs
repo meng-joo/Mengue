@@ -26,6 +26,7 @@ public static class PixelArt
     private static Sprite _up;
     private static Sprite _zap;
     private static Sprite _boot, _bootUp;
+    private static Sprite _lock;
     private static Sprite _speaker, _speakerOff;
 
     public static Sprite Make(string[] rows, params Color[] palette)
@@ -724,6 +725,32 @@ public static class PixelArt
         }
     }
     #endregion
+
+    /// <summary>아직 잠겨 있다 (자물쇠).</summary>
+    public static Sprite Lock
+    {
+        get
+        {
+            if (_lock == null)
+            {
+                _lock = Make(new[]
+                {
+                    "...1111...",
+                    "..111111..",
+                    "..11..11..",
+                    "..11..11..",
+                    "..11..11..",
+                    "1111111111",
+                    "1111221111",
+                    "1111221111",
+                    "1111221111",
+                    "1111111111",
+                    "1111111111",
+                }, new Color(0.92f, 0.92f, 0.95f, 1f), Color.black);
+            }
+            return _lock;
+        }
+    }
 
     /// <summary>소리 크기 (스피커).</summary>
     public static Sprite Speaker

@@ -1,5 +1,6 @@
 ﻿using System.Threading;
 using Cysharp.Threading.Tasks;
+using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -226,6 +227,7 @@ public class PlayerBehave : MonoBehaviour
 
         // 콤보는 걸어 다닐 수 있는 동안에만 식는다 (전투·상점·이벤트 중에는 그대로)
         if (_playerState == PlayerState.IDLE || _playerState == PlayerState.MOVING) Combo.Tick(Time.deltaTime);
+        if (_playerState == PlayerState.IDLE && !_setting.IsTransitioning) TellNewFloor();
 
         Move();
     }
@@ -291,7 +293,7 @@ public class PlayerBehave : MonoBehaviour
     private static readonly KeyCode[] MoveKeyB = { KeyCode.UpArrow, KeyCode.DownArrow, KeyCode.LeftArrow, KeyCode.RightArrow };
     private static readonly int[] MoveX = { 0, 0, -1, 1 };
     private static readonly int[] MoveZ = { 1, -1, 0, 0 };
-    private const float StairFadeTime = 0.8f;   // 계단을 쓰면 듣던 음악이 이만큼에 걸쳐 잦아든다(초)
+    private const float StairFadeTime = 0.4f;   // 계단을 쓰면 듣던 음악이 이만큼에 걸쳐 잦아든다(초)
     private const float TapMemory = 0.16f;      // 짧게 누른 키를 기억하는 시간(초). 걷는 중에 눌렀으면 그 걸음이 끝날 때까지는 기억한다
 
     private readonly int[] _movePressOrder = new int[4];    // 누른 순서 (0: 누르고 있지 않다)
@@ -440,7 +442,7 @@ public class PlayerBehave : MonoBehaviour
     public bool Interact()
     {
         if (_playerState != PlayerState.IDLE) return false;
-        if (ChoicePanel.ClosedFrame == Time.frameCount || QuestPanel.ClosedFrame == Time.frameCount) return false;      // 방금 창을 닫은 E 다
+        if (ChoicePanel.ClosedFrame == Time.frameCount || QuestPanel.ClosedFrame == Time.frameCount || ListPanel.ClosedFrame == Time.frameCount) return false;      // 방금 창을 닫은 E 다
 
         BlockInformation block = GameManager.instance.FindBlock(GridX, GridZ);
         if (block == null) return false;
@@ -458,13 +460,9 @@ public class PlayerBehave : MonoBehaviour
         }
         if (block.is_Stair)
         {
-            SnapToGrid();
-            _trail.Clear();
-            _prompt.SetVisible(false);
-            SoundClips.Play(Sfx.Stairs, 1f, _isCave ? 1.1f : 0.85f);      // 동굴로 내려갈 때는 낮게, 집으로 올라올 때는 높게
-            SoundClips.instance.FadeOutBgm(StairFadeTime);
-            if (_PlayerMove.GetPersistentEventCount() > 0) _PlayerMove.Invoke();
-            else _setting.IsPlayerInCave();
+            if (_isCave) UseStairs(0);
+            else if (Floors.Deepest(GameManager.Run) <= 1) UseStairs(1);
+            else OpenFloors();
             return true;
         }
 
@@ -475,6 +473,72 @@ public class PlayerBehave : MonoBehaviour
         }
         return false;
     }
+
+    #region 층 옮기기
+    /// <summary>계단을 써서 그곳으로 간다 (0: 집, 1 이상: 지하 몇 층).</summary>
+    public void UseStairs(int floor)
+    {
+        SnapToGrid();
+        _trail.Clear();
+        _prompt.SetVisible(false);
+        SoundClips.Play(Sfx.Stairs, 1f, floor > GameManager.Floor ? 0.85f : 1.1f);      // 내려갈 때는 낮게, 올라올 때는 높게
+        if ((floor == 0) != (GameManager.Floor == 0)) SoundClips.instance.FadeOutBgm(StairFadeTime);     // 동굴 안에서는 음악이 이어진다
+
+        _setting.SetDestination(floor);
+        if (_PlayerMove.GetPersistentEventCount() > 0) _PlayerMove.Invoke();
+        else _setting.IsPlayerInCave();
+    }
+
+    // 집의 계단에서 어느 층으로 갈지 고른다 (둘째 층이 열린 뒤부터). 처음에는 지난번에 간 층이 골라져 있다
+    private void OpenFloors()
+    {
+        SnapToGrid();
+        RunData run = GameManager.Run;
+        int chosen = 0;
+
+        List<ListPanel.Row> rows = new List<ListPanel.Row>();
+        for (int floor = 1; floor <= GameBalance.FloorCount; floor++)
+        {
+            bool open = Floors.IsOpen(run, floor);
+            string level = $"적 레벨 {GameManager.EnemyLevel + (floor - 1) * GameBalance.FloorLevels}";
+            rows.Add(new ListPanel.Row { text = Floors.Name(floor), right = open ? level : Floors.Condition(floor), off = !open });
+        }
+
+        ListPanel.Instance.Open("어디로 갈까?", () => rows, index =>
+        {
+            if (!Floors.IsOpen(run, index + 1)) return ListPanel.Denied;
+            chosen = index + 1;
+            return null;
+        },
+        Mathf.Clamp(run.floor, 1, Floors.Deepest(run)) - 1, null, () =>
+        {
+            if (chosen > 0) UseStairs(chosen);
+        });
+    }
+
+    // 조건을 채워서 새 층이 열렸으면 알려 준다 (전투나 창이 끝나고 걸어 다닐 수 있게 되었을 때)
+    private void TellNewFloor()
+    {
+        RunData run = GameManager.Run;
+        int deepest = Floors.Deepest(run);
+        if (deepest <= run.floorTold) return;
+
+        run.floorTold = deepest;
+        _stateUI.ShowInfo($"{Floors.Name(deepest)}이 열렸다!\n계단으로 내려갈 수 있다");
+        SoundClips.Play(Sfx.Unlock);
+        if (_setting.Tiles != null) _setting.Tiles.RefreshLocks();
+    }
+
+    /// <summary>층을 옮기는 사이 (화면에 아무것도 없다): 새로 나타날 자리로 몸과 카메라를 옮겨 둔다. (Setting 이 부른다)</summary>
+    public void LeaveMap()
+    {
+        transform.DOKill();
+        transform.position = Vector3.zero;
+        if (_fieldCamera != null) _fieldCamera.Snap(Vector3.zero);
+        ActiveEffect effect = GetComponent<ActiveEffect>();
+        if (effect != null) effect.ClearPop();
+    }
+    #endregion
 
     /// <summary>특수 칸이 생기거나 없어졌을 때 이름표를 다시 만든다.</summary>
     public void RefreshPrompts()
@@ -509,7 +573,7 @@ public class PlayerBehave : MonoBehaviour
 
         if (cave)
         {
-            _stateUI.ShowInfo($"동굴  (적 레벨 {GameManager.EnemyLevel})\n코인 1개에 ${GameManager.CoinValue}");
+            _stateUI.ShowPlace($"{Floors.Name(GameManager.Floor)}  (적 레벨 {GameManager.FieldLevel})\n코인 1개에 ${GameManager.CoinValue}");
         }
         else if (GameManager.Run.playTime < 1f)
         {
@@ -517,7 +581,7 @@ public class PlayerBehave : MonoBehaviour
         }
         else
         {
-            _stateUI.ShowInfo("집에 돌아왔다\n(저장했다)");
+            _stateUI.ShowPlace("집에 돌아왔다\n(저장했다)");
         }
 
         Profile.ReportMoney(GameManager.Run.money);     // 해금이 없던 때의 저장을 이어받으면, 이미 가진 돈을 여기서 센다

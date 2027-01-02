@@ -9,7 +9,7 @@
 public static class SaveGame
 {
     /// <summary>저장 형식의 버전. RunData 의 내용이 바뀌면 올린다. (예전 저장은 무시된다)</summary>
-    public const int Version = 6;
+    public const int Version = 7;
     /// <summary>퀘스트가 생기기 전의 저장. 퀘스트만 비어 있을 뿐 나머지는 같아서 그대로 이어 쓴다.</summary>
     private const int VersionBeforeQuests = 2;
     /// <summary>캐릭터가 생기기 전의 저장. 맹그로 하던 판이다.</summary>
@@ -18,6 +18,8 @@ public static class SaveGame
     private const int VersionBeforeSpeed = 4;
     /// <summary>아이템(무기·투구·갑옷)이 생기기 전의 저장. 빈 가방으로 이어받는다. 그때의 "아이템" 은 지금의 맹파워다.</summary>
     private const int VersionBeforeGear = 5;
+    /// <summary>동굴의 층이 생기기 전의 저장. 지금 가진 돈으로 열릴 층을 정한다.</summary>
+    private const int VersionBeforeFloors = 6;
 
     /// <summary>true인 동안에는 저장하지 않는다. (죽었거나 클리어한 뒤 새로 시작하기 전)</summary>
     public static bool Suspended;
@@ -86,6 +88,13 @@ public static class SaveGame
         {
             data.gearBag = new System.Collections.Generic.List<int>();
             data.gearWorn = new int[Gear.SlotCount];
+            data.version = VersionBeforeFloors;
+        }
+
+        if (data != null && data.version == VersionBeforeFloors)
+        {
+            data.bestMoney = data.money;
+            data.floor = data.floorTold = 1;
             data.version = Version;
         }
         if (data != null) Gear.Clean(data);

@@ -81,6 +81,7 @@ public class GameManager : MonoBehaviour
         instance = this;
         _isGacha = false;
         _isStoresetting = false;
+        Floor = 0;
         BattleSpeed.Apply(false);
         PlayerBehave._playerState = PlayerBehave.PlayerState.NONE;
 
@@ -265,15 +266,25 @@ public class GameManager : MonoBehaviour
     #endregion
 
     #region 적의 지금 단계
+    /// <summary>상점에서 올린 적의 레벨. 상점의 값들이 이것을 따른다.</summary>
     public static int EnemyLevel
     {
         get { return Run.upgradeLevel[GameBalance.UpgradeEnemy]; }
     }
 
+    /// <summary>지금 있는 층. 집이면 0, 지하 1층이면 1. (Setting 이 바꾼다)</summary>
+    public static int Floor { get; set; }
+
+    /// <summary>지금 있는 층에서 만나는 적의 레벨. 깊을수록 높다. 집에서는 상점의 레벨 그대로다.</summary>
+    public static int FieldLevel
+    {
+        get { return EnemyLevel + Mathf.Max(0, Floor - 1) * GameBalance.FloorLevels; }
+    }
+
     /// <summary>지금 단계의 일반 적이 주는 돈(돈가치를 곱하기 전). 스킬·회복약·코인 값의 기준.</summary>
     public static int EnemyMoneyNow
     {
-        get { return instance.commonEnemyData.Money(EnemyLevel); }
+        get { return instance.commonEnemyData.Money(FieldLevel); }
     }
 
     public static int CoinValue
@@ -315,6 +326,7 @@ public class GameManager : MonoBehaviour
         if (money > int.MaxValue) money = int.MaxValue;
         if (money < 0) money = 0;
         Run.money = (int)money;
+        if (Run.money > Run.bestMoney) Run.bestMoney = Run.money;
         if (amount > 0) Profile.ReportMoney(Run.money);
     }
 
@@ -343,7 +355,7 @@ public class GameManager : MonoBehaviour
     }
     #endregion
 
-    #region 특수 블록 (상점, 계단, 설정, 퀘스트 게시판, 동굴의 상자·행운·이벤트·보스 칸)
+    #region 특수 블록 (상점, 계단, 설정, 퀘스트 게시판, 동굴의 상자·행운·이벤트·보스 칸, 아래층 계단)
     public BlockInformation SetSpecialBlock(Vector3 pos, string name)
     {
         BlockInformation _blockInfo = new BlockInformation();

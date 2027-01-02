@@ -24,6 +24,11 @@ public class BlockInformation
     /// <summary>이름표 뒤에 덧붙는 글자 (보스 칸의 남은 시간).</summary>
     public string note = "";
 
+    /// <summary>코드로 만든 칸이면 그 종류 (<see cref="SpecialTiles.Kind"/>). 씬의 블록(상점·설정·계단)이면 -1.</summary>
+    public int tile = -1;
+    /// <summary>아직 쓸 수 없는 칸이면 열리는 조건. 쓸 수 있으면 null.</summary>
+    public string locked;
+
     public BlockInformation(BlockInformation _b)
     {
         int x = _b._x;

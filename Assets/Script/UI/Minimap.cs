@@ -8,7 +8,7 @@ using UnityEngine.UI;
 /// 평소에는 작고(11x11칸), Tab 창이 열려 있는 동안에는 커지면서(17x17칸) 아래에 그림마다의 이름이 나온다.
 /// 한 칸이 7x7 점이고 점 하나가 다른 화면의 그림과 같은 크기(<see cref="UiKit.Dot"/>)라 적·상자·행운·이벤트·보스·계단·코인이 저마다 다른 그림으로 보인다.
 /// 바탕은 흰색과 검은색뿐이다: 벽은 흰 벽돌, 바닥은 검은 바탕에 칸마다 흰 점 하나, 지도 밖은 검정. 색은 그림에만 있다.
-/// 지도 밖에 있는 계단과 보스 칸은 그쪽 가장자리에 표시한다.
+/// 지도 밖에 있는 집(계단)과 아래층 계단, 보스 칸은 그쪽 가장자리에 표시한다.
 /// 걸어 다닐 때만 보이고 전투·상점·설정 창에서는 숨는다. 씬에는 없고 StateUI 가 실행 중에 만든다.
 /// </summary>
 public class Minimap : MonoBehaviour
@@ -41,6 +41,7 @@ public class Minimap : MonoBehaviour
     private static readonly Color32 StoreColor = new Color32(255, 200, 64, 255);
     private static readonly Color32 SettingColor = new Color32(140, 255, 90, 255);
     private static readonly Color32 StairColor = new Color32(140, 216, 255, 255);
+    private static readonly Color32 DownColor = new Color32(255, 255, 255, 255);      // 적(빨강)과 헷갈리지 않게 흰색
 
     #region 그림 (7x7. 1 = 그 칸의 색, 2 = 흰색, 3 = 검은색)
     private static readonly string[] PlayerArt = { "1111111", "1333331", "1313131", "1333331", "1311131", "1333331", "1111111" };
@@ -51,6 +52,8 @@ public class Minimap : MonoBehaviour
     private static readonly string[] EventArt = { ".11111.", "11...11", "....11.", "...11..", "...1...", ".......", "...1..." };
     private static readonly string[] BossArt = { ".11111.", "1111111", "1331331", "1111111", ".11111.", ".1.1.1.", "......." };
     private static readonly string[] StairArt = { ".......", ".....11", ".....11", "...1111", "...1111", ".111111", ".111111" };
+    private static readonly string[] HouseArt = { "...1...", "..111..", ".11111.", "1111111", ".11111.", ".11311.", ".11311." };     // 동굴에서 집으로 가는 계단
+    private static readonly string[] DownArt = { "..111..", "..111..", "..111..", "1111111", ".11111.", "..111..", "...1..." };      // 아래층으로 가는 계단
     private static readonly string[] StoreArt = { "..111..", ".1...1.", "1111111", "1133311", "1131111", "1133311", ".11111." };     // 상점 칸의 쇼핑백
     private static readonly string[] SettingArt = { "...1...", ".11111.", ".1...1.", "11.1.11", ".1...1.", ".11111.", "...1..." };
     private static readonly string[] QuestArt = { "1111111", ".13331.", ".11111.", ".13331.", ".11111.", ".13331.", "1111111" };
@@ -68,7 +71,7 @@ public class Minimap : MonoBehaviour
     private Image _markerImage;
     private Texture2D _texture;
     private Color32[] _pixels;
-    private EdgeMark _stairMark, _bossMark;
+    private EdgeMark _stairMark, _downMark, _bossMark;
     private GameObject _caveLegend, _homeLegend;
     private RectTransform _frame;
     private int _view;              // 지금 보이는 칸 수
@@ -102,16 +105,17 @@ public class Minimap : MonoBehaviour
         map._marker = map._markerImage.rectTransform;
         map._marker.pivot = new Vector2(0.5f, 0.5f);
 
-        map._stairMark = NewMark("StairMark", imageRect, StairArt, StairColor);
+        map._stairMark = NewMark("StairMark", imageRect, HouseArt, StairColor);
+        map._downMark = NewMark("DownMark", imageRect, DownArt, DownColor);
         map._bossMark = NewMark("BossMark", imageRect, BossArt, SpecialTiles.ColorOf(SpecialTiles.Kind.Boss));
 
         map._caveLegend = NewLegend("CaveLegend", inside,
-            new[] { "적", "상자", "행운", "이벤트", "보스", "계단", "코인" },
-            new[] { EnemyArt, ChestArt, LuckArt, EventArt, BossArt, StairArt, CoinArt },
+            new[] { "적", "상자", "행운", "이벤트", "보스", "코인", "집", "아래층" },
+            new[] { EnemyArt, ChestArt, LuckArt, EventArt, BossArt, CoinArt, HouseArt, DownArt },
             new Color[]
             {
                 EnemyColor, SpecialTiles.ColorOf(SpecialTiles.Kind.Chest), SpecialTiles.ColorOf(SpecialTiles.Kind.Luck),
-                SpecialTiles.ColorOf(SpecialTiles.Kind.Event), SpecialTiles.ColorOf(SpecialTiles.Kind.Boss), StairColor, CoinColor,
+                SpecialTiles.ColorOf(SpecialTiles.Kind.Event), SpecialTiles.ColorOf(SpecialTiles.Kind.Boss), CoinColor, StairColor, DownColor,
             });
         map._homeLegend = NewLegend("HomeLegend", inside,
             new[] { "상점", "설정", "퀘스트", "동굴" },
@@ -254,20 +258,22 @@ public class Minimap : MonoBehaviour
         Resize(_view);
     }
 
-    // 지도 밖에 있는 계단과 보스 칸을 그쪽 가장자리에 붙여 둔다
+    // 지도 밖에 있는 집(계단)과 아래층 계단, 보스 칸을 그쪽 가장자리에 붙여 둔다
     private void PlaceMarks(Vector2 middle)
     {
-        bool stair = false, boss = false;
+        bool stair = false, down = false, boss = false;
         if (_cave)
         {
             List<BlockInformation> blocks = GameManager.instance.blockInfo;
             for (int i = 0; i < blocks.Count; i++)
             {
                 if (blocks[i].is_Stair) stair |= PlaceMark(_stairMark, blocks[i], middle);
+                else if (blocks[i].tile == (int)SpecialTiles.Kind.Down) down |= PlaceMark(_downMark, blocks[i], middle);
                 else if (blocks[i].is_Boss) boss |= PlaceMark(_bossMark, blocks[i], middle);
             }
         }
         if (_stairMark.root.gameObject.activeSelf != stair) _stairMark.root.gameObject.SetActive(stair);
+        if (_downMark.root.gameObject.activeSelf != down) _downMark.root.gameObject.SetActive(down);
         if (_bossMark.root.gameObject.activeSelf != boss) _bossMark.root.gameObject.SetActive(boss);
     }
 
@@ -386,11 +392,12 @@ public class Minimap : MonoBehaviour
         }
     }
 
-    private static string[] BlockArt(BlockInformation block, out Color32 color)
+    private string[] BlockArt(BlockInformation block, out Color32 color)
     {
         if (block.isStore) { color = StoreColor; return StoreArt; }
         if (block.is_Setting) { color = SettingColor; return SettingArt; }
-        if (block.is_Stair) { color = StairColor; return StairArt; }
+        if (block.is_Stair) { color = StairColor; return _cave ? HouseArt : StairArt; }
+        if (block.tile == (int)SpecialTiles.Kind.Down) { color = DownColor; return DownArt; }
         if (block.is_Chest) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Chest); return ChestArt; }
         if (block.is_Luck) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Luck); return LuckArt; }
         if (block.is_Event) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Event); return EventArt; }

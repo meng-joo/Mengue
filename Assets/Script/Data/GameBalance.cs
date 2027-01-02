@@ -47,7 +47,7 @@ public static class GameBalance
     }
 
     /// <summary>적 강화 단계가 이만큼 쌓일 때마다 동굴의 적이 한 마리 늘어난다.</summary>
-    public const int EnemyLevelsPerExtraEnemy = 11;
+    public const int EnemyLevelsPerExtraEnemy = 7;
     #endregion
 
     #region 스킬, 회복
@@ -133,10 +133,10 @@ public static class GameBalance
     #endregion
 
     #region 코인, 도망
-    public const float CoinSpawnDelay = 6f;
-    public const float CoinSpawnDelayGoldRush = 2.4f;
-    public const int MaxCoinCount = 100;
-    public const int MaxCoinCountGoldRush = 200;
+    public const float CoinSpawnDelay = 3.4f;
+    public const float CoinSpawnDelayGoldRush = 1.4f;
+    public const int MaxCoinCount = 180;
+    public const int MaxCoinCountGoldRush = 300;
     /// <summary>동굴에 처음 들어간 뒤 첫 코인이 나오기까지.</summary>
     public const float CoinFirstDelay = 3f;
 
@@ -319,7 +319,7 @@ public static class GameBalance
     public const int EnemySightHalfWidth = 1;
 
     /// <summary>동굴에 처음 놓이는 일반 적의 수 (적 강화 단계 0). 단계가 오르면 <see cref="EnemyLevelsPerExtraEnemy"/> 마다 하나씩 는다.</summary>
-    public const int CaveEnemyCount = 6;
+    public const int CaveEnemyCount = 11;
 
     /// <summary>발견하고 나서 쫓기 시작할 때까지 움찔하는 시간(초).</summary>
     public const float EnemyAlertTime = 0.5f;
@@ -342,6 +342,29 @@ public static class GameBalance
     public const int EnemySpacingChasing = 2;
     /// <summary>계단에서 이 거리 안으로는 적이 들어오지 않는다(칸). 계단 근처는 안전하다.</summary>
     public const int EnemyStairDistance = 4;
+    #endregion
+
+    #region 동굴의 층
+    /// <summary>동굴의 층 수 (지하 1층부터).</summary>
+    public const int FloorCount = 5;
+    /// <summary>한 층 내려갈 때마다 적의 레벨이 이만큼 높다 (상점에서 산 적 레벨에 더한다).</summary>
+    public const int FloorLevels = 3;
+    /// <summary>아래층으로 가는 계단은 처음 자리의 계단에서 이만큼 떨어진 곳에 있다(칸).</summary>
+    public const int DownStairDistance = 14;
+
+    // 그 층이 열리는 조건: 이번 판에 한 번에 가지고 있던 돈, 이번 판에 잡은 보스의 수
+    private static readonly int[] _floorMoney = { 0, 300, 3000, 30000, 200000 };
+    private static readonly int[] _floorBosses = { 0, 0, 1, 2, 3 };
+
+    public static int FloorMoney(int floor)
+    {
+        return _floorMoney[Mathf.Clamp(floor - 1, 0, FloorCount - 1)];
+    }
+
+    public static int FloorBosses(int floor)
+    {
+        return _floorBosses[Mathf.Clamp(floor - 1, 0, FloorCount - 1)];
+    }
     #endregion
 
     #region 위험도 (동굴에서 적을 잡을수록 오른다. 집에 돌아가면 0)
@@ -373,11 +396,11 @@ public static class GameBalance
 
     #region 동굴의 특수 칸 (상자, 행운, 이벤트, 보스)
     /// <summary>동굴에 함께 놓여 있을 수 있는 수.</summary>
-    public const int CaveChestCount = 4;
-    public const int CaveLuckCount = 2;
-    public const int CaveEventCount = 2;
+    public const int CaveChestCount = 7;
+    public const int CaveLuckCount = 3;
+    public const int CaveEventCount = 4;
     /// <summary>쓴 칸이 다시 채워지는 간격(초). 동굴에 있는 동안에만 흐른다.</summary>
-    public const float SpecialTileInterval = 50f;
+    public const float SpecialTileInterval = 28f;
     /// <summary>특수 칸은 계단·플레이어·다른 특수 칸에서 이만큼 떨어진 곳에 놓인다(칸).</summary>
     public const int SpecialTileDistance = 6;
 

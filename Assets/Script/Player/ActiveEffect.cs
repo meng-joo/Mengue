@@ -9,6 +9,7 @@ public class ActiveEffect : MonoBehaviour
     public GameObject _disParticle;
 
     private readonly TaskSlot _flash = new TaskSlot();
+    private GameObject _lastPop;        // 방금 사라지면서 낸 불꽃
 
     private void OnEnable()
     {
@@ -62,6 +63,13 @@ public class ActiveEffect : MonoBehaviour
         if (RetroDesktop.IsLoading) return;
 
         GameObject pop = _disParticle;
-        Instantiate(pop, transform.position, Quaternion.identity);
+        _lastPop = Instantiate(pop, transform.position, Quaternion.identity);
+    }
+
+    /// <summary>사라지면서 낸 불꽃을 치운다 (층을 옮긴 뒤에 지난 곳의 불꽃이 남아 있지 않게).</summary>
+    public void ClearPop()
+    {
+        if (_lastPop != null) Destroy(_lastPop);
+        _lastPop = null;
     }
 }

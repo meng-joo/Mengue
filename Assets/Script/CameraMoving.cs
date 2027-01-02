@@ -91,6 +91,15 @@ public class CameraMoving : MonoBehaviour
         transform.position = _position + shake;
     }
 
+    /// <summary>미끄러지지 않고 바로 그 자리를 본다. (층을 옮기는 동안, 화면에 아무것도 없을 때)</summary>
+    public void Snap(Vector3 point)
+    {
+        _lastTarget = point;
+        _position = new Vector3(point.x, _position.y, point.z);
+        _velocity = _ahead = _aheadVelocity = Vector3.zero;
+        transform.position = _position;
+    }
+
     /// <summary>플레이어 대신 한 지점을 보며 당겨 들어간다. (적을 만난 순간)</summary>
     public void Focus(Vector3 point, float size, float duration)
     {
