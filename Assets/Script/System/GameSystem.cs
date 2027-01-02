@@ -22,6 +22,8 @@ public class GameSystem : MonoBehaviour
     private static void Boot()
     {
         DisplaySettings.ApplySaved();
+        // 한글도 낱말 사이(빈칸)에서만 줄을 바꾼다. 끄면 "없습 / 니다" 처럼 낱말 가운데서 끊긴다
+        TMPro.TMP_Settings.useModernHangulLineBreakingRules = true;
 
         GameObject go = new GameObject("__GameSystem");
         DontDestroyOnLoad(go);

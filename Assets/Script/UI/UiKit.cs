@@ -155,10 +155,13 @@ public static class UiKit
             texts[i].color = Color.white;
         }
 
-        Text[] oldTexts = Object.FindObjectsByType<Text>(FindObjectsInactive.Include);      // 글자 몇 개 위에 색을 입히려고 겹쳐 놓은 옛 글자
-        for (int i = 0; i < oldTexts.Length; i++)
+        // 2022년의 엔딩은 글자를 가리개(Mask)로 쓰고 그 위에 색 그림을 덧씌워서 "100" 과 "홈" 에만 색을 입혔다. 그림을 끄면 흰 글자가 나온다
+        Mask[] masks = Object.FindObjectsByType<Mask>(FindObjectsInactive.Include);
+        for (int i = 0; i < masks.Length; i++)
         {
-            if (oldTexts[i].gameObject.scene == scene) oldTexts[i].color = Color.white;
+            if (masks[i].gameObject.scene != scene || masks[i].GetComponent<TMP_Text>() == null) continue;
+            Image[] paints = masks[i].GetComponentsInChildren<Image>(true);
+            for (int j = 0; j < paints.Length; j++) paints[j].enabled = false;
         }
     }
 

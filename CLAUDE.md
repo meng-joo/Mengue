@@ -494,6 +494,8 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - 글꼴은 한글이 모두 든 `Sam3KRFont SDF` 를 쓴다 (`UiKit.Font`). 씬의 글자 여덟 개는 글자를 80여 개만 담는 `Sam3KRFont SDF 1`(동적 폰트)을 쓴다.
   거기에 실행 중에 새 글을 넣으면 없는 글자가 컴퓨터의 기본 글꼴로 나와서 한 줄에 두 글꼴이 섞이고 줄 높이도 달라진다.
   글을 바꿔 넣는 글자는 `UiKit.UseGameFont(text)` 를 먼저 부른다 (인벤토리의 이름·능력치, 오른쪽 위 안내 문구)
+- 한글은 낱말 사이(빈칸)에서만 줄이 바뀐다 ("없습 / 니다" 처럼 끊기지 않게). `GameSystem.Boot` 이 TMP 의 `useModernHangulLineBreakingRules` 를 실행 중에 켠다 (`TMP Settings` 에셋은 그대로다)
+- 돈은 `$1,234` 로 쓴다 (기호가 앞, 세 자리마다 쉼표. 전각 기호 `＄` 는 게임 글꼴에 없다). 전투의 대사만 2022년의 글대로 "1234원" 이다
 - `EventTrigger` 를 붙인 상자 안에 단추를 두면, 누른 채 마우스가 10픽셀 넘게 움직였을 때 클릭이 취소된다 (부모가 끌기를 대신 받는다).
   단추에도 `EventTrigger` 를 붙이면 괜찮다 (`RetroDesktop.KeepClick`)
 - 이동 키: 여러 방향키를 함께 누르면 가장 나중에 누른 쪽으로 간다. 그쪽이 벽이면 함께 누른 다른 쪽으로 간다.

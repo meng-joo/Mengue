@@ -277,7 +277,7 @@ public class SkillUI : MonoBehaviour
 
     private void UpdateRunAwayCost()
     {
-        _runAwayCost.text = $"-{GameManager.RunAwayCost}$";
+        _runAwayCost.text = $"-${GameManager.RunAwayCost:N0}";
     }
 
     // 전투가 끝나 필드로 돌아간다. (싸운 적을 없애고 새 적을 놓는 것은 PlayerBehave 가 전투 화면을 닫을 때 한다)

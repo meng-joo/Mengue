@@ -126,7 +126,7 @@ public class HomeMenus : MonoBehaviour
         while (done < total && !quit)
         {
             ParryRing ring = RingFor(lesson);
-            parry.Begin(ring, () => me, GameBalance.ParryPerfectWindow, GameBalance.ParryGoodWindow, GameBalance.ParryLateGrace, $"{done + 1} / {total}");
+            parry.Begin(ring, () => me, GameBalance.ParryPerfectWindow, GameBalance.ParryGoodWindow, GameBalance.ParryLateGrace, $"{done + 1}/{total}");
             SoundClips.Play(Sfx.Windup);
 
             bool swung = false;
