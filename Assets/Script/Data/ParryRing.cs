@@ -14,17 +14,30 @@ public struct ParryRing
     public Move move;
     /// <summary>고리가 완전히 겹칠 때까지의 시간(초).</summary>
     public float duration;
+    /// <summary>이만큼 줄어들면 고리가 보이지 않게 된다 (으스스). 0 이면 끝까지 보인다.</summary>
+    public float hideAt;
 
     // 꺾이는 곳 둘: 그때의 시간과, 얼마나 줄어들었는지 (0 시작, 1 겹침)
     private float _time1, _at1, _time2, _at2;
 
-    /// <summary>적의 이번 공격에 쓸 고리를 정한다.</summary>
-    public static ParryRing Roll(int level, bool boss)
+    /// <summary>적의 이번 공격에 쓸 고리를 정한다. hit: 한 차례에 여러 번 때리는 적의 몇 번째 공격인지 (0부터).</summary>
+    public static ParryRing Roll(int level, bool boss, EnemyKind kind = null, int hit = 0)
     {
         float roll = Random.value;
         float pause = GameBalance.ParryPauseChance(level, boss), rush = GameBalance.ParryRushChance(level, boss);
+        float time = GameBalance.ParryRingTime(level, boss, Random.value);
+        if (kind != null && kind.Has(EnemyTrait.HideRing))
+        {
+            // 사라진 뒤에도 박자를 셀 수 있게 늘 같은 빠르기로 줄어든다
+            ParryRing ring = Make(Move.Steady, time, 0f);
+            ring.hideAt = GameBalance.HideRingAt;
+            return ring;
+        }
+        if (kind != null && kind.Has(EnemyTrait.QuickRing)) return Make(Move.Rush, Mathf.Max(GameBalance.ParryRingTimeLeast, time / GameBalance.QuickRingSpeed), 0f);
+        if (hit > 0) pause = 0f;        // 이어지는 공격은 머뭇거리지 않는다
+
         Move move = roll < pause ? Move.Pause : (roll < pause + rush ? Move.Rush : Move.Steady);
-        return Make(move, GameBalance.ParryRingTime(level, boss, Random.value), Random.Range(GameBalance.ParryPauseMin, GameBalance.ParryPauseMax));
+        return Make(move, time, Random.Range(GameBalance.ParryPauseMin, GameBalance.ParryPauseMax));
     }
 
     /// <summary>움직임을 골라서 만든다. time: 보통 빠르기로 줄어드는 시간, pause: 멈칫할 때 멈춰 있는 시간.</summary>

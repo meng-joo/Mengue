@@ -14,6 +14,10 @@ public class ProfileData
     /// <summary>숙련: 그 캐릭터로 잡은 적 수 (전용 커맨드가 열린다).</summary>
     public int[] kills = new int[Characters.Count];
 
+    /// <summary>만나 본 적과 잡은 수 (EnemyKinds 의 번호 순서). 처음 만난 적은 어떤 적인지 알려 준다.</summary>
+    public bool[] foeSeen = new bool[EnemyKinds.Count];
+    public int[] foeKills = new int[EnemyKinds.Count];
+
     public int parries;         // 완벽한 패링
     public int ambushes;        // 기습으로 시작한 전투
     public int luckJackpots;    // 행운 칸의 대박
@@ -69,19 +73,21 @@ public static class Profile
         if (data == null || data.version != Version) data = new ProfileData();
 
         // 손상됐거나 캐릭터 수가 달라진 저장도 읽을 수 있게 길이를 맞춘다
-        data.unlocked = Fit(data.unlocked);
-        data.fresh = Fit(data.fresh);
-        data.kills = Fit(data.kills);
+        data.unlocked = Fit(data.unlocked, Characters.Count);
+        data.fresh = Fit(data.fresh, Characters.Count);
+        data.kills = Fit(data.kills, Characters.Count);
+        data.foeSeen = Fit(data.foeSeen, EnemyKinds.Count);
+        data.foeKills = Fit(data.foeKills, EnemyKinds.Count);
         data.unlocked[GameBalance.CharMeng] = true;
         if (!Characters.IsValid(data.lastCharacter) || !data.unlocked[data.lastCharacter]) data.lastCharacter = GameBalance.CharMeng;
         return data;
     }
 
-    private static T[] Fit<T>(T[] array)
+    private static T[] Fit<T>(T[] array, int count)
     {
-        if (array != null && array.Length == Characters.Count) return array;
+        if (array != null && array.Length == count) return array;
 
-        T[] fitted = new T[Characters.Count];
+        T[] fitted = new T[count];
         if (array != null) Array.Copy(array, fitted, Mathf.Min(array.Length, fitted.Length));
         return fitted;
     }
@@ -200,6 +206,22 @@ public static class Profile
     {
         if (!Characters.IsValid(character)) return;
         Data.kills[character]++;
+        _dirty = true;
+    }
+
+    /// <summary>이 종류의 적과 싸우기 시작했다. 처음 만난 종류면 true.</summary>
+    public static bool Meet(int kind)
+    {
+        if (Data.foeSeen[kind]) return false;
+        Data.foeSeen[kind] = true;
+        _dirty = true;
+        return true;
+    }
+
+    /// <summary>이 종류의 적을 잡았다.</summary>
+    public static void ReportFoe(int kind)
+    {
+        Data.foeKills[kind]++;
         _dirty = true;
     }
 

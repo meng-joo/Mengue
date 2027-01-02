@@ -59,14 +59,18 @@ public class BattleEffect : MonoBehaviour
     /// 전환을 시작한다. i: 0 일반 적, 1 보스 (얼굴 그림).
     /// onCovered: 화면이 다 덮였을 때 한 번. onDone: 띠가 다 걷혔을 때 한 번. 건너뛰어도(Skip) 둘 다 불린다.
     /// </summary>
-    public void Play(int i, Action onCovered, Action onDone)
+    public void Play(Enemy enemy, Action onCovered, Action onDone)
     {
         RememberHome();
         if (_sequence != null && _sequence.IsActive()) _sequence.Kill();
 
         // 내 얼굴: 맹그는 씬에 있는 그림 그대로, 나머지는 고른 캐릭터의 얼굴
         _profileImage[0].sprite = Characters.Current == GameBalance.CharMeng ? _myPicture : PixelArt.Face(Characters.Current);
-        if (_enemyprofile != null && i < _enemyprofile.Length) _profileImage[1].sprite = _enemyprofile[i];
+        // 상대의 얼굴: 흐헹헹과 뽀스는 씬에 연결된 그림, 나머지는 종류의 얼굴
+        int i = enemy.IsBoss ? 1 : 0;
+        bool scene = enemy.Kind.original && _enemyprofile != null && i < _enemyprofile.Length;
+        _profileImage[1].sprite = scene ? _enemyprofile[i] : EnemyArt.Face(enemy.Kind);
+        _profileImage[1].color = scene ? Color.white : EnemyArt.Tint(enemy.Kind);
         ResetToHome();
         SetShown(true);
 

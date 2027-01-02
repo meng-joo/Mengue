@@ -646,17 +646,19 @@ public class Setting : MonoBehaviour
     /// <summary>
     /// 적 하나를 정해진 칸에 놓는다 (보스 칸에서 불러낸 보스, 이벤트로 나타난 적).
     /// temporary 인 적은 전투가 끝나도 새 적으로 바뀌지 않고 그냥 사라진다.
+    /// kind 를 정하지 않으면 일반 적은 지금 층에서 나오는 종류 중 하나, 보스는 그 층의 보스다.
     /// </summary>
-    public Enemy SpawnEnemyAt(bool boss, int x, int z, bool temporary)
+    public Enemy SpawnEnemyAt(bool boss, int x, int z, bool temporary, EnemyKind kind = null)
     {
         GameObject prefab = boss ? bossPrefab : enemyPrefab;
         if (prefab == null) return null;
+        if (kind == null) kind = boss ? EnemyKinds.Boss(GameManager.Floor) : EnemyKinds.Roll(GameManager.Floor, GameManager.FieldLevel);
 
         // 프리팹에 들어 있는 높이만 쓴다. 가로 위치는 칸 한가운데에 맞춘다
         float height = prefab.transform.position.y;
         GameObject created = Instantiate(prefab, new Vector3(x, height, z), Quaternion.Euler(0, 180, 0), transform);
         Enemy enemy = created.GetComponent<Enemy>();
-        enemy.Setup(boss ? GameManager.instance.bossEnemyData : GameManager.instance.commonEnemyData, GameManager.FieldLevel, Danger, x, z, height, this);
+        enemy.Setup(boss ? GameManager.instance.bossEnemyData : GameManager.instance.commonEnemyData, kind, GameManager.FieldLevel, Danger, x, z, height, this);
         enemy.Temporary = temporary;
         _enemies.Add(enemy);
         return enemy;

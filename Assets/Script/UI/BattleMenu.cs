@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// 전투 화면 아래의 메뉴. 오른쪽의 세 가지 — 스킬, 적 정보, 도망치기! — 중 하나를 고르면 가운데 상자가 그 내용으로 바뀐다.
 ///  - 스킬: 공격·회복 스킬과 이 캐릭터의 전용기 둘이 한곳에 있다 (클릭 또는 숫자 키 1~4). 내 차례가 열릴 때마다 여기서 시작한다.
 ///    이름과 남은 수(필살기는 드는 콤보)만 보이고, 우클릭하면 무엇을 하는 스킬인지 왼쪽의 대사 칸에 나온다 (정확한 수치는 알려 주지 않는다)
-///  - 적 정보: 적의 네 능력치와 이기면 받는 돈
+///  - 적 정보: 적의 얼굴과 네 능력치, 이기면 받는 돈, 어떤 적인지 한마디
 /// 맨 위의 줄은 내 체력과 콤보다. 내 차례가 아니면 단추들의 테두리가 점선이 되고 마우스를 받지 않는다.
 /// 끼고 있는 아이템은 여기서 보여 주지 않는다 (2027-01 사용자의 요청. 싸우는 중에도 Tab 창에서 볼 수 있다)
 /// 오른쪽 단추 셋은 씬에 있던 것을 옮겨 쓴다. 나머지는 씬에 없고 <see cref="SkillUI"/> 가 자기 밑에 만든다.
@@ -49,7 +49,7 @@ public class BattleMenu : MonoBehaviour
     private HpBar _hp;
     private TextMeshProUGUI _hpText;
     private TextMeshProUGUI _combo;
-    private TextMeshProUGUI _frenzy;
+    private TextMeshProUGUI _status;        // 폭주, 독, 얼음
 
     // 오른쪽 단추: 스킬, 적 정보, 도망치기
     private const int EntryCount = 3;
@@ -65,9 +65,11 @@ public class BattleMenu : MonoBehaviour
     private readonly TextMeshProUGUI[] _rowCosts = new TextMeshProUGUI[RowCount];
 
     // 적 정보
+    private Image _enemyFace;
     private TextMeshProUGUI _enemyName;
     private readonly TextMeshProUGUI[] _enemyStats = new TextMeshProUGUI[4];
     private TextMeshProUGUI _enemyNote;
+    private TextMeshProUGUI _enemyHint;
 
     private int _comboSerial = -1;
 
@@ -139,8 +141,8 @@ public class BattleMenu : MonoBehaviour
         rect.anchoredPosition = new Vector2(Right - Left - Pad, -27f);
         rect.sizeDelta = new Vector2(300f, 40f);
 
-        _frenzy = UiKit.NewText("Frenzy", inside, "", 20f, Color.white);
-        UiKit.PlaceTopLeft(_frenzy.rectTransform, 816f, 10f, 150f, 34f);
+        _status = UiKit.NewText("Status", inside, "", 20f, Color.white);
+        UiKit.PlaceTopLeft(_status.rectTransform, 816f, 10f, 250f, 34f);
     }
 
     private RectTransform NewPage(Page page, RectTransform inside)
@@ -190,8 +192,10 @@ public class BattleMenu : MonoBehaviour
 
     private void BuildEnemy(RectTransform root)
     {
+        _enemyFace = UiKit.NewImage("Face", root, Color.white);
+        UiKit.PlaceTopLeft(_enemyFace.rectTransform, Pad, 6f, 48f, 48f);
         _enemyName = UiKit.NewText("Name", root, "", 26f, Color.white);
-        UiKit.PlaceTopLeft(_enemyName.rectTransform, Pad + 4f, 10f, Inner - Pad * 2f, 38f);
+        UiKit.PlaceTopLeft(_enemyName.rectTransform, Pad + 60f, 10f, Inner - Pad * 2f - 60f, 38f);
 
         string[] labels = { "체력", "공격력", "방어력", "이속" };
         Sprite[] icons = { UiArt.Instance.heal, UiArt.Instance.attack, UiArt.Instance.defence, UiArt.Instance.Speed };
@@ -202,7 +206,7 @@ public class BattleMenu : MonoBehaviour
         {
             float width = i == 0 ? HealthWidth : (Inner - Pad * 2f - RowGap * 3f - HealthWidth) / 3f;
             RectTransform tile = UiKit.NewRect("Tile" + i, root);
-            UiKit.PlaceTopLeft(tile, left, 56f, width, 64f);
+            UiKit.PlaceTopLeft(tile, left, 60f, width, 64f);
             left += width + RowGap;
 
             Image icon = UiKit.NewImage("Icon", tile, tints[i], icons[i]);
@@ -216,8 +220,10 @@ public class BattleMenu : MonoBehaviour
         }
 
         _enemyNote = UiKit.NewText("Note", root, "", 20f, Color.white, TextAlignmentOptions.TopLeft);
-        _enemyNote.lineSpacing = 14f;
-        UiKit.PlaceTopLeft(_enemyNote.rectTransform, Pad + 4f, 140f, Inner - Pad * 2f, 60f);
+        UiKit.PlaceTopLeft(_enemyNote.rectTransform, Pad + 4f, 132f, Inner - Pad * 2f, 30f);
+        _enemyHint = UiKit.NewText("Hint", root, "", 20f, Color.white, TextAlignmentOptions.TopLeft);
+        _enemyHint.lineSpacing = 10f;
+        UiKit.PlaceTopLeft(_enemyHint.rectTransform, Pad + 4f, 164f, Inner - Pad * 2f, 58f);
     }
 
     // 씬에 있던 단추를 오른쪽 줄의 index 번째 자리에 놓는다
@@ -330,7 +336,7 @@ public class BattleMenu : MonoBehaviour
 
         int combo = Combo.Count;
         Set(_combo, $"콤보 x{combo}");
-        Set(_frenzy, _owner.FrenzyTurns > 0 ? $"폭주 {_owner.FrenzyTurns}번 남음" : "");
+        Set(_status, _owner.StatusText);
 
         if (_comboSerial == Combo.Serial) return;
         // 콤보가 바뀌면 숫자가 톡 튄다
@@ -365,7 +371,8 @@ public class BattleMenu : MonoBehaviour
         FillRow(0, "공격", $"{attacks}개", attacks > 0, UiArt.AttackTint);
 
         int heals = run.skillCount[GameBalance.SkillHeal];
-        FillRow(1, "회복", $"{heals}개", heals > 0, UiArt.HealTint);
+        bool frozen = _owner.HandsFrozen;
+        FillRow(1, "회복", frozen ? "얼었다" : $"{heals}개", heals > 0 && !frozen, UiArt.HealTint);
 
         Set(_commandLabel, $"{Characters.Name(who)}의 필살기");
         for (int slot = 0; slot < GameBalance.CommandCount; slot++)
@@ -406,6 +413,9 @@ public class BattleMenu : MonoBehaviour
         Set(_enemyStats[3], enemy.Speed.ToString());
 
         Set(_enemyNote, $"이기면  ${GameManager.RewardOf(enemy):N0}");
+        Set(_enemyHint, enemy.Kind.hint);
+        _enemyFace.sprite = EnemyArt.Face(enemy.Kind);
+        _enemyFace.color = EnemyArt.Tint(enemy.Kind);
     }
 
     // 글이 달라졌을 때만 다시 쓴다 (같은 글을 매 프레임 넣으면 글자를 매번 다시 만든다)

@@ -480,7 +480,7 @@ public class SpecialTiles : MonoBehaviour
         _ringTimer = 0f;
         RefreshPrompts();
 
-        ShowInfo($"보스가 나타났다!\n{Mathf.RoundToInt(GameBalance.BossTileLifetime)}초 뒤에 사라진다");
+        ShowInfo($"보스 {Josa.Attach(EnemyKinds.Boss(GameManager.Floor).name, "이", "가")} 나타났다!\n{Mathf.RoundToInt(GameBalance.BossTileLifetime)}초 뒤에 사라진다");
         SoundClips.Play(Sfx.BossAppear);
     }
 
@@ -587,6 +587,12 @@ public class SpecialTiles : MonoBehaviour
         Color color = ColorOf(Kind.Chest);
         Vector3 at = new Vector3(tile.x, 0.4f, tile.z);
 
+        if (GameManager.Floor >= GameBalance.MimicFloor && Random.value < GameBalance.MimicChance)
+        {
+            WakeMimic(tile, player);
+            return;
+        }
+
         int pick = GameBalance.Pick(GameBalance.ChestWeightsFor(Characters.Current), Random.value);
         // 스킬이 가득 찼으면 돈으로 준다
         if (pick == 2 && run.skillCount[GameBalance.SkillAttack] >= GameManager.SkillLimit(GameBalance.SkillAttack)) pick = 0;
@@ -643,6 +649,21 @@ public class SpecialTiles : MonoBehaviour
         Remove(tile);
         Quests.Report(GameBalance.QuestChest);
         AfterReward(player);
+    }
+
+    // 상자가 아니라 적이었다 (꿀꺽이). 잡으면 아이템을 꼭 떨어뜨린다
+    private void WakeMimic(Tile tile, PlayerBehave player)
+    {
+        Vector3 at = new Vector3(tile.x, 0.4f, tile.z);
+        EnemyKind mimic = EnemyKinds.Find("꿀꺽이");
+        Fx.Play(Fx.Clip.Poof, at, mimic.color, 1.8f);
+        Fx.Chips(at, mimic.color, 8, 5f, 0.2f, 0.6f, Vector3.up, 60f);
+        SoundClips.Play(Sfx.Chest);
+        SoundClips.Play(Sfx.Trap);
+
+        Remove(tile);
+        Quests.Report(GameBalance.QuestChest);
+        StartEventFight(player, true, mimic);
     }
 
     // 행운 칸: 글자가 빠르게 돌다가 멈추는 곳이 결과다. 좋은 일이 더 많지만 잃을 수도 있다
@@ -746,18 +767,17 @@ public class SpecialTiles : MonoBehaviour
     private void OpenEvent(Tile tile, PlayerBehave player)
     {
         CaveEvent cave = CaveEvents.Draw(_setting);
-        int fight = CaveEvents.FightNone;
+        CaveEvents.Result outcome = new CaveEvents.Result("");
 
         ChoicePanel.Instance.Open(cave.title, cave.text, cave.choices,
             index =>
             {
                 RunData run = GameManager.Run;
                 int money = run.money, health = run.health, skills = SkillTotal(run);
-                CaveEvents.Result result = cave.pick(index);
-                fight = result.fight;
+                outcome = cave.pick(index);
                 PlayOutcome(run.money - money, run.health - health, SkillTotal(run) - skills);
                 player._stateUI.UpdateStateText();
-                return result.text;
+                return outcome.text;
             },
             () =>
             {
@@ -767,7 +787,8 @@ public class SpecialTiles : MonoBehaviour
                     player.PlayerWin();
                     return;
                 }
-                if (fight != CaveEvents.FightNone) StartEventFight(player, fight == CaveEvents.FightCaught);
+                if (outcome.gear != 0) GiveGear(player, outcome.gear);
+                if (outcome.fight != CaveEvents.FightNone) StartEventFight(player, outcome.fight == CaveEvents.FightCaught, outcome.foe);
             });
     }
 
@@ -786,8 +807,8 @@ public class SpecialTiles : MonoBehaviour
         else if (money < 0) SoundClips.Play(Sfx.Lose);
     }
 
-    // 이벤트에서 싸움이 났다: 적 하나가 바로 옆 칸에 나타난다
-    private void StartEventFight(PlayerBehave player, bool caught)
+    // 이벤트나 상자에서 싸움이 났다: 적 하나가 바로 옆 칸에 나타난다. kind 가 없으면 그 층에서 나오는 적 중 하나
+    private void StartEventFight(PlayerBehave player, bool caught, EnemyKind kind = null)
     {
         int[] offsets = { 0, 1, 1, 0, -1, 0, 0, -1 };
         for (int i = 0; i < 4; i++)
@@ -796,10 +817,10 @@ public class SpecialTiles : MonoBehaviour
             int z = player.GridZ + offsets[i * 2 + 1];
             if (!Setting.IsCaveFloor(x, z)) continue;
 
-            Enemy enemy = _setting.SpawnEnemyAt(false, x, z, true);
+            Enemy enemy = _setting.SpawnEnemyAt(false, x, z, true, kind);
             if (enemy == null) return;
 
-            player.BeginEncounter(enemy, caught ? PlayerBehave.Encounter.Caught : PlayerBehave.Encounter.Ambush);
+            player.BeginEncounter(enemy, caught ? PlayerBehave.Encounter.Caught : PlayerBehave.Encounter.Ambush, enemy.Kind.weight == 0 ? "상자가 아니다!" : null);
             return;
         }
     }

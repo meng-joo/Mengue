@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-/// <summary>일반 적 (흐헹헹). Enemy 프리팹에 붙어 있다.</summary>
+/// <summary>일반 적. Enemy 프리팹에 붙어 있다. 종류(흐헹헹, 쿨쿨이 ...)는 EnemyKinds 에 있다.</summary>
 public class CommonEnemy : Enemy
 {
     public override bool IsBoss

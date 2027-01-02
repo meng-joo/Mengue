@@ -193,21 +193,49 @@ public static class BattleFx
     }
 
     /// <summary>
-    /// 적의 공격을 그대로 맞았다. 공격의 이름대로 보인다: 일반 적의 "폭발펀치"는 주황 폭발, 보스의 "전기찌릿"은 노란 불꽃과 번개.
+    /// 적의 공격을 그대로 맞았다. 공격의 이름대로 보인다 (그림과 색은 EnemyKinds 의 표): "폭발펀치"는 주황 폭발, "전기찌릿"은 노란 불꽃과 번개.
     /// 크게 터지는 그림이라 몸 뒤에 놓는다 (맞은 캐릭터가 가려지지 않게)
     /// </summary>
-    public static void PlayerHit(Vector3 body, bool byBoss)
+    public static void PlayerHit(Vector3 body, EnemyKind by)
     {
-        if (byBoss)
-        {
-            Fx.Play(Fx.Clip.Spark, Behind(body, 1f), _yellow, 3.4f);
-            Fx.Icon(PixelArt.Zap, Beside(body, 1f, Me), 1.5f);
-        }
-        else
-        {
-            Fx.Play(Fx.Clip.Burst, Behind(body + Vector3.up * 0.15f, 1f), _orange, 3.4f);
-        }
+        Fx.Play(by.clip, Behind(body + Vector3.up * 0.15f, 1f), by.clipColor, by.clipSize);
+        if (by.icon != null) Fx.Icon(by.icon(), Beside(body, 1f, Me), 1.5f);
         Fx.Chips(body, _yellow, 8, 7f, 0.22f, 0.4f);
+    }
+
+    /// <summary>적의 특징이 무언가를 했다: 몸 옆에 아이콘 하나. mine: 내 몸에 일어난 일.</summary>
+    public static void Sign(Vector3 at, Sprite icon, float size, bool mine, float seconds = 0.8f)
+    {
+        Fx.Icon(icon, Beside(at, size, mine ? Me : Foe), 1.35f, seconds);
+    }
+
+    /// <summary>적의 껍질이 공격을 막고 깨졌다.</summary>
+    public static void ShellBreak(Vector3 at, Vector3 from, float size)
+    {
+        Fx.Play(Fx.Clip.Guard, Front(at, size), _dust, 1.6f * size);
+        Fx.Icon(PixelArt.Shield, Beside(at, size, Foe), 1.2f);
+        Fx.Chips(at, _dust, 7, 6f, 0.24f, 0.5f, Direction(at, from), 80f);
+    }
+
+    /// <summary>가시에 찔렸다 (때린 내가).</summary>
+    public static void Pricked(Vector3 at, Color color)
+    {
+        Fx.Icon(PixelArt.Spike, Beside(at, 1f, Me), 1.2f);
+        Fx.Chips(at, color, 5, 5f, 0.18f, 0.4f);
+    }
+
+    /// <summary>펑! 몸이 통째로 터졌다.</summary>
+    public static void Blast(Vector3 at)
+    {
+        Fx.Play(Fx.Clip.Burst, Front(at + Vector3.up * 0.2f, 1f), _orange, 4.2f);
+        Fx.Chips(at, _yellow, 12, 9f, 0.26f, 0.5f);
+    }
+
+    /// <summary>독이 몸에서 돈다 (나).</summary>
+    public static void Venom(Vector3 at)
+    {
+        Fx.Icon(PixelArt.Poison, Beside(at, 1f, Me), 1.1f);
+        Fx.Floaters(at, _purple, 4, 0.5f);
     }
 
     /// <summary>완벽한 패링: 쨍 하고 튕겨 낸다.</summary>

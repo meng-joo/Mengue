@@ -27,6 +27,7 @@ public static class PixelArt
     private static Sprite _zap;
     private static Sprite _boot, _bootUp;
     private static Sprite _lock;
+    private static Sprite _sleep, _snow, _flame;
     private static Sprite _speaker, _speakerOff;
 
     public static Sprite Make(string[] rows, params Color[] palette)
@@ -392,7 +393,7 @@ public static class PixelArt
     }
 
     // 빈칸('.')을 검정('3')으로 채운다
-    private static string[] Filled(string[] rows)
+    public static string[] Filled(string[] rows)
     {
         string[] filled = new string[rows.Length];
         for (int i = 0; i < rows.Length; i++) filled[i] = rows[i].Replace('.', '3');
@@ -749,6 +750,84 @@ public static class PixelArt
                 }, new Color(0.92f, 0.92f, 0.95f, 1f), Color.black);
             }
             return _lock;
+        }
+    }
+
+    /// <summary>졸고 있다 (Z z).</summary>
+    public static Sprite Sleep
+    {
+        get
+        {
+            if (_sleep == null)
+            {
+                _sleep = Make(new[]
+                {
+                    "....111111",
+                    "....111111",
+                    "........11",
+                    ".......11.",
+                    "......11..",
+                    ".....11...",
+                    "....111111",
+                    "1111111111",
+                    "...1......",
+                    "..1.......",
+                    "1111......",
+                }, new Color(0.7f, 0.76f, 1f, 1f));
+            }
+            return _sleep;
+        }
+    }
+
+    /// <summary>얼었다 (눈송이).</summary>
+    public static Sprite Snow
+    {
+        get
+        {
+            if (_snow == null)
+            {
+                _snow = Make(new[]
+                {
+                    "....111....",
+                    "..1..1..1..",
+                    ".1.1.1.1.1.",
+                    "..1.111.1..",
+                    "1..11211..1",
+                    "11112221111",
+                    "1..11211..1",
+                    "..1.111.1..",
+                    ".1.1.1.1.1.",
+                    "..1..1..1..",
+                    "....111....",
+                }, new Color(0.62f, 0.92f, 1f, 1f), Color.white);
+            }
+            return _snow;
+        }
+    }
+
+    /// <summary>심지가 타들어 간다, 화가 났다 (불꽃).</summary>
+    public static Sprite Flame
+    {
+        get
+        {
+            if (_flame == null)
+            {
+                _flame = Make(new[]
+                {
+                    "....1.....",
+                    "....11....",
+                    "...111....",
+                    "..1111.1..",
+                    "..1111111.",
+                    ".111211111",
+                    ".112221111",
+                    ".112222111",
+                    ".112332211",
+                    "..1233211.",
+                    "...12211..",
+                }, new Color(1f, 0.36f, 0.12f, 1f), new Color(1f, 0.72f, 0.2f, 1f), new Color(1f, 1f, 0.75f, 1f));
+            }
+            return _flame;
         }
     }
 

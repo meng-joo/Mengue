@@ -14,6 +14,9 @@ public static class Josa
 
     private static bool HasFinalConsonant(char last)
     {
+        // 숫자는 읽는 소리대로: 영 일 삼 육 칠 팔은 받침이 있다 (+1을, +2를)
+        if (last >= '0' && last <= '9') return "013678".IndexOf(last) >= 0;
+
         // 한글 음절(가~힣)은 (글자 - '가') % 28 이 0이면 받침이 없다
         if (last < '가' || last > '힣') return false;
         return (last - '가') % 28 != 0;

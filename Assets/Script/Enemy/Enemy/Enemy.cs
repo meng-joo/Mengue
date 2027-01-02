@@ -23,6 +23,8 @@ public abstract class Enemy : MonoBehaviour
     #endregion
 
     public EnemyDataSO Data { get; private set; }
+    /// <summary>적의 종류: 이름, 얼굴, 능력치의 배율, 특징.</summary>
+    public EnemyKind Kind { get; private set; } = EnemyKinds.Plain;
     public int Level { get; private set; }
     /// <summary>나타났을 때의 동굴 위험도. 높을수록 체력·공격력·보상이 크다.</summary>
     public int Danger { get; private set; }
@@ -48,12 +50,24 @@ public abstract class Enemy : MonoBehaviour
     public abstract float BattleTilt { get; }
     /// <summary>전투에서 플레이어와 떨어져 서는 거리.</summary>
     public abstract float BattleDistance { get; }
-    /// <summary>이펙트와 시야 표시에 쓰는 대표 색.</summary>
+    /// <summary>바닥의 시야 표시에 쓰는 색. 종류와 상관없이 일반 적은 빨강, 보스는 보라다 (위험한 칸이 한눈에 보이게).</summary>
     public abstract Color ThemeColor { get; }
 
+    /// <summary>몸의 대표 색 (이펙트).</summary>
+    public Color BodyColor
+    {
+        get { return Kind.color; }
+    }
+
+    // 흐헹헹과 뽀스는 이름과 공격의 이름이 데이터 에셋에 있다
     public string Name
     {
-        get { return Data.displayName; }
+        get { return Kind.original ? Data.displayName : Kind.name; }
+    }
+
+    public string AttackName
+    {
+        get { return Kind.original ? Data.attackName : Kind.attack; }
     }
 
     private enum Mind { Patrol, Alert, Chase, Lost }
@@ -86,23 +100,38 @@ public abstract class Enemy : MonoBehaviour
 
         Danger = danger;
         float stat = GameBalance.DangerStat(danger, IsBoss);
-        MaxHealth = Mathf.RoundToInt(Data.Health(Level) * stat);
+        MaxHealth = Mathf.RoundToInt(Data.Health(Level) * Kind.health * stat);
         Health = MaxHealth;
-        Attack = Mathf.RoundToInt(Data.Attack(Level) * stat);
-        Money = GameBalance.RewardMoney(Data.Money(Level), GameBalance.DangerReward(danger));
+        Attack = Mathf.RoundToInt(Data.Attack(Level) * Kind.power * stat);
+        Money = GameBalance.RewardMoney(Data.Money(Level), Kind.money * GameBalance.DangerReward(danger));
     }
 
-    public void Setup(EnemyDataSO data, int level, int danger, int x, int z, float fieldHeight, Setting setting)
+    /// <summary>최대 체력의 ratio 만큼 회복하고, 회복한 양을 돌려준다.</summary>
+    public int Recover(float ratio)
+    {
+        return RecoverAbout(MaxHealth * ratio);
+    }
+
+    public int RecoverAbout(float amount)
+    {
+        int before = Health;
+        Health = Mathf.Min(MaxHealth, Health + GameBalance.Vary(amount));
+        return Health - before;
+    }
+
+    public void Setup(EnemyDataSO data, EnemyKind kind, int level, int danger, int x, int z, float fieldHeight, Setting setting)
     {
         Data = data;
+        Kind = kind;
+        ApplyLook();
         Level = level;
         Danger = danger;
         _setting = setting;
         _fieldHeight = fieldHeight;
         _fieldScale = transform.localScale;
 
-        Defence = data.Defence(level);
-        Speed = data.Speed(level);
+        Defence = Mathf.RoundToInt(data.Defence(level) * kind.defence);
+        Speed = Mathf.Max(1, data.Speed(level) + kind.speed);
         SetDanger(danger);
 
         GridX = x;
@@ -121,10 +150,28 @@ public abstract class Enemy : MonoBehaviour
         transform.rotation = FaceRotation();
 
         _mind = Mind.Patrol;
-        _timer = Random.Range(0.2f, GameBalance.EnemyPatrolInterval(IsBoss, Speed));
+        _timer = Random.Range(0.2f, PatrolInterval);
         _straightGoal = Random.Range(2, 6);
 
-        _sight = EnemySight.Create(this, ThemeColor, setting.transform);
+        _sight = EnemySight.Create(this, kind.Has(EnemyTrait.Coward) ? _cowardSight : ThemeColor, setting.transform);
+    }
+
+    private static readonly int _colorId = Shader.PropertyToID("_Color");
+    private static readonly int _mainTexId = Shader.PropertyToID("_MainTex");
+    private static readonly Color _cowardSight = new Color(1f, 0.85f, 0.25f, 1f);       // 들켜도 덤비지 않고 도망치는 적
+
+    // 종류의 얼굴과 색, 크기를 몸에 입힌다. 재질 에셋은 건드리지 않는다 (흐헹헹과 뽀스는 프리팹 그대로다)
+    private void ApplyLook()
+    {
+        transform.localScale *= Kind.size;
+        Renderer body = GetComponent<Renderer>();
+        if (Kind.original || body == null) return;
+
+        MaterialPropertyBlock look = new MaterialPropertyBlock();
+        look.SetTexture(_mainTexId, EnemyArt.Face(Kind).texture);
+        look.SetColor(_colorId, EnemyArt.Tint(Kind));
+        body.SetPropertyBlock(look);
+        Actor.BaseBlock = look;
     }
 
     private void OnDestroy()
@@ -135,7 +182,7 @@ public abstract class Enemy : MonoBehaviour
     #region 시야, 맞닿음
     public int SightRange
     {
-        get { return GameBalance.EnemySightRange(IsBoss); }
+        get { return GameBalance.EnemySightRange(IsBoss) + (Kind.Has(EnemyTrait.WideEye) ? GameBalance.WideEyeSight : 0) - (Kind.Has(EnemyTrait.Sleepy) ? GameBalance.SleepySight : 0); }
     }
 
     /// <summary>
@@ -162,10 +209,10 @@ public abstract class Enemy : MonoBehaviour
         return Mathf.Max(dx, dz) <= BodyRadius + 1 && Mathf.Min(dx, dz) <= BodyRadius;
     }
 
-    /// <summary>플레이어를 알아챈 상태인지 (발견했거나 쫓는 중).</summary>
+    /// <summary>플레이어를 알아채고 덤비려는 상태인지 (발견했거나 쫓는 중). 겁쟁이는 덤비지 않고 등을 보이며 도망치므로 늘 false 다 (붙잡으면 기습이 된다).</summary>
     public bool IsAware
     {
-        get { return _mind == Mind.Alert || _mind == Mind.Chase; }
+        get { return !Kind.Has(EnemyTrait.Coward) && (_mind == Mind.Alert || _mind == Mind.Chase); }
     }
     #endregion
 
@@ -191,7 +238,7 @@ public abstract class Enemy : MonoBehaviour
                 }
                 else if (_timer <= 0f)
                 {
-                    _timer = NextStep(GameBalance.EnemyPatrolInterval(IsBoss, Speed));
+                    _timer = NextStep(PatrolInterval);
                     PatrolStep();
                 }
                 break;
@@ -216,7 +263,8 @@ public abstract class Enemy : MonoBehaviour
                 else if (_timer <= 0f)
                 {
                     _timer = NextStep(GameBalance.EnemyChaseInterval(IsBoss, Speed));
-                    ChaseStep(player);
+                    if (Kind.Has(EnemyTrait.Coward)) FleeStep(player);
+                    else ChaseStep(player);
                 }
                 break;
 
@@ -228,7 +276,7 @@ public abstract class Enemy : MonoBehaviour
                 else if (_timer <= 0f)
                 {
                     _mind = Mind.Patrol;
-                    _timer = GameBalance.EnemyPatrolInterval(IsBoss, Speed);
+                    _timer = PatrolInterval;
                     _sight.HideMark();
                     if (_tired) TurnAway();
                 }
@@ -237,6 +285,11 @@ public abstract class Enemy : MonoBehaviour
 
         // 맞닿으면 전투. (전투 직후 등 봐주는 시간에는 적 쪽에서 먼저 걸지 않는다)
         if (!_inBattle && !_setting.InGrace && Touches(player.GridX, player.GridZ)) player.BeginEncounter(this);
+    }
+
+    private float PatrolInterval
+    {
+        get { return GameBalance.EnemyPatrolInterval(IsBoss, Speed) * (Kind.Has(EnemyTrait.Sleepy) ? GameBalance.SleepyWalk : 1f); }
     }
 
     // 다음 걸음까지의 시간. 이번 프레임에 지나친 만큼을 빼서, 화면이 1초에 몇 장이든 같은 빠르기로 걷는다
@@ -252,7 +305,7 @@ public abstract class Enemy : MonoBehaviour
 
         _mind = Mind.Patrol;
         _tired = false;
-        _timer = Random.Range(0.3f, GameBalance.EnemyPatrolInterval(IsBoss, Speed));
+        _timer = Random.Range(0.3f, PatrolInterval);
         _straight = 0;
 
         GridX = x;
@@ -376,6 +429,31 @@ public abstract class Enemy : MonoBehaviour
         FaceToward(player.GridX, player.GridZ);
         ShowFacing(0.1f);
         _sight.Rebuild();
+    }
+
+    // 겁쟁이: 플레이어에게서 멀어지는 쪽으로 한 칸. 벽에 막히면 벽을 따라 비켜난다
+    private void FleeStep(PlayerBehave player)
+    {
+        int bestX = 0, bestZ = 0;
+        float best = float.MinValue;
+        int[] directions = { 1, 0, -1, 0, 0, 1, 0, -1 };
+        for (int i = 0; i < directions.Length; i += 2)
+        {
+            int sx = directions[i], sz = directions[i + 1];
+            if (!_setting.CanEnemyEnter(this, GridX + sx, GridZ + sz, true)) continue;
+
+            float score = Mathf.Abs(GridX + sx - player.GridX) + Mathf.Abs(GridZ + sz - player.GridZ) + Random.value * 0.5f;
+            if (sx == _faceX && sz == _faceZ) score += 0.4f;       // 되도록 가던 쪽으로
+            if (score <= best) continue;
+            best = score;
+            bestX = sx;
+            bestZ = sz;
+        }
+        if (bestX == 0 && bestZ == 0) return;       // 막다른 곳
+
+        _faceX = bestX;
+        _faceZ = bestZ;
+        StepTo(GridX + bestX, GridZ + bestZ, GameBalance.EnemyChaseInterval(IsBoss, Speed) * 0.85f);
     }
 
     private void StepTo(int x, int z, float duration)

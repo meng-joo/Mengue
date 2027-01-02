@@ -249,13 +249,38 @@ public static class Gear
         return info == null ? Color.white : _tierColors[info.tier];
     }
 
+    // 그 재질이 나오기 시작하는 레벨의 일반 적이 주는 돈 (팔 때와 두드릴 때의 값이 여기에서 나온다)
+    private static long Unit(GearInfo info)
+    {
+        return (long)GameManager.MoneyValue * GameManager.instance.commonEnemyData.Money((info.tier - 1) * GameBalance.GearLevelsPerTier);
+    }
+
     /// <summary>팔 때 받는 돈.</summary>
     public static int Price(int code)
     {
         GearInfo info = Info(code);
         if (info == null) return 0;
-        long unit = (long)GameManager.MoneyValue * GameManager.instance.commonEnemyData.Money((info.tier - 1) * GameBalance.GearLevelsPerTier);
-        return GameBalance.RewardMoney(unit, GameBalance.GearSellRatio * (1f + GameBalance.GearSellPerPlus * Plus(code)));
+        return GameBalance.RewardMoney(Unit(info), GameBalance.GearSellRatio * (1f + GameBalance.GearSellPerPlus * Plus(code)));
+    }
+
+    /// <summary>더 두드릴 수 있는지.</summary>
+    public static bool CanForge(int code)
+    {
+        return Info(code) != null && Plus(code) < GameBalance.GearPlusMax;
+    }
+
+    /// <summary>한 번 두드리는 값.</summary>
+    public static int ForgePrice(int code)
+    {
+        GearInfo info = Info(code);
+        if (info == null) return 0;
+        return GameBalance.RewardMoney(Unit(info), GameBalance.ForgePrice * Mathf.Pow(GameBalance.ForgeGrowth, Plus(code)));
+    }
+
+    /// <summary>끼고 있는 것을 두드려 한 단계 강하게 한다. 부른 곳에서 PassiveApply 를 부른다.</summary>
+    public static void Forge(RunData run, int slot)
+    {
+        if (CanForge(run.gearWorn[slot])) run.gearWorn[slot]++;
     }
 
     /// <summary>얼마나 좋은지를 한 숫자로. 같은 자리의 것끼리 견줄 때 쓴다 (가방의 ▲ 표시, 가방이 가득 찼을 때 무엇을 팔지).</summary>
@@ -296,10 +321,10 @@ public static class Gear
     }
 
     /// <summary>적을 잡았을 때 떨어뜨리는 아이템. 떨어뜨리지 않으면 0.</summary>
-    public static int RollDrop(int level, bool boss)
+    public static int RollDrop(int level, bool boss, bool sure = false)
     {
         float chance = boss ? GameBalance.GearDropChanceBoss : GameBalance.GearDropChance * (1f + GameManager.GearBonus(GearPower.Finder));
-        return Random.value < chance ? Roll(RollTier(level, boss)) : 0;
+        return sure || Random.value < chance ? Roll(RollTier(level, boss)) : 0;
     }
 
     /// <summary>아이템을 얻은 결과.</summary>

@@ -38,6 +38,7 @@ public class Minimap : MonoBehaviour
     private static readonly Color32 White = new Color32(255, 255, 255, 255);
     private static readonly Color32 CoinColor = new Color32(232, 176, 48, 255);
     private static readonly Color32 EnemyColor = new Color32(255, 70, 70, 255);
+    private static readonly Color32 CowardColor = new Color32(255, 220, 80, 255);       // 덤비지 않고 도망치는 적 (돈이 많다)
     private static readonly Color32 StoreColor = new Color32(255, 200, 64, 255);
     private static readonly Color32 SettingColor = new Color32(140, 255, 90, 255);
     private static readonly Color32 StairColor = new Color32(140, 216, 255, 255);
@@ -341,7 +342,7 @@ public class Minimap : MonoBehaviour
             {
                 Enemy enemy = enemies[i];
                 if (enemy == null) continue;
-                Stamp(enemy.GridX, enemy.GridZ, EnemyArt, enemy.IsAware && blink ? White : EnemyColor, enemy.BodyRadius);
+                Stamp(enemy.GridX, enemy.GridZ, EnemyArt, enemy.IsAware && blink ? White : (enemy.Kind.Has(EnemyTrait.Coward) ? CowardColor : EnemyColor), enemy.BodyRadius);
             }
         }
 

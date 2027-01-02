@@ -111,6 +111,9 @@ public static class GameBalance
     public const int GearPlusMax = 5;
     /// <summary>대장간에서 강화할 때마다 능력치가 이만큼 커진다.</summary>
     public const float GearPlusRatio = 0.12f;
+    /// <summary>한 번 두드리는 값: 그 재질이 나오는 적이 주는 돈 x ForgePrice x ForgeGrowth^(지금까지 두드린 횟수).</summary>
+    public const float ForgePrice = 1.5f;
+    public const float ForgeGrowth = 1.6f;
     /// <summary>강화한 아이템은 한 번에 이만큼 더 비싸게 팔린다.</summary>
     public const float GearSellPerPlus = 0.3f;
 
@@ -344,6 +347,56 @@ public static class GameBalance
     public const int EnemyStairDistance = 4;
     #endregion
 
+    #region 적의 특징 (종류의 표는 EnemyKinds, 차례마다의 판단은 EnemyTactics)
+    /// <summary>쿨쿨이: 졸아서 차례를 쉴 확률 (이어서 두 번 졸지는 않는다).</summary>
+    public const float SleepChance = 0.45f;
+    /// <summary>쿨쿨이: 필드에서 걷는 간격에 곱하는 값과, 덜 보이는 칸 수.</summary>
+    public const float SleepyWalk = 1.7f;
+    public const int SleepySight = 1;
+    /// <summary>껍질이 막은 공격은 피해가 이만큼만 들어간다. 다시 생기는 껍질은 적의 차례 몇 번 뒤에 생긴다.</summary>
+    public const float ShellCut = 0.25f;
+    public const int ShellRegrow = 3;
+    /// <summary>쫄쫄이: 이만큼 차례를 쓰고 나면 도망친다.</summary>
+    public const int CowardTurns = 3;
+    /// <summary>슬쩍이: 한 번에 훔치는 돈 ("일반 적 한 마리가 주는 돈"의 배수. 가진 돈보다 많이 훔치지는 않는다).</summary>
+    public const float ThiefScale = 0.5f;
+    /// <summary>부릅이: 더 멀리 보는 칸 수.</summary>
+    public const int WideEyeSight = 2;
+    /// <summary>따끔이: 내가 깎은 체력의 이만큼을 나도 잃는다 (이걸로 죽지는 않는다).</summary>
+    public const float ThornRatio = 0.2f;
+    /// <summary>말랑이: 차례마다 최대 체력의 이만큼 회복한다.</summary>
+    public const float RegenRatio = 0.06f;
+    /// <summary>두 번 때리는 적의 한 대의 피해.</summary>
+    public const float TwiceScale = 0.6f;
+    public const float BossTwiceFirst = 0.5f;
+    public const float BossTwiceSecond = 0.8f;
+    /// <summary>쪽쪽이: 준 피해의 이만큼 회복한다.</summary>
+    public const float DrainRatio = 1f;
+    /// <summary>폴짝이: 기본 공격을 피할 확률.</summary>
+    public const float HopChance = 0.25f;
+    /// <summary>독: 몇 차례 동안 최대 체력의 얼마씩 잃는지 (이걸로 죽지는 않는다).</summary>
+    public const int VenomTurns = 3;
+    public const float VenomRatio = 0.05f;
+    /// <summary>씩씩이: 힘을 모은 뒤의 피해.</summary>
+    public const float ChargeScale = 1.9f;
+    /// <summary>펑펑이: 몇 번째 차례에 터지는지와 그때의 피해.</summary>
+    public const int BombFuse = 3;
+    public const float BombScale = 2.4f;
+    /// <summary>번쩍이: 고리가 이만큼 더 빨리 줄어든다.</summary>
+    public const float QuickRingSpeed = 1.2f;
+    /// <summary>으스스: 고리가 이만큼 줄어들면 사라진다 (1 이면 겹치는 순간).</summary>
+    public const float HideRingAt = 0.55f;
+    /// <summary>부글이: 체력이 바닥일 때 더 아픈 정도.</summary>
+    public const float RageBonus = 0.7f;
+    /// <summary>따라쟁이: 나를 따라 회복하는 양과, 내가 필살기를 쓴 다음의 피해.</summary>
+    public const float CopyHealRatio = 0.2f;
+    public const float CopyCommandScale = 1.5f;
+
+    /// <summary>이 층부터는 상자가 이 확률로 꿀꺽이다.</summary>
+    public const int MimicFloor = 2;
+    public const float MimicChance = 0.12f;
+    #endregion
+
     #region 동굴의 층
     /// <summary>동굴의 층 수 (지하 1층부터).</summary>
     public const int FloorCount = 5;
@@ -430,13 +483,34 @@ public static class GameBalance
     public static readonly int[] LuckWeights = { 12, 30, 20, 18, 12, 8 };
     private const int LuckBadFrom = 4;      // 여기부터가 나쁜 일이다
 
-    // 이벤트 칸의 선택지가 쓰는 값
+    // 이벤트 칸의 선택지가 쓰는 값. 돈과 값은 모두 "일반 적 한 마리가 주는 돈"의 배수
+    public const float EventTinyMoney = 0.5f;
     public const float EventSmallMoney = 1f;
+    public const float EventGoodMoney = 1.7f;
     public const float EventBigMoney = 2.5f;
-    /// <summary>이벤트에서 무언가를 살 때의 값.</summary>
+    /// <summary>이벤트에서 무언가를 살 때의 값. 아이템은 보통 것과 재질이 한 단계 좋은 것.</summary>
     public const float EventPrice = 0.6f;
+    public const float EventGearPrice = 1.5f;
+    public const float EventGoodGearPrice = 3.5f;
+    /// <summary>떠돌이 대장장이는 집의 대장간 값의 이만큼만 받는다.</summary>
+    public const float EventForgeDiscount = 0.6f;
+    /// <summary>살짝 다칠 때와 크게 다칠 때, 조금 나을 때와 많이 나을 때 (최대 체력의 비율).</summary>
+    public const float EventScratchRatio = 0.12f;
     public const float EventHurtRatio = 0.3f;
     public const float EventHealRatio = 0.25f;
+    public const float EventBigHealRatio = 0.5f;
+    /// <summary>운에 맡기는 선택지가 잘될 확률: 대체로 된다 / 반반 / 좀처럼 안 된다.</summary>
+    public const float EventLikely = 0.65f;
+    public const float EventEven = 0.5f;
+    public const float EventUnlikely = 0.3f;
+    public const int EventCombo = 4;
+
+    /// <summary>달리거나 뛰어넘는 선택지가 잘될 확률. 그 층의 적보다 이속이 높을수록 잘된다.</summary>
+    public static float EventSpeedChance(int mine, int enemy)
+    {
+        return Mathf.Clamp(0.5f + 0.06f * (mine - enemy), 0.2f, 0.9f);
+    }
+
     public const float EventBetRatio = 0.2f;
     public const float EventBetWin = 0.45f;
     public const float EventBetPayout = 2.2f;

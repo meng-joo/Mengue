@@ -206,6 +206,7 @@ public class ParryUI : MonoBehaviour
             Running = false;
             _resultShown = 0f;
             _hint.text = "";
+            if (Outcome == Result.Miss) _group.gameObject.SetActive(false);     // 맞은 자리에는 피해 숫자와 이펙트가 나온다
         }
     }
 
@@ -243,8 +244,10 @@ public class ParryUI : MonoBehaviour
         }
 
         bool locked = _pressed && Outcome == Result.Miss;
-        RingScale = Mathf.Lerp(StartScale, 1f, _shape.At(_time));
-        DrawRings(locked ? 0f : RingScale * TargetSize);        // 잘못 눌렀으면 줄어드는 고리가 사라진다
+        float shrunk = _shape.At(_time);
+        RingScale = Mathf.Lerp(StartScale, 1f, shrunk);
+        RingHidden = _shape.hideAt > 0f && shrunk >= _shape.hideAt;
+        DrawRings(locked || RingHidden ? 0f : RingScale * TargetSize);        // 잘못 눌렀거나 으스스의 고리면 줄어드는 고리가 사라진다
         // 겹친 순간에는 가운데가 채워진다. 이것을 보고 누르면 이미 늦다
         _core.enabled = Remaining <= _perfectBefore && !locked;
     }
@@ -259,6 +262,8 @@ public class ParryUI : MonoBehaviour
 
     /// <summary>줄어드는 고리의 크기. 가운데 고리와 겹치면 1 이다.</summary>
     public float RingScale { get; private set; }
+    /// <summary>줄어드는 고리가 도중에 사라졌는지.</summary>
+    public bool RingHidden { get; private set; }
 
     // 가운데 고리와, 지름이 diameter 인 고리를 그린다 (0 이면 가운데 고리만)
     private void DrawRings(float diameter)

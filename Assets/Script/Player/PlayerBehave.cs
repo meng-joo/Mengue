@@ -105,6 +105,7 @@ public class PlayerBehave : MonoBehaviour
     private readonly TaskSlot _battleIntro = new TaskSlot();
     private Intro _intro = Intro.None;
     private bool _enemyFirst;
+    private string _encounterWord;      // 들켰을 때 머리 위에 띄울 말. 보통은 null
     private Encounter _start;          // 기습, 들킴, 도전 중 하나
     #endregion
 
@@ -639,13 +640,15 @@ public class PlayerBehave : MonoBehaviour
     }
 
     /// <summary>정해진 방식으로 전투를 시작한다 (보스 칸의 도전, 이벤트에서 난 싸움).</summary>
-    public void BeginEncounter(Enemy enemy, Encounter how)
+    /// <param name="word">머리 위에 "들켰다!" 대신 띄울 말 (상자에 숨어 있던 적).</param>
+    public void BeginEncounter(Enemy enemy, Encounter how, string word = null)
     {
         if (_playerState != PlayerState.IDLE || enemy == null) return;
 
         SnapToGrid();
         _playerState = PlayerState.BATTLE;
         _battleEnemy = enemy;
+        _encounterWord = word;
         _start = how != Encounter.Natural ? how : enemy.IsAware ? Encounter.Caught : Encounter.Ambush;
         _enemyFirst = _start != Encounter.Ambush && GameBalance.EnemyStrikesFirst(_start == Encounter.Caught, enemy.Speed, GameManager.Speed);
         if (_start == Encounter.Ambush)
@@ -685,13 +688,13 @@ public class PlayerBehave : MonoBehaviour
             // 들켰다: 내 머리 위에 느낌표
             Color red = new Color(1f, 0.25f, 0.25f, 1f);
             FloatingText.Spawn(me + markPoint, "!", 13f, 0.4f, 0.9f);
-            FloatingText.Spawn(me + wordPoint, "들켰다!", 6f, 0.25f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, _encounterWord ?? "들켰다!", 6f, 0.25f, 0.9f);
             Fx.Play(Fx.Clip.Spark, me + Vector3.up * 0.4f, red, 1.8f);
         }
         else if (_start == Encounter.Caught)
         {
             // 들켰지만 내가 더 빠르다: 덤벼드는 적을 앞지른다
-            FloatingText.Spawn(me + wordPoint, "내가 먼저!", 6f, 0.25f, 0.9f);
+            FloatingText.Spawn(me + wordPoint, _encounterWord ?? "내가 먼저!", 6f, 0.25f, 0.9f);
             Fx.Icon(PixelArt.Boot, me + markPoint, 1.6f);
             Fx.Play(Fx.Clip.Spark, foe + Vector3.up * 0.4f, ThemeColor, 1.8f + enemy.BodyRadius);
         }
@@ -734,7 +737,7 @@ public class PlayerBehave : MonoBehaviour
         if (enemy.IsBoss) SoundClips.instance.PlayBossBattleBgm();
         else SoundClips.instance.PlayBattleBgm();
 
-        _battleEffect.Play(enemy.IsBoss ? 1 : 0, EnterBattleView, RestoreEffectCanvas);
+        _battleEffect.Play(enemy, EnterBattleView, RestoreEffectCanvas);
     }
 
     /// <summary>전투에 들어가는 연출을 끝내고 바로 내(또는 적의) 차례로 넘어간다. 건너뛸 것이 없으면 false.</summary>
