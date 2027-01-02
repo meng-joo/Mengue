@@ -127,6 +127,7 @@ public class StateUI : MonoBehaviour
         QuestPanel.Create(transform.parent);
         ListPanel.Create(transform.parent);
         BookPanel.Create(transform.parent);
+        ResultPanel.Create(transform.parent);
         CharacterSelect.Create(transform.parent);
         PlaceInfo();
 

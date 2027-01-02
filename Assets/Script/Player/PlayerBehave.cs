@@ -903,13 +903,18 @@ public class PlayerBehave : MonoBehaviour
         SaveGame.Save();
     }
 
+    /// <summary>
+    /// 쓰러지는 장면이 끝났다. 결과를 보여 준다. 죽으면 모든 것을 잃는다:
+    /// "다시 하기" 를 누르면 씬을 다시 불러서 GameManager 가 새 판을 만든다 (해금·숙련 기록은 남는다)
+    /// </summary>
     public void PlayerDead()
     {
-        // 죽으면 모든 것을 잃는다. 씬을 다시 부르면 GameManager 가 새 판을 만든다 (해금·숙련 기록은 남는다)
         SaveGame.End();
         BattleSpeed.Apply(false);
+        _skillUI.HideSkillUI();
+        SoundClips.instance.FadeOutBgm(1.5f);
 
-        RetroDesktop.Instance.Restart();
+        ResultPanel.Instance.Open(_battleEnemy);
     }
 
     public void ChangeStateToMove()

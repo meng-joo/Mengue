@@ -362,7 +362,8 @@ public class SpecialTiles : MonoBehaviour
         return renderer;
     }
 
-    private static Sprite IconOf(Kind kind)
+    /// <summary>그 칸의 그림 (흰색. 색은 <see cref="ColorOf"/>).</summary>
+    public static Sprite IconOf(Kind kind)
     {
         switch (kind)
         {

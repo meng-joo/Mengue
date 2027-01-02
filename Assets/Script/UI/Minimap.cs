@@ -214,7 +214,7 @@ public class Minimap : MonoBehaviour
 
         // 걸어 다닐 때만 보인다
         PlayerBehave.PlayerState state = PlayerBehave._playerState;
-        bool show = !setting.IsTransitioning && (state == PlayerBehave.PlayerState.IDLE || state == PlayerBehave.PlayerState.INEVENT);
+        bool show = !setting.IsTransitioning && !ResultPanel.IsShown && (state == PlayerBehave.PlayerState.IDLE || state == PlayerBehave.PlayerState.INEVENT);
         _group.alpha = show ? 1f : 0f;
         if (!show) return;
 

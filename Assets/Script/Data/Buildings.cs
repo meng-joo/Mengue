@@ -76,7 +76,8 @@ public static class Buildings
         return id == Training ? "훈련장의 시험" : All[id].name;
     }
 
-    private static void Progress(int id, out int now, out int goal)
+    /// <summary>열리는 조건이 얼마나 찼는지.</summary>
+    public static void Progress(int id, out int now, out int goal)
     {
         switch (id)
         {
