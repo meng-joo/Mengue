@@ -1,4 +1,5 @@
-﻿using DG.Tweening;
+﻿using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 
 /// <summary>
@@ -70,6 +71,7 @@ public abstract class Enemy : MonoBehaviour
     private int _straight;            // 같은 방향으로 이어서 걸은 칸 수
     private int _straightGoal;
     private bool _inBattle;
+    private readonly List<Renderer> _hiddenBodies = new List<Renderer>();     // 다른 적의 전투 동안 꺼 둔 그림들
 
     /// <summary>
     /// 위험도에 맞춰 체력·공격력·보상을 다시 정한다 (체력은 가득 찬다).
@@ -446,6 +448,27 @@ public abstract class Enemy : MonoBehaviour
         if (_sight == null || _inBattle) return;
         _sight.gameObject.SetActive(show);
         if (!show) _sight.HideMark();
+    }
+
+    /// <summary>다른 적이 싸우는 동안 몸을 감춘다 / 다시 보여 준다. 자리와 상태는 그대로다.</summary>
+    public void ShowBody(bool show)
+    {
+        if (show)
+        {
+            for (int i = 0; i < _hiddenBodies.Count; i++)
+            {
+                if (_hiddenBodies[i] != null) _hiddenBodies[i].enabled = true;
+            }
+            _hiddenBodies.Clear();
+            return;
+        }
+
+        foreach (Renderer body in GetComponentsInChildren<Renderer>(true))
+        {
+            if (!body.enabled) continue;        // 원래 꺼져 있던 것은 나중에 켜지 않는다
+            body.enabled = false;
+            _hiddenBodies.Add(body);
+        }
     }
     #endregion
 }

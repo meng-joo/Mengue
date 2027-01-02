@@ -57,13 +57,13 @@ public enum Sfx
     Lose = 30,
     /// <summary>전투 밖에서 다침</summary>
     Trap = 31,
-    /// <summary>이벤트 칸, 의뢰 게시판이 열림</summary>
+    /// <summary>이벤트 칸, 퀘스트 게시판이 열림</summary>
     EventOpen = 32,
     /// <summary>보스 칸이 나타남</summary>
     BossAppear = 33,
-    /// <summary>의뢰의 조건을 채움</summary>
+    /// <summary>퀘스트의 조건을 채움</summary>
     QuestDone = 34,
-    /// <summary>의뢰의 보상을 받음</summary>
+    /// <summary>퀘스트의 보상을 받음</summary>
     QuestReward = 35,
     /// <summary>새 캐릭터·새 커맨드가 열림</summary>
     Unlock = 36,

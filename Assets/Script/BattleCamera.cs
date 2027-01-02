@@ -47,6 +47,7 @@ public class BattleCamera : MonoBehaviour
     private Material _skyMaterial;
     private float _skySpin;
     private float _skyAngle;
+    private BattleStage _stage;         // 먼 곳을 검게 지우는 어둠
 
     private static readonly int _exposureId = Shader.PropertyToID("_Exposure");
     private static readonly int _tintId = Shader.PropertyToID("_Tint");
@@ -112,6 +113,7 @@ public class BattleCamera : MonoBehaviour
             subCam.clearFlags = CameraClearFlags.SolidColor;
         }
         SetBackdrop(false);
+        _stage = BattleStage.Create();
 
         // 필드의 빛은 위에서 곧장 내려와서, 서로 마주 보고 선 판의 얼굴에는 거의 닿지 않는다.
         // 전투 카메라가 보는 쪽으로 비추는 빛을 하나 더 둔다 (카메라가 꺼지면 같이 꺼진다)
@@ -128,6 +130,7 @@ public class BattleCamera : MonoBehaviour
     private void OnDestroy()
     {
         if (_skyMaterial != null) Destroy(_skyMaterial);
+        if (_stage != null) Destroy(_stage.gameObject);
     }
 
     private void OnDisable()
@@ -138,6 +141,7 @@ public class BattleCamera : MonoBehaviour
         _shakeLeft = 0f;
         _punch = 0f;
         if (hitSprite != null) hitSprite.gameObject.SetActive(false);
+        if (_stage != null) _stage.Hide();
     }
 
     private void Update()
@@ -211,6 +215,7 @@ public class BattleCamera : MonoBehaviour
         // (좌우는 세로축으로 돌려야 지평선이 기울지 않는다)
         transform.rotation = Quaternion.AngleAxis(yaw, Vector3.up) * Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(pitch, 0f, 0f);
         subCam.fieldOfView = fov;
+        if (_stage != null) _stage.Aim(transform.forward);
     }
 
     /// <summary>전투 배경의 분위기를 정한다. 보스전은 더 붉고 밝게, 하늘이 더 빨리 돈다.</summary>
@@ -226,6 +231,13 @@ public class BattleCamera : MonoBehaviour
     }
 
     #region 각도
+    /// <summary>전투가 시작됐다: 먼 곳이 검게 사라지고 둘의 둘레만 남는다. 카메라를 켠 뒤에 부른다 (카메라가 꺼지면 함께 사라진다).</summary>
+    public void DimFar(bool boss)
+    {
+        _stage.Show(_player, _enemy, boss, BattleEffect.CoveredTime * 0.8f);      // 화면을 덮은 띠가 걷힐 때부터
+        _stage.Aim(transform.forward);
+    }
+
     /// <summary>이번 전투의 자리. 카메라를 켜기 전에 부른다.</summary>
     public void Setup(Vector3 player, Vector3 enemy, bool boss)
     {

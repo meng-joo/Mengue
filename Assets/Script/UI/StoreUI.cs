@@ -95,9 +95,22 @@ public class StoreUI : MonoBehaviour
     private const float NameSize = 20f;
     private const float PriceSize = 22f;
 
+    // 강화의 이름. 순서는 GameBalance 의 Upgrade... 번호 (씬의 글자는 2022년의 것이라 쓰지 않는다)
+    private static readonly string[] _upgradeNames = new string[GameBalance.UpgradeCount];
+
+    private static void NameUpgrades()
+    {
+        _upgradeNames[GameBalance.UpgradeAttack] = "공격력";
+        _upgradeNames[GameBalance.UpgradeHealth] = "체력";
+        _upgradeNames[GameBalance.UpgradeMoney] = "버는 돈";
+        _upgradeNames[GameBalance.UpgradeDefence] = "방어력";
+        _upgradeNames[GameBalance.UpgradeEnemy] = "적 레벨";
+    }
+
     // 씬에 놓인 것들의 글씨를 줄이고, 그림의 점 크기를 다른 화면과 맞춘다
     private void StyleScreen()
     {
+        NameUpgrades();
         for (int i = 0; i < upgradePanel.Length; i++)
         {
             Transform panel = upgradePanel[i].transform;
@@ -107,7 +120,7 @@ public class StoreUI : MonoBehaviour
 
             // 이름과 값은 크기를 줄여 놓은 옛 글자(Text)라서, 다른 글자와 같은 것으로 바꿔 놓는다
             Text oldName = panel.Find("EffectNameText").GetComponent<Text>();
-            NewLabel(panel, "Name", oldName.text.Replace("UP+", "<color=#FFFFFF>UP+</color>"), NameSize, icon.color, -4f);
+            NewLabel(panel, "Name", _upgradeNames[i] + " <color=#FFFFFF>UP+</color>", NameSize, icon.color, -4f);
             oldName.gameObject.SetActive(false);
             Text oldPrice = panel.Find("GoldText").GetComponent<Text>();
             NewLabel(panel, "Price", "", PriceSize, oldPrice.color, -104f);
@@ -119,7 +132,8 @@ public class StoreUI : MonoBehaviour
         {
             Transform button = skillPanel[i].transform;
             Transform count = button.Find("SkillCount");
-            Shrink(button.Find("Text (TMP)"), count != null ? NameSize : 23f);
+            TextMeshProUGUI label = Shrink(button.Find("Text (TMP)"), count != null ? NameSize : 23f);
+            if (button.name == "RandomSkillButton") label.text = "아이템 뽑기";
             Shrink(button.Find("PriceText"), PriceSize);
             if (count != null) Shrink(count, 18f);
         }
@@ -153,7 +167,7 @@ public class StoreUI : MonoBehaviour
             Text oldLabel = inventory.GetComponentInChildren<Text>(true);
             if (oldLabel != null)
             {
-                NewLabel(inventory.transform, "Label", oldLabel.text, NameSize, oldLabel.color, 68f);
+                NewLabel(inventory.transform, "Label", "가방", NameSize, oldLabel.color, 68f);
                 oldLabel.gameObject.SetActive(false);
             }
         }
@@ -255,8 +269,8 @@ public class StoreUI : MonoBehaviour
         {
             bool max = run.upgradeLevel[i] >= GameBalance.UpgradeMaxLevel(i);
             price[i] = max ? 0 : UpgradePrice(i);
-            priceText[i].text = max ? "MAX" : $"$ {price[i]}";
-            lvText[i].text = $"Lv.{run.upgradeLevel[i]}";
+            priceText[i].text = max ? "최대" : $"$ {price[i]}";
+            lvText[i].text = $"레벨 {run.upgradeLevel[i]}";
         }
 
         for (int i = 0; i < skillPrice.Length; i++) skillPrice[i] = SkillPrice(i);
@@ -287,10 +301,10 @@ public class StoreUI : MonoBehaviour
 
         if (num == SkillPotion)
         {
-            if (run.health >= GameManager.MaxHealth) { Refuse("이미 최대체력입니다. "); return; }
+            if (run.health >= GameManager.MaxHealth) { Refuse("체력이 이미 가득합니다. "); return; }
 
             int cost = SkillPrice(SkillPotion);
-            if (run.money < cost) { Refuse("돈이 부족합니다 "); return; }
+            if (run.money < cost) { Refuse("돈이 모자랍니다. "); return; }
 
             GameManager.AddMoney(-cost);
             int before = run.health;
@@ -298,7 +312,7 @@ public class StoreUI : MonoBehaviour
             SoundClips.Play(Sfx.Heal);
 
             if (GameManager.passive_TheKing) SetText("'왕은 돈을 내지 않습니다' ");
-            else SetText($"체력을 {run.health - before}만큼 회복하였습니다. ");
+            else SetText($"체력이 {run.health - before} 찼습니다. ");
         }
         else if (num == SkillGacha)
         {
@@ -306,7 +320,7 @@ public class StoreUI : MonoBehaviour
             if (_randomGacha.RemainingCount == 0) { Refuse("더 뽑을 아이템이 없습니다. "); return; }
 
             int cost = SkillPrice(SkillGacha);
-            if (run.money < cost) { Refuse("돈이 부족합니다 "); return; }
+            if (run.money < cost) { Refuse("돈이 모자랍니다. "); return; }
 
             GameManager.AddMoney(-cost);
             run.gachaCount++;
@@ -316,7 +330,7 @@ public class StoreUI : MonoBehaviour
             SoundClips.instance.StopSound();
             SoundClips.Play(Sfx.Buy);
 
-            SetText("랜덤 뽑기! ");
+            SetText("무엇이 나올까요! ");
         }
 
         UpdatePriceText();
@@ -327,10 +341,10 @@ public class StoreUI : MonoBehaviour
     {
         RunData run = GameManager.Run;
 
-        if (run.upgradeLevel[num] >= GameBalance.UpgradeMaxLevel(num)) { Refuse("최대 레벨입니다. "); return; }
+        if (run.upgradeLevel[num] >= GameBalance.UpgradeMaxLevel(num)) { Refuse("더 올릴 수 없습니다. "); return; }
 
         int cost = UpgradePrice(num);
-        if (run.money < cost) { Refuse("돈이 모자랍니다!! "); return; }
+        if (run.money < cost) { Refuse("돈이 모자랍니다. "); return; }
 
         GameManager.AddMoney(-cost);
         run.upgradeLevel[num]++;
@@ -352,19 +366,19 @@ public class StoreUI : MonoBehaviour
         int attack = GameManager.Attack, health = GameManager.MaxHealth, defence = GameManager.Defence;
         GameManager.Recalculate();
 
-        if (num == GameBalance.UpgradeAttack) SetText($"공격력이 {GameManager.Attack - attack}올라갔습니다. ");
+        if (num == GameBalance.UpgradeAttack) SetText($"공격력이 {GameManager.Attack - attack} 올랐습니다. ");
         else if (num == GameBalance.UpgradeHealth)
         {
             int gained = GameManager.MaxHealth - health;
             GameManager.Heal(gained);
-            SetText($"체력이 {gained}올라갔습니다. ");
+            SetText($"체력이 {gained} 올랐습니다. ");
         }
-        else if (num == GameBalance.UpgradeMoney) SetText($"돈가치가 {GameBalance.MoneyValuePerLevel}올라갔습니다. ");
-        else if (num == GameBalance.UpgradeDefence) SetText($"방어력이 {GameManager.Defence - defence}올라갔습니다. ");
+        else if (num == GameBalance.UpgradeMoney) SetText($"이제 돈을 {GameManager.MoneyValue}배로 법니다. ");
+        else if (num == GameBalance.UpgradeDefence) SetText($"방어력이 {GameManager.Defence - defence} 올랐습니다. ");
         else if (num == GameBalance.UpgradeEnemy)
         {
             int level = GameManager.EnemyLevel;
-            SetText($"적이 강화되었습니다. (Lv.{level}, 보상 ${(long)GameManager.EnemyMoneyNow * GameManager.MoneyValue}) ");
+            SetText($"적이 세졌습니다. (레벨 {level}, 잡으면 ${(long)GameManager.EnemyMoneyNow * GameManager.MoneyValue}) ");
         }
 
         if (_idleRoutine != null) StopCoroutine(_idleRoutine);
@@ -527,12 +541,12 @@ public class StoreUI : MonoBehaviour
     private string UpgradeHint(int num)
     {
         RunData run = GameManager.Run;
-        if (run.upgradeLevel[num] >= GameBalance.UpgradeMaxLevel(num)) return "최대 레벨입니다. ";
+        if (run.upgradeLevel[num] >= GameBalance.UpgradeMaxLevel(num)) return "더 올릴 수 없습니다. ";
 
         if (num == GameBalance.UpgradeMoney)
         {
             int now = GameManager.MoneyValue;
-            return $"돈가치 {now} → {now + GameBalance.MoneyValuePerLevel}\n적과 코인이 주는 돈에\n곱해집니다. ";
+            return $"버는 돈 {now}배 → {now + GameBalance.MoneyValuePerLevel}배\n적과 코인이 주는\n돈이 늘어납니다. ";
         }
 
         if (num == GameBalance.UpgradeEnemy)
@@ -540,7 +554,7 @@ public class StoreUI : MonoBehaviour
             int level = GameManager.EnemyLevel;
             long now = (long)commonEnemyData.Money(level) * GameManager.MoneyValue;
             long next = (long)commonEnemyData.Money(level + 1) * GameManager.MoneyValue;
-            return $"적 Lv.{level} → Lv.{level + 1}\n더 강해지지만 보상이\n${now} → ${next} ";
+            return $"적 레벨 {level} → {level + 1}\n더 세지지만 잡으면\n${now} → ${next} ";
         }
 
         // 아이템 효과까지 넣은 실제 값을 보여 주려고, 한 단계 올린 것으로 잠깐 계산해 본다
@@ -552,7 +566,7 @@ public class StoreUI : MonoBehaviour
         GameManager.Recalculate();
 
         if (num == GameBalance.UpgradeAttack) return $"공격력 {attack} → {nextAttack} ";
-        if (num == GameBalance.UpgradeHealth) return $"최대 체력 {health} → {nextHealth}\n(오른 만큼 회복도 됩니다) ";
+        if (num == GameBalance.UpgradeHealth) return $"최대 체력 {health} → {nextHealth}\n(오른 만큼 체력도 찹니다) ";
         return $"방어력 {defence} → {nextDefence}\n받는 피해가 줄어듭니다. ";
     }
 
@@ -565,19 +579,19 @@ public class StoreUI : MonoBehaviour
         {
             int remaining = _randomGacha != null ? _randomGacha.RemainingCount : 0;
             if (remaining == 0) return "아이템을 모두 모았습니다. ";
-            return $"아이템 뽑기 (남은 {remaining}종)\n{GameBalance.EquipSlotCount}개까지 장착하고\n인벤토리에서 바꿔 낍니다. ";
+            return $"아이템 뽑기 (남은 것 {remaining}개)\n{GameBalance.EquipSlotCount}개까지 낄 수 있고\n가방에서 바꿔 낍니다. ";
         }
         if (button == _potionButton)
         {
-            return $"지금 바로 체력을\n{Mathf.RoundToInt(GameBalance.PotionRatio * 100f)}% 회복합니다.\n(체력 {run.health}/{GameManager.MaxHealth}) ";
+            return $"지금 바로 체력을\n{Mathf.RoundToInt(GameBalance.PotionRatio * 100f)}% 채웁니다.\n(체력 {run.health}/{GameManager.MaxHealth}) ";
         }
         if (skillPanel.Length > 0 && button == skillPanel[0])
         {
-            return $"공격 스킬 ({run.skillCount[GameBalance.SkillAttack]}/{limit})\n공격할 때마다 1개 사용\nShift+클릭: 가득 채우기 ";
+            return $"공격 스킬 ({run.skillCount[GameBalance.SkillAttack]}/{limit})\n때릴 때마다 1개를 씁니다\nShift+클릭: 가득 사기 ";
         }
         if (skillPanel.Length > 1 && button == skillPanel[1])
         {
-            return $"회복 스킬 ({run.skillCount[GameBalance.SkillHeal]}/{limit})\n전투 중 체력 {Mathf.RoundToInt(GameBalance.HealSkillRatio * 100f)}% 회복\nShift+클릭: 가득 채우기 ";
+            return $"회복 스킬 ({run.skillCount[GameBalance.SkillHeal]}/{limit})\n싸울 때 체력을 {Mathf.RoundToInt(GameBalance.HealSkillRatio * 100f)}% 채웁니다\nShift+클릭: 가득 사기 ";
         }
         return null;
     }

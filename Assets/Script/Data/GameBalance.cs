@@ -334,7 +334,7 @@ public static class GameBalance
     }
     #endregion
 
-    #region 의뢰 (집의 게시판. 한 판 안에서만 이어진다)
+    #region 퀘스트 (집의 게시판. 한 판 안에서만 이어진다)
     public const int QuestBoardSize = 3;
 
     public const int QuestKill = 0;
@@ -352,7 +352,7 @@ public static class GameBalance
     public const int QuestRewardHealSkill = 2;
 
     /// <summary>
-    /// 의뢰 종류마다: 목표(최소, 최대), 보상 종류, 보상 양.
+    /// 퀘스트 종류마다: 목표(최소, 최대), 보상 종류, 보상 양.
     /// 돈 보상의 양은 "일반 적 한 마리가 주는 돈"의 배수 x10 이다 (15 = 1.5배). 돈은 받을 때의 적 단계로 계산한다.
     /// </summary>
     private static readonly int[,] _quests =

@@ -371,7 +371,7 @@ public class BattleMenu : MonoBehaviour
         int combo = Combo.Count;
         int percent = Mathf.RoundToInt((Combo.Scale - 1f) * 100f);
         Set(_combo, combo > 0 ? $"<size=70%>피해 +{percent}%</size>  콤보 x{combo}" : "콤보 x0", combo > 0 ? mine : Dim);
-        Set(_frenzy, _owner.FrenzyTurns > 0 ? $"폭주 {_owner.FrenzyTurns}턴" : "", Frenzy);
+        Set(_frenzy, _owner.FrenzyTurns > 0 ? $"폭주 {_owner.FrenzyTurns}번 남음" : "", Frenzy);
 
         if (_comboSerial == Combo.Serial) return;
         // 콤보가 바뀌면 숫자가 톡 튄다
@@ -415,7 +415,7 @@ public class BattleMenu : MonoBehaviour
         int healed = Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.HealSkillRatio);
         FillRow(1, "회복", $"{heals}개", $"체력 +{healed}", heals > 0, heals > 0, mine);
 
-        Set(_commandLabel, $"{Characters.Name(who)}의 전용기", Pale);
+        Set(_commandLabel, $"{Characters.Name(who)}의 필살기", Pale);
         for (int slot = 0; slot < GameBalance.CommandCount; slot++)
         {
             string name = Characters.CommandName(who, slot);
@@ -455,7 +455,7 @@ public class BattleMenu : MonoBehaviour
         Color theme = Color.Lerp(enemy.ThemeColor, Color.white, 0.15f);
         theme.a = 1f;
         string danger = enemy.Danger > 0 ? $"   <size=72%><color=#FFB347>위험도 {enemy.Danger}</color></size>" : "";
-        Set(_enemyName, $"{enemy.Name}  <size=72%>Lv.{enemy.Level}</size>{danger}", theme);
+        Set(_enemyName, $"{enemy.Name}  <size=72%>레벨 {enemy.Level}</size>{danger}", theme);
         Set(_enemyStats[0], $"{Mathf.Max(0, enemy.Health)}/{enemy.MaxHealth}", Color.white);
         Set(_enemyStats[1], enemy.Attack.ToString(), Color.white);
         Set(_enemyStats[2], enemy.Defence.ToString(), Color.white);
@@ -486,7 +486,7 @@ public class BattleMenu : MonoBehaviour
         for (int i = row; i < _itemIcons.Length; i++)
         {
             _itemIcons[i].enabled = false;
-            Set(_itemNames[i], row == 0 && i == 0 ? "장착한 아이템이 없다" : "", Dim);
+            Set(_itemNames[i], row == 0 && i == 0 ? "끼고 있는 아이템이 없다" : "", Dim);
             Set(_itemNotes[i], "", Dim);
         }
     }

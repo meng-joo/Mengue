@@ -195,7 +195,7 @@ public static class PixelArt
         }
     }
 
-    /// <summary>의뢰 게시판 (글이 적힌 종이).</summary>
+    /// <summary>퀘스트 게시판 (글이 적힌 종이).</summary>
     public static Sprite Scroll
     {
         get

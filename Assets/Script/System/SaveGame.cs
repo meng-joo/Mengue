@@ -10,7 +10,7 @@ public static class SaveGame
 {
     /// <summary>저장 형식의 버전. RunData 의 내용이 바뀌면 올린다. (예전 저장은 무시된다)</summary>
     public const int Version = 4;
-    /// <summary>의뢰가 생기기 전의 저장. 의뢰만 비어 있을 뿐 나머지는 같아서 그대로 이어 쓴다.</summary>
+    /// <summary>퀘스트가 생기기 전의 저장. 퀘스트만 비어 있을 뿐 나머지는 같아서 그대로 이어 쓴다.</summary>
     private const int VersionBeforeQuests = 2;
     /// <summary>캐릭터가 생기기 전의 저장. 맹그로 하던 판이다.</summary>
     private const int VersionBeforeCharacters = 3;

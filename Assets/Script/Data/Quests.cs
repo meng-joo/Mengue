@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>게시판에 걸린 의뢰 하나. RunData 에 들어가 함께 저장된다.</summary>
+/// <summary>게시판에 걸린 퀘스트 하나. RunData 에 들어가 함께 저장된다.</summary>
 [Serializable]
 public class QuestState
 {
@@ -17,13 +17,13 @@ public class QuestState
 }
 
 /// <summary>
-/// 의뢰. 집의 게시판에 세 개가 걸려 있고, 조건을 채운 뒤 게시판에 가면 보상을 받고 새 의뢰로 바뀐다.
+/// 퀘스트. 집의 게시판에 세 개가 걸려 있고, 조건을 채운 뒤 게시판에 가면 보상을 받고 새 퀘스트로 바뀐다.
 /// 한 판(RunData) 안에서만 이어지며 죽으면 함께 사라진다.
-/// 게임 곳곳에서 한 일을 <see cref="Report"/> 로 알려 주면 여기서 맞는 의뢰의 진행도를 올린다.
+/// 게임 곳곳에서 한 일을 <see cref="Report"/> 로 알려 주면 여기서 맞는 퀘스트의 진행도를 올린다.
 /// </summary>
 public static class Quests
 {
-    /// <summary>게시판의 빈자리를 새 의뢰로 채운다.</summary>
+    /// <summary>게시판의 빈자리를 새 퀘스트로 채운다.</summary>
     public static void Fill(RunData run)
     {
         if (run.quests == null) run.quests = new List<QuestState>();
@@ -72,7 +72,7 @@ public static class Quests
         return quest.progress >= quest.target;
     }
 
-    /// <summary>한 일을 알린다 (적을 잡았다, 상자를 열었다...). 맞는 의뢰가 있으면 진행도가 오른다.</summary>
+    /// <summary>한 일을 알린다 (적을 잡았다, 상자를 열었다...). 맞는 퀘스트가 있으면 진행도가 오른다.</summary>
     public static void Report(int type, int amount = 1)
     {
         RunData run = GameManager.Run;
@@ -109,22 +109,22 @@ public static class Quests
         PlayerBehave player = PlayerBehave.instance;
         if (player == null || player._stateUI == null) return;
 
-        player._stateUI.ShowInfo("의뢰 완료!\n집의 게시판에서 보상");
+        player._stateUI.ShowInfo("퀘스트를 다 했다!\n집의 게시판에서 보상 받기");
         SoundClips.Play(Sfx.QuestDone);
     }
 
-    /// <summary>의뢰의 내용. 예: "적 5마리 처치"</summary>
+    /// <summary>퀘스트의 내용. 예: "적 5마리 잡기"</summary>
     public static string Title(QuestState quest)
     {
         switch (quest.type)
         {
-            case GameBalance.QuestKill: return $"적 {quest.target}마리 처치";
-            case GameBalance.QuestBoss: return "보스 처치";
+            case GameBalance.QuestKill: return $"적 {quest.target}마리 잡기";
+            case GameBalance.QuestBoss: return "보스 잡기";
             case GameBalance.QuestChest: return $"상자 {quest.target}개 열기";
-            case GameBalance.QuestParry: return $"완벽한 패링 {quest.target}번";
+            case GameBalance.QuestParry: return $"완벽 막기 {quest.target}번 하기";
             case GameBalance.QuestCoin: return $"코인 {quest.target}개 줍기";
-            case GameBalance.QuestCounter: return $"반격 {quest.target}번 성공";
-            case GameBalance.QuestDanger: return $"위험도 {quest.target} 도달";
+            case GameBalance.QuestCounter: return $"반격 {quest.target}번 하기";
+            case GameBalance.QuestDanger: return $"위험도 {quest.target}까지 올리기";
             case GameBalance.QuestLuck: return $"행운 칸 {quest.target}번 쓰기";
         }
         return "?";
@@ -146,7 +146,7 @@ public static class Quests
         return GameBalance.RewardMoney(GameManager.RewardUnit, quest.amount / 10f);
     }
 
-    /// <summary>끝낸 의뢰의 보상을 모두 주고 새 의뢰로 바꾼다. 받은 것을 한 줄씩 lines 에 적는다. 받은 의뢰의 수를 돌려준다.</summary>
+    /// <summary>끝낸 퀘스트의 보상을 모두 주고 새 퀘스트로 바꾼다. 받은 것을 한 줄씩 lines 에 적는다. 받은 퀘스트의 수를 돌려준다.</summary>
     public static int ClaimAll(RunData run, List<string> lines)
     {
         int claimed = 0;

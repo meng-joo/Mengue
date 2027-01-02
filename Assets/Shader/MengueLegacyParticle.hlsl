@@ -9,6 +9,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
+#include "MengueStage.hlsl"
 
 CBUFFER_START(UnityPerMaterial)
     float4 _MainTex_ST;
@@ -34,6 +35,7 @@ struct Varyings
 #ifdef _SOFTPARTICLES_ON
     float eyeDepth    : TEXCOORD1;
 #endif
+    float3 positionWS : TEXCOORD2;
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
@@ -48,6 +50,7 @@ Varyings ParticleVertex(Attributes v)
 #ifdef _SOFTPARTICLES_ON
     o.eyeDepth = -TransformWorldToView(positionWS).z;   // COMPUTE_EYEDEPTH
 #endif
+    o.positionWS = positionWS;
     o.color = v.color;
     o.uv = TRANSFORM_TEX(v.uv, _MainTex);
     return o;
@@ -67,6 +70,8 @@ half4 ParticleFragment(Varyings i) : SV_Target
         i.color.a *= fade;
     }
 #endif
+
+    i.color.a *= MengueStageFade(i.positionWS);     // 전투 중에만: 멀리 있는 칸의 빛도 사라진다
 
     half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
 

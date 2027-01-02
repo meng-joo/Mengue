@@ -157,7 +157,7 @@ public class InventoryUI : MonoBehaviour
         for (int i = 0; i < slots; i++) _equip[i] = NewSlot(true, i, RightX + (i - (slots - 1) * 0.5f) * SlotStep, 262f);
 
         // 오른쪽 가운데: 보관함. 이 판 안의 어디에 놓아도 장착이 풀린다
-        NewText("StorageTitle", RightX, 180f, 600f, 34f, 22f, Color.white).text = "보관함";
+        NewText("StorageTitle", RightX, 180f, 600f, 34f, 22f, Color.white).text = "가방";
         float areaWidth = StorageColumns * SlotStep + 15f;
         float areaHeight = StorageRows * SlotStep + 15f;
         float areaY = 156f - areaHeight * 0.5f;
@@ -471,7 +471,7 @@ public class InventoryUI : MonoBehaviour
             _storage[slot].Frame.color = new Color(Border.r, Border.g, Border.b, 0.35f);
         }
 
-        _equipTitle.text = $"장착 중 ({run.EquippedCount()}/{GameBalance.EquipSlotCount})";
+        _equipTitle.text = $"끼고 있는 아이템 ({run.EquippedCount()}/{GameBalance.EquipSlotCount})";
 
         if (_statText != null)
         {
@@ -503,18 +503,18 @@ public class InventoryUI : MonoBehaviour
         {
             RandomItemValue value = _gacha.items[item];
             bool equipped = run.IsEquipped(item);
-            _detailName.text = $"{value.skillName}  <color={RandomGacha.GradeLabelColor(value._ItemRating)}>[{value._ItemRating}]</color>" + (equipped ? "  <size=76%>장착 중</size>" : "");
+            _detailName.text = $"{value.skillName}  <color={RandomGacha.GradeLabelColor(value._ItemRating)}>[{value._ItemRating}]</color>" + (equipped ? "  <size=76%>끼고 있음</size>" : "");
             _detailText.text = _gacha.Describe(item);
         }
         else
         {
             _detailName.text = "";
-            _detailText.text = run.ownedItems.Count == 0 ? "아직 아이템이 없다. 상점의 '랜덤 스킬'에서 뽑을 수 있다." : "아이템에 마우스를 올리면 효과를 볼 수 있다";
+            _detailText.text = run.ownedItems.Count == 0 ? "아직 아이템이 없다. 상점의 '아이템 뽑기'에서 뽑을 수 있다." : "아이템에 마우스를 올리면 효과를 볼 수 있다";
         }
 
-        if (_dragItem >= 0) _hintText.text = _dragFrom.Equip ? "보관함에 놓으면 뺀다      다른 장착 칸에 놓으면 자리를 바꾼다" : "장착 칸에 놓으면 끼운다";
-        else if (_selected >= 0) _hintText.text = "바꿀 장착 칸을 누르세요  (같은 아이템을 다시 누르면 취소)";
-        else _hintText.text = "끌어다 놓거나 눌러서 끼우고 뺀다      Esc: 닫기";
+        if (_dragItem >= 0) _hintText.text = _dragFrom.Equip ? "가방에 놓으면 뺀다      다른 칸에 놓으면 자리를 바꾼다" : "위의 다섯 칸에 놓으면 낀다";
+        else if (_selected >= 0) _hintText.text = "위에서 바꿀 칸을 누르세요  (같은 아이템을 다시 누르면 취소)";
+        else _hintText.text = "끌어다 놓거나 눌러서 끼고 뺀다      Esc: 닫기";
     }
     #endregion
 }

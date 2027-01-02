@@ -1256,7 +1256,7 @@ public class RetroDesktop : MonoBehaviour
         if (GameManager.instance == null) { Leave(true); return; }
 
         bool battle = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE;
-        string what = SaveGame.Suspended || GameManager.PickPending ? "" : battle ? "\n이 전투는 저장되지 않습니다." : "\n진행은 저장됩니다.";
+        string what = SaveGame.Suspended || GameManager.PickPending ? "" : battle ? "\n지금 하는 전투는 저장되지 않습니다." : "\n여기까지 저장됩니다.";
         Ask("게임을 끝낼까요?" + what, () => Leave(false));
     }
 
@@ -1304,18 +1304,18 @@ public class RetroDesktop : MonoBehaviour
 
         RunData saved = SaveGame.Load();
         AddMenuRow(_menu, screen, "새 게임", "", -40f, true, () => AskNewGame(saved != null));
-        string detail = saved != null ? $"${saved.money:N0} · {Characters.Name(saved.character)}" : "저장 없음";
+        string detail = saved != null ? $"${saved.money:N0} · {Characters.Name(saved.character)}" : "저장한 게임 없음";
         AddMenuRow(_menu, screen, "이어하기", detail, -106f, saved != null, () => Launch(true));
         AddMenuRow(_menu, screen, "끝내기", "", -172f, true, () => Close(_game));
 
         ProfileData record = Profile.Data;
-        TextMeshProUGUI left = UiKit.NewText("Record", screen, $"캐릭터 {Profile.UnlockedCount}/{Characters.Count} · 클리어 {record.clears}회{NewCharacters()}", 17f, Shade);
+        TextMeshProUGUI left = UiKit.NewText("Record", screen, $"캐릭터 {Profile.UnlockedCount}/{Characters.Count} · 깬 횟수 {record.clears}번{NewCharacters()}", 17f, Shade);
         left.richText = true;
         left.rectTransform.anchorMin = left.rectTransform.anchorMax = new Vector2(0f, 0f);
         left.rectTransform.pivot = new Vector2(0f, 0f);
         left.rectTransform.anchoredPosition = new Vector2(22f, 16f);
         left.rectTransform.sizeDelta = new Vector2(580f, 28f);
-        TextMeshProUGUI right = UiKit.NewText("Keys", screen, "W·S 고르기    E 실행    F11 화면 가득", 17f, Shade, TextAlignmentOptions.Right);
+        TextMeshProUGUI right = UiKit.NewText("Keys", screen, "W·S 고르기    E 시작    F11 화면 가득", 17f, Shade, TextAlignmentOptions.Right);
         right.rectTransform.anchorMin = right.rectTransform.anchorMax = new Vector2(1f, 0f);
         right.rectTransform.pivot = new Vector2(1f, 0f);
         right.rectTransform.anchoredPosition = new Vector2(-22f, 16f);
@@ -1470,7 +1470,7 @@ public class RetroDesktop : MonoBehaviour
     private void AskNewGame(bool hasSave)
     {
         if (!hasSave) { Launch(false); return; }
-        Ask("저장된 진행이 있습니다.\n처음부터 다시 시작할까요?", () => Launch(false));
+        Ask("하던 게임이 있습니다.\n지우고 처음부터 할까요?", () => Launch(false));
     }
 
     // 예 / 아니오를 묻는 창. 답할 때까지 다른 창 위에 있다
@@ -1641,10 +1641,11 @@ public class RetroDesktop : MonoBehaviour
             "----------------------------------------\n" +
             "이동<pos=30%>W A S D / 방향키\n" +
             "쓰기<pos=30%>E  (상점, 계단, 상자, 게시판)\n" +
-            "정보창<pos=30%>Tab  (인벤토리도 여기서)\n" +
+            "내 정보<pos=30%>Tab  (아이템도 여기서 낀다)\n" +
+            "퀘스트<pos=30%>Q  (보상은 집의 게시판에서)\n" +
             "막기<pos=30%>적의 차례에 고리에 맞춰 클릭 / Space\n" +
-            "스킬<pos=30%>전투 중 1 ~ 4  (3, 4 는 전용기)\n" +
-            "설정<pos=30%>Esc  (일시정지, 소리, 화면)\n" +
+            "스킬<pos=30%>싸울 때 1 ~ 4  (3, 4 는 필살기)\n" +
+            "설정<pos=30%>Esc  (멈추기, 소리, 화면)\n" +
             "화면 가득<pos=30%>F11, 창의 □ 단추\n" +
             "----------------------------------------\n" +
             "동굴에서 적을 잡아 돈을 모으고,\n" +
@@ -1689,12 +1690,12 @@ public class RetroDesktop : MonoBehaviour
         if (_systemText == null) return;
         ProfileData record = Profile.Data;
         _systemText.text =
-            $"캐릭터 해금<pos=52%>{Profile.UnlockedCount} / {Characters.Count}\n" +
-            $"클리어<pos=52%>{record.clears} 회\n" +
+            $"모은 캐릭터<pos=52%>{Profile.UnlockedCount} / {Characters.Count}\n" +
+            $"깬 횟수<pos=52%>{record.clears} 번\n" +
             $"가장 많이 모은 돈<pos=52%>${record.bestMoney:N0}\n" +
-            $"완벽한 패링<pos=52%>{record.parries} 번\n" +
+            $"완벽 막기<pos=52%>{record.parries} 번\n" +
             $"기습<pos=52%>{record.ambushes} 번\n" +
-            $"행운 칸의 대박<pos=52%>{record.luckJackpots} 번";
+            $"행운 칸 대박<pos=52%>{record.luckJackpots} 번";
     }
 
     private void OpenTrash()

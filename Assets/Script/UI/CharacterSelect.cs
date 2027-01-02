@@ -161,7 +161,7 @@ public class CharacterSelect : MonoBehaviour
         Fit(_subtitle, 16f);
         Place(_subtitle.rectTransform, 0f, 274f, CardWidth - 40f, 34f);
 
-        string[] labels = { "공격", "방어", "체력", "시작 자금" };
+        string[] labels = { "공격", "방어", "체력", "시작 돈" };
         float[] at = { -174f, -96f, -10f, 118f };
         float[] widths = { 76f, 76f, 90f, 160f };
         for (int i = 0; i < labels.Length; i++)
@@ -313,7 +313,7 @@ public class CharacterSelect : MonoBehaviour
         bool unlocked = Profile.IsUnlocked(index);
         Color mine = Characters.Color(index);
 
-        _count.text = $"해금 {Profile.UnlockedCount} / {Characters.Count}";
+        _count.text = $"모은 캐릭터 {Profile.UnlockedCount} / {Characters.Count}";
 
         // 풀린 뒤 처음 본 캐릭터의 "NEW" 는 한 번 보면 사라진다
         bool fresh = unlocked && Profile.IsFresh(index);
@@ -351,28 +351,28 @@ public class CharacterSelect : MonoBehaviour
         _trait.color = Color.Lerp(accent, Color.white, 0.35f);
         if (unlocked)
         {
-            _trait.text = index == GameBalance.CharMeng ? "균형 잡힌 능력치" : Characters.TraitText(index);
+            _trait.text = index == GameBalance.CharMeng ? "모든 것이 보통인 기본 캐릭터" : Characters.TraitText(index);
         }
         else
         {
             int now, target;
             Profile.Progress(index, out now, out target);
-            _trait.text = "잠김 · " + Characters.UnlockText(index) + (target > 1 ? $" ({now:N0}/{target:N0})" : "");
+            _trait.text = "여는 방법 · " + Characters.UnlockText(index) + (target > 1 ? $" ({now:N0}/{target:N0})" : "");
         }
 
-        // 전용 커맨드와 숙련 (열린 것은 그 캐릭터의 색)
-        string text = "전용 커맨드   ";
+        // 필살기 (열린 것은 그 캐릭터의 색. 아직이면 그 캐릭터로 적을 몇 마리 잡았는지)
+        string text = "필살기   ";
         for (int slot = 0; slot < GameBalance.CommandCount; slot++)
         {
             int kills = Profile.Kills(index), need = GameBalance.CommandKills(slot);
             if (slot > 0) text += "  ›  ";
             text += Characters.CommandName(index, slot);
-            text += kills >= need ? $" <color=#{ColorUtility.ToHtmlStringRGB(mine)}>습득</color>" : $" {kills}/{need}";
+            text += kills >= need ? $" <color=#{ColorUtility.ToHtmlStringRGB(mine)}>열림</color>" : $" (적 {kills}/{need})";
         }
         _commands.text = text;
         _commands.color = unlocked ? Pale : Grey;
 
-        _playText.text = unlocked ? "Play" : "Locked";
+        _playText.text = unlocked ? "Play" : "잠김";
         _playText.color = _playBorder.color = _playInner.color = unlocked ? Gold : Dim;
     }
     #endregion

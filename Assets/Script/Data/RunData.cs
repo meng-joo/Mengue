@@ -34,9 +34,9 @@ public class RunData
     public int bossKills;
     public float playTime;
 
-    /// <summary>게시판에 걸려 있는 의뢰 (<see cref="GameBalance.QuestBoardSize"/>개까지).</summary>
+    /// <summary>게시판에 걸려 있는 퀘스트 (<see cref="GameBalance.QuestBoardSize"/>개까지).</summary>
     public List<QuestState> quests = new List<QuestState>();
-    /// <summary>지금까지 끝내고 보상을 받은 의뢰 수.</summary>
+    /// <summary>지금까지 끝내고 보상을 받은 퀘스트 수.</summary>
     public int questsDone;
 
     public static RunData CreateNew(PlayerDataSO start)

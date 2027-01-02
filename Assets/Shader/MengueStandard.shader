@@ -160,6 +160,7 @@ Shader "Mengue/Standard (Built-in Look)"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareExposureTexture.hlsl"
+            #include "MengueStage.hlsl"
 
             // UnityCG.cginc : unity_ColorSpaceDielectricSpec, unity_ColorSpaceDouble
             #ifdef UNITY_COLORSPACE_GAMMA
@@ -534,6 +535,7 @@ Shader "Mengue/Standard (Built-in Look)"
             #endif
 
                 color = ClampExposed(GetPreExposureMultiplier() * BlendDistanceFog(color, i.positionCS));
+                color *= MengueStageFade(i.positionWS);     // 전투 중에만: 먼 곳은 검게
 
                 // OutputForward
             #if defined(_ALPHABLEND_ON) || defined(_ALPHAPREMULTIPLY_ON)

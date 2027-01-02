@@ -46,27 +46,27 @@ public static class ItemInfo
                 {
                     RunData run = GameManager.Run;
                     string text = $"공격력, 방어력, 체력 중 하나가 {Percent(GameBalance.FateBonus)}% 올라간다";
-                    if (run != null && run.fateStat >= 0) text += $"\n(이번 운명: {FateStatName(run.fateStat)})";
+                    if (run != null && run.fateStat >= 0) text += $"\n(이번에는 {FateStatName(run.fateStat)})";
                     return text;
                 }
-            case Critical: return $"{Percent(GameBalance.CriticalChance)}% 확률로 {GameBalance.CriticalMultiplier:0.#}배의 피해를 준다";
+            case Critical: return $"{Percent(GameBalance.CriticalChance)}% 확률로 {GameBalance.CriticalMultiplier:0.#}배 세게 때린다";
             case HealthUp: return $"최대 체력이 {Percent(GameBalance.HealthUpBonus)}% 올라간다";
             case Quick: return $"도망칠 때 잃는 돈이 1/{GameBalance.RunDivisor}에서 1/{GameBalance.RunDivisorQuick}로 줄어든다";
             case ShieldSkin: return $"방어력이 {Percent(GameBalance.ShieldSkinDefence)}% 올라간다";
             case Bag: return $"스킬을 {GameBalance.SkillLimitWithBag}개까지 들고 다닐 수 있다";
             case Bubble: return "전투마다 적의 첫 공격을 비눗방울이 막아 준다";
             case EagleEye: return "더 넓게 볼 수 있다";
-            case Midas: return $"가진 돈이 많을수록 피해가 늘어난다 (${GameBalance.MidasFullMoney}에서 최대 2배)";
-            case Poison: return $"{Percent(GameBalance.PoisonChance)}% 확률로 적을 중독시켜 받는 피해를 {Percent(1f - GameBalance.PoisonDamageMultiplier)}% 줄인다";
-            case Reflect: return $"받은 피해의 {Percent(GameBalance.ReflectRatio)}%를 적에게 되돌려 준다";
+            case Midas: return $"가진 돈이 많을수록 세게 때린다 (${GameBalance.MidasFullMoney:N0}이면 2배)";
+            case Poison: return $"{Percent(GameBalance.PoisonChance)}% 확률로 적에게 독을 걸어, 내가 받는 피해를 {Percent(1f - GameBalance.PoisonDamageMultiplier)}% 줄인다";
+            case Reflect: return $"받은 피해의 {Percent(GameBalance.ReflectRatio)}%를 적에게 돌려준다";
             case GoldRush: return "동굴의 코인이 더 빨리, 더 많이 나온다";
             case Dodge: return $"{Percent(GameBalance.DodgeChance)}% 확률로 적의 공격을 피한다";
-            case GiantSlayer: return $"나보다 최대 체력이 많은 적에게 {GameBalance.GiantSlayerMultiplier:0.#}배의 피해를 준다";
+            case GiantSlayer: return $"나보다 최대 체력이 많은 적을 {GameBalance.GiantSlayerMultiplier:0.#}배 세게 때린다";
             case LifeSteal: return $"준 피해의 {Percent(GameBalance.LifeStealRatio)}%만큼 체력을 회복한다";
             case Trinity: return $"공격력, 방어력, 체력이 모두 {Percent(GameBalance.TrinityBonus)}% 올라간다";
-            case Sale: return $"상점의 모든 가격이 {Percent(1f - 1f / GameBalance.SaleDivisor)}% 할인된다";
-            case DemiGod: return "전투마다 한 번, 죽을 피해를 받아도 체력 1로 버틴다";
-            case TheKing: return "스킬과 회복약을 돈을 내지 않고 산다";
+            case Sale: return $"상점의 모든 것이 {Percent(1f - 1f / GameBalance.SaleDivisor)}% 싸진다";
+            case DemiGod: return "전투마다 한 번, 쓰러질 공격을 맞아도 체력 1로 버틴다";
+            case TheKing: return "스킬과 회복약이 공짜다";
             default: return fallback;
         }
     }

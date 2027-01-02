@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// 밟고 E 를 눌러 쓰는 특수 칸: 동굴의 상자·행운·이벤트·보스 칸과 집의 의뢰 게시판.
+/// 밟고 E 를 눌러 쓰는 특수 칸: 동굴의 상자·행운·이벤트·보스 칸과 집의 퀘스트 게시판.
 /// 칸 위에 빛나는 판과 픽셀 아이콘을 올려 보여 주고, 쓰면 보상을 주거나 창을 띄운다. (Setting 이 실행 중에 붙인다)
 ///
 ///  - 상자·행운·이벤트 칸은 동굴에 처음 들어갈 때 놓이고, 쓴 만큼 시간이 지나면 다시 채워진다. 동굴을 나갔다 와도 그대로다
@@ -36,7 +36,7 @@ public class SpecialTiles : MonoBehaviour
         new Color(0.35f, 1f, 0.45f, 1f),        // 행운
         new Color(0.45f, 0.85f, 1f, 1f),        // 이벤트
         new Color(0.72f, 0.35f, 1f, 1f),        // 보스
-        new Color(1f, 0.55f, 0.75f, 1f),        // 의뢰 게시판
+        new Color(1f, 0.55f, 0.75f, 1f),        // 퀘스트 게시판
     };
     private static readonly string[] _blockNames = { "Chest", "Luck", "Event", "Boss", "Quest" };
     private static readonly int _tintId = Shader.PropertyToID("_TintColor");
@@ -52,7 +52,7 @@ public class SpecialTiles : MonoBehaviour
 
     private Setting _setting;
     private readonly List<Tile> _tiles = new List<Tile>();      // 동굴의 칸
-    private Tile _board;                                        // 집의 의뢰 게시판
+    private Tile _board;                                        // 집의 퀘스트 게시판
     private bool _inCave;
     private bool _generated;
     private float _spawnTimer;
@@ -116,7 +116,7 @@ public class SpecialTiles : MonoBehaviour
         }
     }
 
-    /// <summary>집의 의뢰 게시판 표시를 켜고 끈다.</summary>
+    /// <summary>집의 퀘스트 게시판 표시를 켜고 끈다.</summary>
     public void ShowHome(bool show)
     {
         if (_board == null)
@@ -525,7 +525,7 @@ public class SpecialTiles : MonoBehaviour
     // 행운 칸: 글자가 빠르게 돌다가 멈추는 곳이 결과다. 좋은 일이 더 많지만 잃을 수도 있다
     private IEnumerator TryLuck(Tile tile, PlayerBehave player)
     {
-        string[] faces = { "대박", "행운", "회복", "꽝", "불운", "저주" };
+        string[] faces = { "대박", "돈", "회복", "꽝", "돈 잃음", "다침" };
         Color good = ColorOf(Kind.Luck);
         Color bad = new Color(1f, 0.3f, 0.3f, 1f);
         Vector3 at = new Vector3(tile.x, 0.4f, tile.z);
@@ -687,31 +687,11 @@ public class SpecialTiles : MonoBehaviour
         }
     }
 
-    // 집의 의뢰 게시판: 끝낸 의뢰의 보상을 받고, 지금 걸린 의뢰를 본다
+    // 집의 퀘스트 게시판: 끝낸 퀘스트의 보상을 받고, 지금 걸린 퀘스트를 본다
     private void OpenBoard(PlayerBehave player)
     {
-        RunData run = GameManager.Run;
         List<string> got = new List<string>();
-        int claimed = Quests.ClaimAll(run, got);
-
-        StringBuilder body = new StringBuilder();
-        if (claimed > 0)
-        {
-            body.Append("<color=#FFD052>보상을 받았다!</color>\n");
-            for (int i = 0; i < got.Count; i++) body.Append("  ").Append(got[i]).Append('\n');
-            body.Append('\n');
-        }
-
-        body.Append("<color=#9AA0AA>걸려 있는 의뢰</color>\n");
-        for (int i = 0; i < run.quests.Count; i++)
-        {
-            QuestState quest = run.quests[i];
-            body.Append(i + 1).Append(". ").Append(Quests.Title(quest));
-            body.Append("  <color=#9AA0AA>").Append(quest.progress).Append('/').Append(quest.target).Append("</color>");
-            body.Append("   보상 <color=#FFD052>").Append(Quests.RewardText(quest)).Append("</color>\n");
-        }
-
-        if (claimed > 0)
+        if (Quests.ClaimAll(GameManager.Run, got) > 0)
         {
             Vector3 at = new Vector3(Setting.HomeQuestX, 0.4f, Setting.HomeQuestZ);
             Fx.Play(Fx.Clip.Pickup, at, ColorOf(Kind.Quest), 1.6f);
@@ -721,11 +701,10 @@ public class SpecialTiles : MonoBehaviour
             SaveGame.Save();
         }
 
-        ChoicePanel.Instance.Open("의뢰 게시판", body.ToString(), new[] { "닫기" }, null,
-            () =>
-            {
-                if (GameManager.ReachedGoal) player.PlayerWin();
-            });
+        QuestPanel.Instance.Open(got, () =>
+        {
+            if (GameManager.ReachedGoal) player.PlayerWin();
+        });
     }
     #endregion
 }

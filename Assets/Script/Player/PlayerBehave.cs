@@ -426,12 +426,12 @@ public class PlayerBehave : MonoBehaviour
 
     /// <summary>
     /// 서 있는 칸을 쓴다 (E). 상점에 들어가고, 설정을 열고, 계단을 오르내린다.
-    /// 상자·행운·이벤트·보스 칸과 의뢰 게시판은 <see cref="SpecialTiles"/> 가 처리한다. 쓸 것이 있었으면 true.
+    /// 상자·행운·이벤트·보스 칸과 퀘스트 게시판은 <see cref="SpecialTiles"/> 가 처리한다. 쓸 것이 있었으면 true.
     /// </summary>
     public bool Interact()
     {
         if (_playerState != PlayerState.IDLE) return false;
-        if (ChoicePanel.ClosedFrame == Time.frameCount) return false;      // 방금 창을 닫은 E 다
+        if (ChoicePanel.ClosedFrame == Time.frameCount || QuestPanel.ClosedFrame == Time.frameCount) return false;      // 방금 창을 닫은 E 다
 
         BlockInformation block = GameManager.instance.FindBlock(GridX, GridZ);
         if (block == null) return false;
@@ -500,15 +500,15 @@ public class PlayerBehave : MonoBehaviour
 
         if (cave)
         {
-            _stateUI.ShowInfo($"동굴  (적 Lv.{GameManager.EnemyLevel})\n코인 1개 = ${GameManager.CoinValue}");
+            _stateUI.ShowInfo($"동굴  (적 레벨 {GameManager.EnemyLevel})\n코인 1개에 ${GameManager.CoinValue}");
         }
         else if (GameManager.Run.playTime < 1f)
         {
-            _stateUI.ShowInfo($"${GameBalance.GoalMoney}을 모아\n던전을 탈출하자!");
+            _stateUI.ShowInfo($"${GameBalance.GoalMoney:N0} 을 모아\n던전을 탈출하자!");
         }
         else
         {
-            _stateUI.ShowInfo("집에 돌아왔다\n(자동 저장됨)");
+            _stateUI.ShowInfo("집에 돌아왔다\n(저장했다)");
         }
 
         Profile.ReportMoney(GameManager.Run.money);     // 해금이 없던 때의 저장을 이어받으면, 이미 가진 돈을 여기서 센다
@@ -691,10 +691,12 @@ public class PlayerBehave : MonoBehaviour
         Vector3 axis = enemyPosition - playerPosition;
         _actor.Begin(playerPosition + Vector3.up * GameBalance.PlayerBattleHeight, Quaternion.LookRotation(axis) * Quaternion.Euler(GameBalance.PlayerBattleTilt, 0f, 0f));
         enemy.EnterBattle(enemyPosition + Vector3.up * enemy.BattleHeight, playerPosition);
+        _setting.ShowOnlyEnemy(enemy);
 
         _battleCamera.SetBackdrop(enemy.IsBoss);
         _battleCamera.Setup(_actor.BasePosition, enemy.Actor.BasePosition, enemy.IsBoss);
         _battleCamera.gameObject.SetActive(true);
+        _battleCamera.DimFar(enemy.IsBoss);
         SetBattleCanvasCamera();
         if (_effectCanvas != null) _effectCanvas.worldCamera = _battleCam;   // 띠가 전투 화면 위에서 걷히도록
         if (_fieldCamera != null) _fieldCamera.Release(FieldCameraSize, 0f);
@@ -763,6 +765,7 @@ public class PlayerBehave : MonoBehaviour
         transform.rotation = Quaternion.Euler(new Vector3(0f, 180f, 0f));
         transform.localScale = _fieldScale;
 
+        _setting.ShowOnlyEnemy(null);
         _setting.ReplaceEnemy(_battleEnemy);
         _battleEnemy = null;
         _setting.CalmEnemies(GridX, GridZ);

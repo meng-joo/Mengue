@@ -298,7 +298,7 @@ public class RandomGacha : MonoBehaviour
         seq.Append(_showGachaItem.transform.DOLocalMoveY(170, 0.3f));
         seq.AppendCallback(() =>
         {
-            string where = _lastEquipped ? "바로 장착했다" : "장착 칸이 가득 차서 보관함에 넣었다 (인벤토리에서 바꿔 낄 수 있다)";
+            string where = _lastEquipped ? "바로 꼈다" : "낄 자리가 없어서 가방에 넣었다 (가방에서 바꿔 낄 수 있다)";
             _itemName.gameObject.SetActive(true);
             _itemName.text = $"{_name} \n<size=52%>{Describe(_lastDrawn)}\n<color=#BBBBBB>{where}</color></size>";
         });

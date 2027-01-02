@@ -5,11 +5,12 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Tab 으로 여는 정보창(캐릭터의 얼굴·이름·특성, 체력·공격력·방어력, 돈과 콤보, 전용기, 의뢰, 장착한 아이템)과 오른쪽 위 알림창.
-/// 내 정보는 이 창에만 있다: Tab 을 누르기 전에는 화면 왼쪽에 아무것도 나오지 않고, 누르면 왼쪽 끝에 딱 붙어서 나온다.
-/// 오른쪽 위의 가방 단추는 인벤토리(<see cref="InventoryUI"/>)를 연다.
+/// Tab 으로 여는 정보창과 오른쪽 위 알림창.
+/// 정보창에는 꼭 필요한 것만 있다: 얼굴·이름·돈, 체력·공격력·방어력, 스킬의 수, 끼고 있는 아이템. (2027-01 사용자의 요청. 퀘스트는 따로 뜨는 창이다: <see cref="QuestPanel"/>)
+/// Tab 을 누르기 전에는 화면 왼쪽에 아무것도 나오지 않고, 누르면 왼쪽 끝에 딱 붙어서 나온다. 열려 있는 동안 미니맵이 커진다.
+/// 아래의 단추 둘은 가방(<see cref="InventoryUI"/>)과 퀘스트 창(Q)을 연다.
 /// 씬에는 작은 창(StateBackGround)으로 놓여 있고, 시작할 때 코드가 크기와 자리를 다시 짠다 (<see cref="BuildPanel"/>).
-/// 미니맵(<see cref="Minimap"/>), 전투 중 적의 체력(<see cref="EnemyHpBox"/>), 이벤트·게시판 창(<see cref="ChoicePanel"/>),
+/// 미니맵(<see cref="Minimap"/>), 전투 중 적의 체력(<see cref="EnemyHpBox"/>), 이벤트 창(<see cref="ChoicePanel"/>),
 /// 캐릭터 선택 화면(<see cref="CharacterSelect"/>)도 여기서 만든다.
 /// </summary>
 public class StateUI : MonoBehaviour
@@ -27,8 +28,9 @@ public class StateUI : MonoBehaviour
     private const float CenterY = -HiddenTop * 0.5f;
     private const float Pad = 34f;
     private const float Inner = Width - Pad * 2f;
-    private const float TileHeight = 66f;
     private const float TileGap = 9f;
+    private const float ButtonHeight = 72f;
+    private const float ButtonTop = Height - Pad - ButtonHeight;
 
     /// <summary>펼친 창의 오른쪽 끝 (화면 가운데에서 잰 거리). 전투 중 적의 체력 상자가 이만큼 비켜난다.</summary>
     public const float PanelRight = OpenX + Width * 0.5f;
@@ -37,27 +39,19 @@ public class StateUI : MonoBehaviour
     #region 상태창의 내용
     private static readonly Color Pale = new Color(0.84f, 0.84f, 0.88f, 1f);
     private static readonly Color Label = new Color(0.72f, 0.72f, 0.78f, 1f);
-    private static readonly Color Dim = new Color(0.6f, 0.6f, 0.66f, 1f);
     private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
     private static readonly Color TileFill = new Color(0.11f, 0.11f, 0.14f, 1f);
 
     private Image _portrait;
     private TextMeshProUGUI _nameText;
-    private TextMeshProUGUI _titleText;
-    private TextMeshProUGUI _diffText;
-    private TextMeshProUGUI _traitText;
-    private Image _bag;                         // 인벤토리를 여는 가방
-    // 체력, 공격력, 방어력
+    private TextMeshProUGUI _moneyText;
+    private TextMeshProUGUI _explain, _explainHint;   // 아이템의 설명과, 설명이 없을 때의 안내
+    private Image _bag, _questIcon;             // 아래의 단추 둘에 든 그림 (싸우는 중에는 흐려진다)
+    // 체력, 공격력, 방어력, 공격 스킬, 회복 스킬
     private const int StatCount = 3;
-    private readonly TextMeshProUGUI[] _tileValues = new TextMeshProUGUI[StatCount];
-    private readonly TextMeshProUGUI[] _tileLevels = new TextMeshProUGUI[StatCount];
+    private const int TileCount = StatCount + 2;
+    private readonly TextMeshProUGUI[] _tileValues = new TextMeshProUGUI[TileCount];
     private HpBar _hp;
-    private TextMeshProUGUI _stateText;         // 돈, 스킬, 콤보, 처치, 있는 곳 (씬에 있던 글자)
-    private TextMeshProUGUI _masteryText;
-    private readonly TextMeshProUGUI[] _commandNames = new TextMeshProUGUI[GameBalance.CommandCount];
-    private readonly TextMeshProUGUI[] _commandCosts = new TextMeshProUGUI[GameBalance.CommandCount];
-    private readonly TextMeshProUGUI[] _commandNotes = new TextMeshProUGUI[GameBalance.CommandCount];
-    private readonly TextMeshProUGUI[] _quests = new TextMeshProUGUI[GameBalance.QuestBoardSize];
 
     private int _shownCharacter = -1;
     private int _shownKey;
@@ -73,8 +67,8 @@ public class StateUI : MonoBehaviour
     private const float InfoWidth = Minimap.Width;
     private const float InfoHeight = 104f;
     private const float InfoShownX = 960f - 22f - InfoWidth * 0.5f;     // 미니맵과 오른쪽 끝을 맞춘다
-    /// <summary>알림창의 윗변이 화면 위에서 얼마나 내려와 있는지 (미니맵 바로 아래).</summary>
-    private const float InfoTop = Minimap.Bottom + 12f;
+    private const float InfoGap = 12f;                                  // 미니맵의 아랫변에서 떨어진 거리
+    private RectTransform _infoRect;
     #endregion
 
     /// <summary>정보창이 펼쳐져 있는지.</summary>
@@ -97,14 +91,13 @@ public class StateUI : MonoBehaviour
             _infoText.fontSize = 21f;
 
             // 오른쪽 위는 미니맵 자리다. 알림창은 그 바로 아래에서 나온다 (화면 위쪽 끝을 기준으로 놓는다)
-            RectTransform infoRect = _info as RectTransform;
-            if (infoRect != null)
+            _infoRect = _info as RectTransform;
+            if (_infoRect != null)
             {
-                infoRect.sizeDelta = new Vector2(InfoWidth, InfoHeight);
+                _infoRect.sizeDelta = new Vector2(InfoWidth, InfoHeight);
                 _infoText.rectTransform.sizeDelta = new Vector2(InfoWidth - 24f, InfoHeight - 20f);
-                infoRect.anchorMin = new Vector2(infoRect.anchorMin.x, 1f);
-                infoRect.anchorMax = new Vector2(infoRect.anchorMax.x, 1f);
-                infoRect.anchoredPosition = new Vector2(infoRect.anchoredPosition.x, -(InfoTop + infoRect.rect.height * (1f - infoRect.pivot.y)));
+                _infoRect.anchorMin = new Vector2(_infoRect.anchorMin.x, 1f);
+                _infoRect.anchorMax = new Vector2(_infoRect.anchorMax.x, 1f);
             }
             _infoHiddenX = _info.localPosition.x;
         }
@@ -126,7 +119,9 @@ public class StateUI : MonoBehaviour
         Minimap.Create(transform.parent);
         EnemyHpBox.Create(transform.parent);
         ChoicePanel.Create(transform.parent);
+        QuestPanel.Create(transform.parent);
         CharacterSelect.Create(transform.parent);
+        PlaceInfo();
 
         Profile.Notify = OnCharacterUnlocked;
     }
@@ -140,7 +135,7 @@ public class StateUI : MonoBehaviour
     // 새 캐릭터가 풀렸다: 오른쪽 위 알림창으로 알린다 (다음 판의 선택 화면에 NEW 로 나온다)
     private void OnCharacterUnlocked(int character)
     {
-        ShowInfo($"새 캐릭터 해금!\n<color=#{ColorUtility.ToHtmlStringRGB(Characters.Color(character))}>{Characters.Name(character)}</color>");
+        ShowInfo($"새 캐릭터가 열렸다!\n<color=#{ColorUtility.ToHtmlStringRGB(Characters.Color(character))}>{Characters.Name(character)}</color>");
         SoundClips.Play(Sfx.Unlock);
     }
 
@@ -158,125 +153,102 @@ public class StateUI : MonoBehaviour
         panel.sizeDelta = new Vector2(Width, Height);
         panel.anchoredPosition = new Vector2(ClosedX, CenterY);
 
-        // 위: 얼굴, 이름, 한 줄 소개, 맹그와 다른 점, 가방
+        // 위: 얼굴, 이름, 가진 돈
         Transform profile = transform.Find("PlayerProfile");
         if (profile != null)
         {
             _portrait = profile.GetComponent<Image>();
-            UiKit.PlaceTopLeft(_portrait.rectTransform, Pad, 28f, 96f, 96f);
+            UiKit.PlaceTopLeft(_portrait.rectTransform, Pad, 30f, 96f, 96f);
         }
 
-        const float HeadX = Pad + 112f;
-        const float HeadWidth = Width - HeadX - Pad - 84f;
-        _nameText = NewText("CharacterName", 30f, Color.white, HeadX, 26f, HeadWidth, 40f);
-        FitWidth(_nameText, 20f);
-        _titleText = NewText("CharacterTitle", 18f, Pale, HeadX + 1f, 67f, HeadWidth, 26f);
-        FitWidth(_titleText, 13f);
-        _diffText = NewText("CharacterDiff", 18f, Color.white, HeadX + 1f, 95f, HeadWidth, 26f);
-        FitWidth(_diffText, 13f);
+        const float HeadX = Pad + 116f;
+        _nameText = NewText("CharacterName", 32f, Color.white, HeadX, 32f, Width - HeadX - Pad, 42f);
+        Image coin = UiKit.NewImage("Coin", transform, Color.white, PixelArt.Coin);
+        UiKit.SizeByDots(coin, UiKit.Dot);
+        coin.rectTransform.anchorMin = coin.rectTransform.anchorMax = new Vector2(0f, 1f);
+        coin.rectTransform.anchoredPosition = new Vector2(HeadX + 17f, -101f);
+        _moneyText = NewText("Money", 27f, Gold, HeadX + 44f, 82f, Width - HeadX - 44f - Pad, 38f);
 
-        // 2022년의 톱니바퀴(옛 설정창·도움말)는 쓰지 않는다. 설정은 Esc 나 바탕화면에서 연다
+        // 씬에 있던 것들 중 쓰지 않는 것: 톱니바퀴(옛 설정창. 설정은 Esc 나 바탕화면에서 연다), 글로 적던 능력치
         Transform gear = transform.Find("SettingButton");
         if (gear != null) gear.gameObject.SetActive(false);
-        BuildBag();
-
-        NewText("TraitLabel", 18f, Label, Pad, 134f, 60f, 26f).text = "특성";
-        _traitText = NewText("CharacterTrait", 18f, Color.white, Pad + 54f, 134f, Inner - 54f, 26f);
-        FitWidth(_traitText, 13f);
-
-        NewLine(168f);
+        Transform oldText = transform.Find("PlayerCurrentState");
+        if (oldText != null) oldText.gameObject.SetActive(false);
 
         // 능력치는 셋뿐이다: 체력, 공격력, 방어력
-        NewTile(0, "체력", PixelArt.Heart);
-        NewTile(1, "공격력", PixelArt.Sword);
-        NewTile(2, "방어력", PixelArt.Shield);
+        NewLine(148f);
+        NewText("StatLabel", 19f, Label, Pad, 162f, 300f, 28f).text = "내 능력치";
+        NewTile(0, "체력", PixelArt.Heart, 0, StatCount, 196f, 100f);
+        NewTile(1, "공격력", PixelArt.Sword, 1, StatCount, 196f, 100f);
+        NewTile(2, "방어력", PixelArt.Shield, 2, StatCount, 196f, 100f);
         _hp = HpBar.Create("Hp", transform, Gold, new Color(0.8f, 0.8f, 0.85f, 1f), 10, UiKit.Dot);
-        UiKit.PlaceTopLeft((RectTransform)_hp.transform, Pad, 256f, Inner, 20f);
+        UiKit.PlaceTopLeft((RectTransform)_hp.transform, Pad, 308f, Inner, 24f);
 
-        NewLine(290f);
+        // 스킬은 몇 개 남았는지만
+        NewLine(356f);
+        NewText("SkillLabel", 19f, Label, Pad, 370f, 300f, 28f).text = "남은 스킬";
+        NewTile(3, "공격 스킬", PixelArt.Sword, 0, 2, 404f, 92f);
+        NewTile(4, "회복 스킬", PixelArt.Plus, 1, 2, 404f, 92f);
 
-        _stateText = transform.Find("PlayerCurrentState").GetComponent<TextMeshProUGUI>();
-        UiKit.UseGameFont(_stateText);
-        _stateText.richText = true;
-        _stateText.enableAutoSizing = false;
-        _stateText.fontSize = 20f;
-        _stateText.lineSpacing = 20f;
-        _stateText.alignment = TextAlignmentOptions.TopLeft;
-        _stateText.textWrappingMode = TextWrappingModes.NoWrap;
-        _stateText.overflowMode = TextOverflowModes.Overflow;
-        UiKit.PlaceTopLeft(_stateText.rectTransform, Pad, 302f, Inner, 144f);
-
-        NewLine(456f);
-
-        // 전용기
-        NewText("CommandLabel", 18f, Label, Pad, 465f, 200f, 26f).text = "전용기";
-        _masteryText = NewText("Mastery", 17f, Label, Pad + 200f, 465f, Inner - 200f, 26f);
-        _masteryText.alignment = TextAlignmentOptions.Right;
-        for (int slot = 0; slot < GameBalance.CommandCount; slot++)
-        {
-            float top = 493f + slot * 51f;
-            _commandNames[slot] = NewText("CommandName" + slot, 21f, Color.white, Pad, top, 340f, 28f);
-            _commandCosts[slot] = NewText("CommandCost" + slot, 18f, Pale, Pad + 340f, top, Inner - 340f, 28f);
-            _commandCosts[slot].alignment = TextAlignmentOptions.Right;
-            _commandNotes[slot] = NewText("CommandNote" + slot, 17f, Color.white, Pad, top + 26f, Inner, 22f);
-            FitWidth(_commandNotes[slot], 13f);
-        }
-
-        NewLine(601f);
-
-        // 의뢰
-        NewText("QuestLabel", 18f, Label, Pad, 610f, 200f, 26f).text = "의뢰";
-        for (int i = 0; i < _quests.Length; i++)
-        {
-            _quests[i] = NewText("Quest" + i, 19f, Pale, Pad, 638f + i * 27f, Inner, 26f);
-            FitWidth(_quests[i], 13f);
-        }
-
-        NewLine(728f);
-
-        // 장착한 아이템 다섯 칸과, 마우스를 올린 아이템의 설명
-        NewText("EquipLabel", 18f, Label, Pad, 737f, 300f, 26f).text = "장착한 아이템";
+        // 끼고 있는 아이템 다섯 칸과, 마우스를 올린 아이템의 설명
+        NewLine(520f);
+        NewText("EquipLabel", 19f, Label, Pad, 534f, 300f, 28f).text = "끼고 있는 아이템";
         RectTransform slots = transform.Find("PassiveBackground") as RectTransform;
         if (slots != null)
         {
-            UiKit.PlaceTopLeft(slots, Pad, 766f, Inner, 114f);
+            UiKit.PlaceTopLeft(slots, Pad, 568f, Inner, 114f);
             for (int i = 0; i < slots.childCount; i++) ((RectTransform)slots.GetChild(i)).sizeDelta = new Vector2(96f, 96f);
         }
 
         if (gacha != null && gacha.skillExplanText != null && gacha.skillExplanText.transform.IsChildOf(transform))
         {
-            TextMeshProUGUI explain = gacha.skillExplanText;
+            TextMeshProUGUI explain = _explain = gacha.skillExplanText;
             UiKit.UseGameFont(explain);
             explain.enableAutoSizing = false;
-            explain.fontSize = 18f;
+            explain.fontSize = 20f;
             explain.alignment = TextAlignmentOptions.Top;
             explain.textWrappingMode = TextWrappingModes.Normal;
-            UiKit.PlaceTopLeft(explain.rectTransform, Pad, 888f, Inner, 96f);
+            UiKit.PlaceTopLeft(explain.rectTransform, Pad, 698f, Inner, 130f);
+
+            // 마우스를 올린 아이템이 없을 때 그 자리에 나오는 안내
+            _explainHint = NewText("ExplainHint", 19f, Pale, Pad, 698f, Inner, 90f);
+            _explainHint.alignment = TextAlignmentOptions.Top;
         }
+
+        // 아래: 다른 창을 여는 단추
+        NewLine(ButtonTop - 24f);
+        StoreUI store = FindAnyObjectByType<StoreUI>(FindObjectsInactive.Include);
+        Sprite bag = store != null && store.inventory != null ? store.inventory.image.sprite : PixelArt.Chest;     // 상점의 가방과 같은 그림
+        _bag = NewButton("InventoryButton", "가방", bag, 0, OpenInventory);
+        _questIcon = NewButton("QuestButton", "퀘스트 (Q)", PixelArt.Scroll, 1, OpenQuests);
     }
 
-    // 오른쪽 위의 가방. 상점의 인벤토리 단추와 같은 그림을 쓴다
-    private void BuildBag()
+    // 창의 맨 아래에 나란히 놓인 단추 둘 중 하나. 돌려주는 것은 아이콘이다
+    private Image NewButton(string objectName, string label, Sprite picture, int column, UnityEngine.Events.UnityAction onClick)
     {
-        StoreUI store = FindAnyObjectByType<StoreUI>(FindObjectsInactive.Include);
-        Sprite picture = store != null && store.inventory != null ? store.inventory.image.sprite : PixelArt.Chest;
-
-        Image area = UiKit.NewImage("InventoryButton", transform, Color.clear);
+        float width = (Inner - TileGap) * 0.5f;
+        RectTransform inside;
+        Image area = UiKit.NewBox(objectName, transform, Pale, TileFill, UiKit.Dot, out inside);
         area.raycastTarget = true;
-        PlaceCenter(area.rectTransform, Width - Pad - 38f, 66f, 84f, 80f);
+        PlaceCenter(area.rectTransform, Pad + width * 0.5f + column * (width + TileGap), ButtonTop + ButtonHeight * 0.5f, width, ButtonHeight);
 
-        _bag = UiKit.NewImage("Icon", area.transform, Color.white, picture);
-        UiKit.SizeByDots(_bag, UiKit.Dot);
-        _bag.rectTransform.anchoredPosition = new Vector2(0f, 12f);
+        Image icon = UiKit.NewImage("Icon", inside, Color.white, picture);
+        UiKit.SizeByDots(icon, UiKit.Dot);
+        icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+        icon.rectTransform.anchoredPosition = new Vector2(46f, 0f);
 
-        TextMeshProUGUI label = UiKit.NewText("Label", area.transform, "인벤토리", 16f, Pale, TextAlignmentOptions.Center);
-        label.rectTransform.anchoredPosition = new Vector2(0f, -26f);
-        label.rectTransform.sizeDelta = new Vector2(84f, 24f);
+        TextMeshProUGUI text = UiKit.NewText("Label", inside, label, 22f, Color.white);
+        UiKit.Stretch(text.rectTransform);
+        text.rectTransform.offsetMin = new Vector2(86f, 0f);
 
         Button button = area.gameObject.AddComponent<Button>();
         button.transition = Selectable.Transition.None;
-        button.onClick.AddListener(OpenInventory);
+        Navigation navigation = button.navigation;
+        navigation.mode = Navigation.Mode.None;
+        button.navigation = navigation;
+        button.onClick.AddListener(onClick);
         UiJuice.Attach(button);
+        return icon;
     }
 
     // 상태창의 왼쪽 위에서 (x, y) 만큼 떨어진 글자
@@ -310,29 +282,26 @@ public class StateUI : MonoBehaviour
         rect.sizeDelta = new Vector2(width, height);
     }
 
-    // 능력치 한 칸: 아이콘, 이름, 상점 강화 단계, 큰 숫자
-    private void NewTile(int index, string label, Sprite icon)
+    // 값 하나가 든 칸: 아이콘, 이름, 큰 숫자. 한 줄에 columns 개가 나란히 놓인다
+    private void NewTile(int index, string label, Sprite icon, int column, int columns, float top, float height)
     {
-        float width = (Inner - TileGap * (StatCount - 1)) / StatCount;
+        float width = (Inner - TileGap * (columns - 1)) / columns;
 
         Image tile = UiKit.NewImage("Tile" + index, transform, TileFill);
-        UiKit.PlaceTopLeft(tile.rectTransform, Pad + index * (width + TileGap), 180f, width, TileHeight);
+        UiKit.PlaceTopLeft(tile.rectTransform, Pad + column * (width + TileGap), top, width, height);
 
         Image image = UiKit.NewImage("Icon", tile.transform, Color.white, icon);
         UiKit.SizeByDots(image, UiKit.Dot);
-        image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-        image.rectTransform.anchoredPosition = new Vector2(27f, 0f);
+        image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0f, 1f);
+        image.rectTransform.anchoredPosition = new Vector2(30f, -30f);
 
-        TextMeshProUGUI name = UiKit.NewText("Label", tile.transform, label, 16f, Pale);
-        UiKit.PlaceTopLeft(name.rectTransform, 52f, 5f, 70f, 24f);
+        TextMeshProUGUI name = UiKit.NewText("Label", tile.transform, label, 19f, Pale);
+        UiKit.PlaceTopLeft(name.rectTransform, 56f, 15f, width - 62f, 30f);
 
-        _tileLevels[index] = UiKit.NewText("Level", tile.transform, "", 15f, Gold, TextAlignmentOptions.Right);
-        UiKit.PlaceTopLeft(_tileLevels[index].rectTransform, width - 78f, 5f, 70f, 24f);
-
-        _tileValues[index] = UiKit.NewText("Value", tile.transform, "", 25f, Color.white);
+        _tileValues[index] = UiKit.NewText("Value", tile.transform, "", 31f, Color.white);
         _tileValues[index].richText = true;
-        UiKit.PlaceTopLeft(_tileValues[index].rectTransform, 52f, 28f, width - 60f, 34f);
-        FitWidth(_tileValues[index], 15f);
+        UiKit.PlaceTopLeft(_tileValues[index].rectTransform, 16f, height - 48f, width - 24f, 42f);
+        FitWidth(_tileValues[index], 17f);
     }
     #endregion
 
@@ -344,7 +313,7 @@ public class StateUI : MonoBehaviour
         {
             _lastState = state;
             bool busy = state == PlayerBehave.PlayerState.BATTLE || state == PlayerBehave.PlayerState.INSTORE
-                || (state == PlayerBehave.PlayerState.INEVENT && !InventoryUI.IsShown);      // 여기서 연 인벤토리를 닫으면 이 창으로 돌아온다
+                || (state == PlayerBehave.PlayerState.INEVENT && !InventoryUI.IsShown && !QuestPanel.IsShown);      // 여기서 연 가방이나 퀘스트 창을 닫으면 이 창으로 돌아온다
             if (IsPanelOpen && busy) TogglePanel();
         }
 
@@ -357,8 +326,29 @@ public class StateUI : MonoBehaviour
             SoundClips.Play(IsPanelOpen ? Sfx.Open : Sfx.Close);
         }
 
+        // 창을 닫은 Q 가 같은 프레임에 다시 열지 않게, 방금까지 걸어 다니고 있었을 때만
+        if (Input.GetKeyDown(KeyCode.Q) && before == PlayerBehave.PlayerState.IDLE) OpenQuests();
+
         // 열려 있는 동안 값이 바뀌면 바로 반영한다
         if (IsPanelOpen && _shownKey != PanelKey()) UpdateStateText();
+        if (_explainHint != null) _explainHint.enabled = !_explain.gameObject.activeSelf;
+    }
+
+    private void LateUpdate()
+    {
+        PlaceInfo();
+    }
+
+    // 알림창은 늘 미니맵 바로 아래에서 나온다 (미니맵은 Tab 창이 열리면 커진다)
+    private void PlaceInfo()
+    {
+        if (_infoRect == null) return;
+
+        float y = -(Minimap.Bottom + InfoGap + InfoHeight * (1f - _infoRect.pivot.y));
+        Vector2 position = _infoRect.anchoredPosition;
+        if (Mathf.Approximately(position.y, y)) return;
+        position.y = y;
+        _infoRect.anchoredPosition = position;
     }
 
     private static bool CanOpen(PlayerBehave.PlayerState state)
@@ -385,7 +375,7 @@ public class StateUI : MonoBehaviour
 
         if (PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE)
         {
-            ShowInfo("전투 중에는 아이템을\n바꿔 낄 수 없다");
+            ShowInfo("싸우는 중에는 아이템을\n바꿀 수 없다");
             SoundClips.Play(Sfx.Denied);
             return;
         }
@@ -396,6 +386,20 @@ public class StateUI : MonoBehaviour
 
         PlayerBehave._playerState = PlayerBehave.PlayerState.INEVENT;
         inventory.Open(() => PlayerBehave._playerState = PlayerBehave.PlayerState.IDLE);
+    }
+
+    /// <summary>퀘스트 창을 연다. (Q, 정보창의 단추) 걸어 다닐 때만 열리고, 떠 있는 동안 적과 나는 멈춘다.</summary>
+    public void OpenQuests()
+    {
+        if (PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE)
+        {
+            ShowInfo("퀘스트는 싸움이\n끝난 뒤에 볼 수 있다");
+            SoundClips.Play(Sfx.Denied);
+            return;
+        }
+        PlayerBehave player = PlayerBehave.instance;
+        if (player == null || PlayerBehave._playerState != PlayerBehave.PlayerState.IDLE || player._setting.IsTransitioning) return;
+        QuestPanel.Instance.Open();
     }
 
     /// <summary>설정 창을 연다. (집의 설정 블록) 바탕화면의 "설정" 과 같은 창이다.</summary>
@@ -419,28 +423,14 @@ public class StateUI : MonoBehaviour
         key = key * 31 + GameManager.Defence;
         key = key * 31 + run.skillCount[GameBalance.SkillAttack];
         key = key * 31 + run.skillCount[GameBalance.SkillHeal];
-        key = key * 31 + Combo.Count;
-        key = key * 31 + Mathf.CeilToInt(Combo.TimeLeft);
-        key = key * 31 + Mathf.FloorToInt(run.playTime);
-        key = key * 31 + PlaceKey();
-        for (int i = 0; i < run.quests.Count; i++) key = key * 31 + run.quests[i].type * 100 + run.quests[i].progress;
-        key = key * 31 + run.kills;
-        key = key * 31 + run.bossKills;
-        key = key * 31 + Profile.Kills(Characters.Current);
+        key = key * 31 + GameManager.SkillLimit;
         return key;
-    }
-
-    // 있는 곳: 집이면 -1, 동굴이면 위험도
-    private static int PlaceKey()
-    {
-        PlayerBehave player = PlayerBehave.instance;
-        return player != null && player._isCave && player._setting != null ? player._setting.Danger : -1;
     }
 
     public void UpdateStateText()
     {
         RunData run = GameManager.Run;
-        if (run == null || _stateText == null) return;
+        if (run == null || _nameText == null) return;
 
         _shownKey = PanelKey();
         int who = Characters.Current;
@@ -453,10 +443,6 @@ public class StateUI : MonoBehaviour
             if (_portrait != null) _portrait.sprite = PixelArt.Face(who);
             _nameText.text = Characters.Name(who);
             _nameText.color = mine;
-            _titleText.text = Characters.Title(who);
-            _diffText.text = Characters.StatText(who);
-            _diffText.color = mine;
-            _traitText.text = Characters.TraitText(who);
         }
 
         // 세 능력치. 체력이 낮아 공격력이 올라 있으면(파괴하는 자) 오른 값도 보여 준다
@@ -465,64 +451,21 @@ public class StateUI : MonoBehaviour
         _tileValues[0].text = $"{run.health} <size=72%><color=#B9B9C4>/ {GameManager.MaxHealth}</color></size>";
         _tileValues[1].text = attackNow != GameManager.Attack ? $"{GameManager.Attack} <color={tint}>→ {attackNow}</color>" : GameManager.Attack.ToString();
         _tileValues[2].text = GameManager.Defence.ToString();
-        ShowLevel(0, run.upgradeLevel[GameBalance.UpgradeHealth]);
-        ShowLevel(1, run.upgradeLevel[GameBalance.UpgradeAttack]);
-        ShowLevel(2, run.upgradeLevel[GameBalance.UpgradeDefence]);
+        for (int i = 0; i < 2; i++)
+        {
+            int count = run.skillCount[i == 0 ? GameBalance.SkillAttack : GameBalance.SkillHeal];
+            _tileValues[StatCount + i].text = $"{(count == 0 ? "<color=#FF6B6B>0</color>" : count.ToString())} <size=66%><color=#B9B9C4>/ {GameManager.SkillLimit}개</color></size>";
+        }
+        _moneyText.text = $"${run.money:N0}";
+        if (_explainHint != null) _explainHint.text = run.EquippedCount() == 0 ? "아직 없다\n상점에서 뽑을 수 있다" : "아이템에 마우스를 올리면\n효과를 볼 수 있다";
         _hp.Set(run.health, GameManager.MaxHealth);
-        _bag.color = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
-
-        // 나머지는 한 줄씩
-        const string Head = "<color=#B8B8C7>";
-        const string Small = "<size=84%><color=#C4C4D0>";
-        const string SmallEnd = "</color></size>";
-        float goal = Mathf.Min(100f, run.money * 100f / GameBalance.GoalMoney);
-        int comboPercent = Mathf.RoundToInt((Combo.Scale - 1f) * 100f);
-        bool walking = PlayerBehave._playerState == PlayerBehave.PlayerState.IDLE || PlayerBehave._playerState == PlayerBehave.PlayerState.MOVING;
-        string comboLeft = Combo.Count > 0 && walking ? $" · {Mathf.CeilToInt(Combo.TimeLeft)}초 남음" : "";
-        int danger = PlaceKey();
-        string place = danger < 0 ? "집" : $"동굴 · 위험도 <color={(danger >= 4 ? "#FF5A5A" : (danger >= 2 ? "#FFB347" : "#FFFFFF"))}>{danger}</color>";
-        int seconds = Mathf.FloorToInt(run.playTime);
-        _stateText.text =
-            $"{Head}돈</color><pos=15%>${run.money:N0}  {Small}목표의 {goal:0.#}%{SmallEnd}\n" +
-            $"{Head}스킬</color><pos=15%>공격 {run.skillCount[GameBalance.SkillAttack]} · 회복 {run.skillCount[GameBalance.SkillHeal]}  {Small}최대 {GameManager.SkillLimit}개{SmallEnd}\n" +
-            $"{Head}콤보</color><pos=15%><color={tint}>x{Combo.Count}</color>  {Small}피해 +{comboPercent}% · 최대 x{Combo.Max}{comboLeft}{SmallEnd}\n" +
-            $"{Head}처치</color><pos=15%>적 {run.kills} · 보스 {run.bossKills}\n" +
-            $"{Head}장소</color><pos=15%>{place}  {Small}{seconds / 60:00}:{seconds % 60:00}{SmallEnd}";
-
-        // 전용기: 익혔으면 하는 일, 아니면 남은 수
-        int kills = Profile.Kills(who);
-        _masteryText.text = $"이 캐릭터로 적 {kills:N0}마리";
-        for (int slot = 0; slot < GameBalance.CommandCount; slot++)
-        {
-            int need = GameBalance.CommandKills(slot);
-            bool learned = kills >= need;
-            _commandNames[slot].text = Characters.CommandName(who, slot);
-            _commandNames[slot].color = learned ? mine : Dim;
-            _commandCosts[slot].text = learned ? "콤보 " + GameBalance.CommandCost(who, slot) : $"적 {kills}/{need}마리";
-            _commandCosts[slot].color = learned ? Pale : Dim;
-            _commandNotes[slot].text = Characters.CommandText(who, slot);
-            _commandNotes[slot].color = learned ? Color.white : Dim;
-        }
-
-        // 의뢰: 다 채운 것은 금색 (보상은 집의 게시판에서)
-        for (int i = 0; i < _quests.Length; i++)
-        {
-            QuestState quest = i < run.quests.Count ? run.quests[i] : null;
-            bool done = quest != null && Quests.IsDone(quest);
-            _quests[i].color = done ? Gold : Pale;
-            _quests[i].text = quest == null ? "" : (done ? $"{Quests.Title(quest)}  완료! <size=84%>게시판에서 받기</size>" : $"{Quests.Title(quest)}  <color=#FFFFFF>{quest.progress}/{quest.target}</color>");
-        }
-    }
-
-    private void ShowLevel(int tile, int level)
-    {
-        _tileLevels[tile].text = level > 0 ? "강화 " + level : "";
+        _bag.color = _questIcon.color = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
     }
     #endregion
 
     /// <summary>
     /// 오른쪽 위 알림창을 잠깐 보여 준다. 이미 떠 있으면 그 다음에 이어서 보여 준다.
-    /// (적 하나를 잡는 순간에 의뢰가 끝나고, 캐릭터가 풀리고, 위험도가 오를 수 있다. 나중 것이 앞의 것을 지우지 않게)
+    /// (적 하나를 잡는 순간에 퀘스트가 끝나고, 캐릭터가 풀리고, 위험도가 오를 수 있다. 나중 것이 앞의 것을 지우지 않게)
     /// </summary>
     public void ShowInfo(string text)
     {

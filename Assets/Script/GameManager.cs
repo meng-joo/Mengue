@@ -226,7 +226,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>지금 단계의 일반 적 한 마리를 잡으면 받는 돈. 상자·행운·이벤트·의뢰 보상의 기준.</summary>
+    /// <summary>지금 단계의 일반 적 한 마리를 잡으면 받는 돈. 상자·행운·이벤트·퀘스트 보상의 기준.</summary>
     public static long RewardUnit
     {
         get { return (long)MoneyValue * EnemyMoneyNow; }
@@ -261,7 +261,7 @@ public class GameManager : MonoBehaviour
     }
     #endregion
 
-    #region 특수 블록 (상점, 계단, 설정, 의뢰 게시판, 동굴의 상자·행운·이벤트·보스 칸)
+    #region 특수 블록 (상점, 계단, 설정, 퀘스트 게시판, 동굴의 상자·행운·이벤트·보스 칸)
     public BlockInformation SetSpecialBlock(Vector3 pos, string name)
     {
         BlockInformation _blockInfo = new BlockInformation();

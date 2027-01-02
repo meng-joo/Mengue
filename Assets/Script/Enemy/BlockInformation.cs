@@ -15,7 +15,7 @@ public class BlockInformation
     public bool is_Stair = false;
     public bool is_Setting = false;
 
-    // 집의 의뢰 게시판, 동굴의 상자·행운·이벤트 칸 (보스 칸은 is_Boss)
+    // 집의 퀘스트 게시판, 동굴의 상자·행운·이벤트 칸 (보스 칸은 is_Boss)
     public bool is_Quest = false;
     public bool is_Chest = false;
     public bool is_Luck = false;

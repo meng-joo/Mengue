@@ -72,7 +72,7 @@ public class Setting : MonoBehaviour
         get { return _inCave; }
     }
 
-    /// <summary>상자·행운·이벤트·보스 칸과 집의 의뢰 게시판.</summary>
+    /// <summary>상자·행운·이벤트·보스 칸과 집의 퀘스트 게시판.</summary>
     public SpecialTiles Tiles
     {
         get { return _tiles; }
@@ -567,8 +567,7 @@ public class Setting : MonoBehaviour
 
         int stat = Mathf.RoundToInt((GameBalance.DangerStat(now) - 1f) * 100f);
         int reward = Mathf.RoundToInt((GameBalance.DangerReward(now) - 1f) * 100f);
-        if (now > before) player._stateUI.ShowInfo($"위험도 {now}\n적 +{stat}%  보상 +{reward}%");
-        else player._stateUI.ShowInfo(now > 0 ? $"위험도 {now}\n적 +{stat}%  보상 +{reward}%" : "위험도 0\n동굴이 조용해졌다");
+        player._stateUI.ShowInfo(now > 0 ? $"위험도 {now}\n적이 {stat}% 세지고\n돈은 {reward}% 더 준다" : "위험도 0\n동굴이 조용해졌다");
     }
     #endregion
 
@@ -698,6 +697,15 @@ public class Setting : MonoBehaviour
         for (int i = 0; i < _enemies.Count; i++)
         {
             if (_enemies[i] != null) _enemies[i].ShowSight(show);
+        }
+    }
+
+    /// <summary>전투 화면에는 지금 싸우는 적만 남긴다. 다른 적의 몸을 감추고, null 을 넣으면 모두 다시 보여 준다.</summary>
+    public void ShowOnlyEnemy(Enemy fighter)
+    {
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            if (_enemies[i] != null) _enemies[i].ShowBody(fighter == null || _enemies[i] == fighter);
         }
     }
 

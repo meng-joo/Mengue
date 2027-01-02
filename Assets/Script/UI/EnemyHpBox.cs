@@ -133,6 +133,6 @@ public class EnemyHpBox : MonoBehaviour
 
         if (_lastHealth == _enemy.Health) return;
         _lastHealth = _enemy.Health;
-        _value.text = $"HP {Mathf.Max(0, _enemy.Health)} / {_enemy.MaxHealth}";
+        _value.text = $"체력 {Mathf.Max(0, _enemy.Health)} / {_enemy.MaxHealth}";
     }
 }

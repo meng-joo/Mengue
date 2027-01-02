@@ -251,7 +251,7 @@ public class SkillUI : MonoBehaviour
 
         if (!_isPlayerTurn)
         {
-            OtherWriteText("아직 상대 턴입니다. ");
+            OtherWriteText("아직 적의 차례입니다. ");
             return;
         }
 
@@ -280,12 +280,12 @@ public class SkillUI : MonoBehaviour
 
         if (!_isPlayerTurn)
         {
-            OtherWriteText("아직 상대 턴입니다. ");
+            OtherWriteText("아직 적의 차례입니다. ");
             return false;
         }
         if (GameManager.Run.skillCount[skill] <= 0)
         {
-            OtherWriteText("스킬을 다 소모하였습니다. ");
+            OtherWriteText("스킬을 다 썼습니다. ");
             SoundClips.Play(Sfx.Denied);
             return false;
         }
@@ -332,7 +332,7 @@ public class SkillUI : MonoBehaviour
 
         if (!_isPlayerTurn)
         {
-            OtherWriteText("아직 상대 턴입니다. ");
+            OtherWriteText("아직 적의 차례입니다. ");
             return;
         }
 
@@ -343,7 +343,7 @@ public class SkillUI : MonoBehaviour
         if (!Characters.CommandOpen(who, slot))
         {
             int need = GameBalance.CommandKills(slot);
-            OtherWriteText($"아직 익히지 못했습니다. {Josa.Attach(Characters.Name(who), "으로", "로")} 적을 {need}마리 잡으면 열립니다. ({Profile.Kills(who)}/{need}) ");
+            OtherWriteText($"아직 쓸 수 없습니다. {Josa.Attach(Characters.Name(who), "으로", "로")} 적을 {need}마리 잡으면 열립니다. ({Profile.Kills(who)}/{need}) ");
             SoundClips.Play(Sfx.Denied);
             return;
         }
@@ -360,7 +360,7 @@ public class SkillUI : MonoBehaviour
         int price = GameManager.CommandPrice(slot);
         if (run.money < price)
         {
-            OtherWriteText($"돈이 부족합니다. {name}: ${price} 필요 ");
+            OtherWriteText($"돈이 모자랍니다. {name}: ${price} 필요 ");
             SoundClips.Play(Sfx.Denied);
             return;
         }
@@ -580,7 +580,7 @@ public class SkillUI : MonoBehaviour
 
         string name = enemy.Name;
         string bonus = midasDealt > 0 ? $"(+{midasDealt})" : "";
-        string head = critical ? "치명적인 공격!!! " : (plan.hits > 1 ? $"{plan.hits}연타! " : "");
+        string head = critical ? "치명적인 공격!!! " : (plan.hits > 1 ? $"{plan.hits}번 때렸다! " : "");
         OtherWriteText($"{head}당신은 {name}의 피를 {dealt}{bonus} 만큼 깎았습니다. ");
 
         yield return Waits.Seconds(0.9f);
@@ -697,7 +697,7 @@ public class SkillUI : MonoBehaviour
         for (int slot = 0; slot < GameBalance.CommandCount; slot++)
         {
             if (killsBefore + 1 != GameBalance.CommandKills(slot)) continue;
-            learned = $"새 커맨드 '{Characters.CommandName(who, slot)}' 습득! ";
+            learned = $"새 필살기 '{Characters.CommandName(who, slot)}'! ";
         }
 
         OtherWriteText($"당신은 {Josa.Attach(enemy.Name, "을", "를")} 죽이고 {reward}원을 얻었습니다! {learned}");
@@ -722,7 +722,7 @@ public class SkillUI : MonoBehaviour
             Vector3 news = body + cam.ViewRight * 1.72f + Vector3.up * 0.9f;
             Fx.Icon(PixelArt.Up, news - cam.ViewRight * 0.6f, 1.1f, 1.6f);
             SoundClips.Play(Sfx.Unlock);
-            FloatingText.Spawn(news, "새 커맨드!", PlayerBehave.ThemeColor, 5f, 0.2f, 1.9f);
+            FloatingText.Spawn(news, "새 필살기!", PlayerBehave.ThemeColor, 5f, 0.2f, 1.9f);
         }
 
         yield return Waits.Seconds(learned.Length > 0 ? 3.2f : 2.1f);
@@ -819,7 +819,7 @@ public class SkillUI : MonoBehaviour
         {
             BattleFx.Poison(foe.BasePosition, size);
             SoundClips.Play(Sfx.Poison);
-            FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.9f * size), "중독", new Color(0.8f, 0.5f, 1f, 1f), 4f, 0.5f, 1f);
+            FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.9f * size), "독!", new Color(0.8f, 0.5f, 1f, 1f), 4f, 0.5f, 1f);
         }
 
         // 준비: 뒤로 물러나 힘을 모은다. 고리가 겹치는 순간에 공격이 닿는다
@@ -886,7 +886,7 @@ public class SkillUI : MonoBehaviour
             me.Sidestep(side, 1f);
             BattleFx.Dodge(me.BasePosition, side);
             SoundClips.Play(Sfx.Dodge);
-            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "회피!", _parryColor, 5f, 0.6f, 1f);
+            FloatingText.Spawn(me.BasePosition + Vector3.up * 0.9f, "피했다!", _parryColor, 5f, 0.6f, 1f);
             OtherWriteText("적은 당신에게 손이 닿지 않습니다! ");
             yield return Waits.Seconds(1.5f);
             yield break;
@@ -927,7 +927,7 @@ public class SkillUI : MonoBehaviour
             me.Pop(0.25f);
             parry.ShowResult("완벽!", Color.white);
             FloatingText.Spawn(me.BasePosition + Vector3.up * 0.95f, "완벽!", Color.white, 8f, 0.6f, 0.9f);
-            OtherWriteText("완벽한 패링! 지금이다, 반격! ");
+            OtherWriteText("완벽하게 막았다! 지금 눌러서 반격! ");
 
             yield return Waits.Seconds(0.4f);
             yield return CounterChance(enemy);
@@ -972,7 +972,7 @@ public class SkillUI : MonoBehaviour
         yield return Waits.Seconds(0.6f);
 
         string subject = Josa.Attach(name, "이", "가");
-        string prefix = (poisoned ? "[중독된] " : "") + (weakened ? "[밀려난] " : "");
+        string prefix = (poisoned ? "[독에 걸린] " : "") + (weakened ? "[밀려난] " : "");
         if (guarded) OtherWriteText($"막았다! {prefix}{subject} 당신의 피를 {damage}만큼만 깎았습니다. ");
         else OtherWriteText($"{prefix}{subject} 당신의 피를 {damage}만큼 깎았습니다. ");
 
@@ -1010,7 +1010,7 @@ public class SkillUI : MonoBehaviour
             foe.Recoil(-toPlayer, 0.25f);
             SoundClips.Play(Sfx.Thorns);
             FloatingText.Spawn(foe.BasePosition + Vector3.up * (0.75f * size), reflected.ToString(), _healColor, 4.5f, 0.6f, 0.9f);
-            OtherWriteText($"{Josa.Attach(name, "은", "는")} 당신을 때리다가 가시에 찔려 {reflected}의 데미지를 받았습니다. ");
+            OtherWriteText($"{Josa.Attach(name, "은", "는")} 당신을 때리다가 가시에 찔려 피가 {reflected}만큼 깎였습니다. ");
 
             if (enemy.Health <= 0)
             {
@@ -1052,7 +1052,7 @@ public class SkillUI : MonoBehaviour
         yield return CounterStrike(enemy, true);
     }
 
-    // 반격: 앞으로 튀어 나가 벤다. timed: 타이밍을 맞춰서 한 반격 (의뢰에 센다. 철벽의 자동 반격은 세지 않는다)
+    // 반격: 앞으로 튀어 나가 벤다. timed: 타이밍을 맞춰서 한 반격 (퀘스트에 센다. 철벽의 자동 반격은 세지 않는다)
     private IEnumerator CounterStrike(Enemy enemy, bool timed)
     {
         PlayerBehave player = PlayerBehave.instance;
@@ -1166,8 +1166,8 @@ public class SkillUI : MonoBehaviour
         bool free = GameManager.passive_TheKing;
         int price = _storeUI.SkillPrice(num);
 
-        if (run.skillCount[num] >= limit) { _storeUI.Refuse($"스킬은 최대 {limit}개까지 살수 있습니다. "); return; }
-        if (!free && run.money < price) { _storeUI.Refuse("돈이 부족해요. "); return; }
+        if (run.skillCount[num] >= limit) { _storeUI.Refuse($"스킬은 {limit}개까지만 가질 수 있습니다. "); return; }
+        if (!free && run.money < price) { _storeUI.Refuse("돈이 모자랍니다. "); return; }
 
         int wanted = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? limit - run.skillCount[num] : 1;
         int bought = 0;
@@ -1181,8 +1181,8 @@ public class SkillUI : MonoBehaviour
         SoundClips.Play(Sfx.Buy);
 
         if (free) _storeUI.SetText("'왕은 돈을 내지 않습니다' ");
-        else if (bought > 1) _storeUI.SetText($"스킬을 {bought}개 구매하였습니다. ");
-        else _storeUI.SetText("스킬을 구매하였습니다. ");
+        else if (bought > 1) _storeUI.SetText($"스킬을 {bought}개 샀습니다. ");
+        else _storeUI.SetText("스킬을 샀습니다. ");
 
         _storeUI.UpdatePriceText();
         _stateUI.UpdateStateText();

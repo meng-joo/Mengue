@@ -66,7 +66,7 @@ public static class Characters
         text = Join(text, Percent("체력", GameBalance.CharHealth(character)));
         text = Join(text, Percent("공격", GameBalance.CharAttack(character)));
         text = Join(text, Signed("방어", GameBalance.CharDefence(character)));
-        text = Join(text, Signed("돈가치", GameBalance.CharMoneyValue(character)));
+        text = Join(text, Signed("버는 돈", GameBalance.CharMoneyValue(character)));
         return text.Length > 0 ? text : "기준";
     }
 
@@ -75,17 +75,17 @@ public static class Characters
         switch (character)
         {
             case GameBalance.CharStone:
-                return $"막기의 피해 {Whole(GameBalance.ParryGoodDamageRatio)}% → {Whole(GameBalance.StoneGuardRatio)}%";
+                return $"막았을 때 받는 피해 {Whole(GameBalance.ParryGoodDamageRatio)}% → {Whole(GameBalance.StoneGuardRatio)}%";
             case GameBalance.CharSwift:
-                return $"기습의 첫 공격 {Times(GameBalance.SwiftAmbushMultiplier)}배 · 도망 손실 절반";
+                return $"기습하면 첫 공격 {Times(GameBalance.SwiftAmbushMultiplier)}배 · 도망칠 때 잃는 돈이 절반";
             case GameBalance.CharRich:
-                return $"코인 값 +{Whole(GameBalance.RichCoinMultiplier - 1f)}%";
+                return $"코인을 주우면 돈을 {Whole(GameBalance.RichCoinMultiplier - 1f)}% 더 받는다";
             case GameBalance.CharLucky:
-                return "행운 칸의 나쁜 결과 절반 · 상자의 큰돈 2배";
+                return "나쁜 운은 덜, 상자의 큰돈은 더 자주 나온다";
             case GameBalance.CharBreaker:
-                return $"체력이 낮을수록 공격력 최대 +{Whole(GameBalance.BreakerLowHealthBonus)}%";
+                return $"체력이 적을수록 공격력이 오른다 (최대 +{Whole(GameBalance.BreakerLowHealthBonus)}%)";
             case GameBalance.CharDark:
-                return $"콤보 상한 {GameBalance.ComboMax} → {GameBalance.DarkComboMax} · 맞아도 콤보가 절반 남는다";
+                return $"콤보를 {GameBalance.DarkComboMax}까지 쌓고, 맞아도 절반은 남는다";
             default:
                 return "없음";
         }
@@ -95,12 +95,12 @@ public static class Characters
     {
         switch (character)
         {
-            case GameBalance.CharStone: return $"완벽한 패링 누적 {GameBalance.UnlockParries}번";
-            case GameBalance.CharSwift: return $"기습으로 전투 시작 누적 {GameBalance.UnlockAmbushes}번";
-            case GameBalance.CharRich: return $"한 판에서 ${GameBalance.UnlockMoney:N0} 보유";
-            case GameBalance.CharLucky: return $"행운 칸 대박 누적 {GameBalance.UnlockLuckJackpots}번";
-            case GameBalance.CharBreaker: return $"위험도 {GameBalance.UnlockBossDanger}에서 보스 처치";
-            case GameBalance.CharDark: return $"게임 클리어 {GameBalance.UnlockClears}번";
+            case GameBalance.CharStone: return $"완벽 막기 {GameBalance.UnlockParries}번 하기";
+            case GameBalance.CharSwift: return $"기습 {GameBalance.UnlockAmbushes}번 하기";
+            case GameBalance.CharRich: return $"한 판에서 ${GameBalance.UnlockMoney:N0} 모으기";
+            case GameBalance.CharLucky: return $"행운 칸에서 대박 {GameBalance.UnlockLuckJackpots}번";
+            case GameBalance.CharBreaker: return $"위험도 {GameBalance.UnlockBossDanger}일 때 보스 잡기";
+            case GameBalance.CharDark: return $"게임 {GameBalance.UnlockClears}번 깨기";
             default: return "처음부터";
         }
     }
@@ -110,20 +110,20 @@ public static class Characters
     {
         switch (character * GameBalance.CommandCount + slot)
         {
-            case 0: return $"피해 {Times(GameBalance.HeadbuttMultiplier)}배";
-            case 1: return $"{Times(GameBalance.RushMultiplier)}배 {GameBalance.RushHits}연타";
-            case 2: return "피해 + 다음 적 공격 절반";
-            case 3: return "다음 적 공격을 막고 자동 반격";
-            case 4: return $"{Times(GameBalance.TwinMultiplier)}배 {GameBalance.TwinHits}연타";
-            case 5: return $"방어 무시 {Times(GameBalance.ShadowMultiplier)}배";
+            case 0: return $"{Times(GameBalance.HeadbuttMultiplier)}배로 때리기";
+            case 1: return $"{Times(GameBalance.RushMultiplier)}배로 {GameBalance.RushHits}번 때리기";
+            case 2: return "때리고, 다음 적 공격을 절반으로";
+            case 3: return "다음 적 공격을 다 막고 반격";
+            case 4: return $"{Times(GameBalance.TwinMultiplier)}배로 {GameBalance.TwinHits}번 때리기";
+            case 5: return $"{Times(GameBalance.ShadowMultiplier)}배, 적의 방어력이 안 통함";
             case 6: return $"돈을 조금 쓰고 {Times(GameBalance.CoinTossMultiplier)}배";
-            case 7: return $"돈을 더 쓰고 {Times(GameBalance.GoldBombMultiplier)}배";
-            case 8: return $"{Times(GameBalance.DiceMin)}~{Times(GameBalance.DiceMax)}배 무작위";
-            case 9: return $"1/{Mathf.RoundToInt(1f / GameBalance.JackpotChance)} 확률로 {Times(GameBalance.JackpotMultiplier)}배, 아니면 1배";
+            case 7: return $"돈을 많이 쓰고 {Times(GameBalance.GoldBombMultiplier)}배";
+            case 8: return $"운에 따라 {Times(GameBalance.DiceMin)}~{Times(GameBalance.DiceMax)}배";
+            case 9: return $"{Mathf.RoundToInt(1f / GameBalance.JackpotChance)}번에 1번은 {Times(GameBalance.JackpotMultiplier)}배, 아니면 1배";
             case 10: return $"체력 {Whole(GameBalance.RageHealthCost)}%를 쓰고 {Times(GameBalance.RageMultiplier)}배";
-            case 11: return $"{GameBalance.FrenzyTurns}턴 동안 피해 +{Whole(GameBalance.FrenzyBonus)}%, 맞아도 콤보 유지";
+            case 11: return $"내 차례 {GameBalance.FrenzyTurns}번 동안 피해 +{Whole(GameBalance.FrenzyBonus)}%";
             case 12: return $"{Times(GameBalance.DarkButtMultiplier)}배 + 준 피해의 {Whole(GameBalance.DarkButtHeal)}% 회복";
-            default: return $"피해 {Times(GameBalance.DoomMultiplier)}배";
+            default: return $"{Times(GameBalance.DoomMultiplier)}배로 때리기";
         }
     }
 

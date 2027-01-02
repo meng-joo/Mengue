@@ -193,7 +193,7 @@ public class PauseMenu : MonoBehaviour
         _title = window.title;
 
         float y = NewGroup(parent, "소리", 16f, 2);
-        Slider bgm = NewSoundRow(parent, "배경음", SoundSettings.Bgm, y);
+        Slider bgm = NewSoundRow(parent, "음악", SoundSettings.Bgm, y);
         Slider effect = NewSoundRow(parent, "효과음", SoundSettings.Effect, y + RowGap);
 
         y = NewGroup(parent, "화면", 176f, 4);
@@ -206,7 +206,7 @@ public class PauseMenu : MonoBehaviour
         }, out _fullScreenCheck);
 
         y += RowGap;
-        NewRowLabel(parent, "해상도", y);
+        NewRowLabel(parent, "화면 크기", y);
         Button resolutionDown = NewButton("ResolutionDownButton", parent, "◀", ControlX, y, 52f, RowHeight, () =>
         {
             DisplaySettings.StepResolution(-1);
@@ -224,7 +224,7 @@ public class PauseMenu : MonoBehaviour
         }, out _);
 
         y += RowGap;
-        Button vSync = NewCheckRow(parent, "VSyncButton", "수직동기화", "사용", y, () =>
+        Button vSync = NewCheckRow(parent, "VSyncButton", "화면 찢김", "막기", y, () =>
         {
             DisplaySettings.SetVSync(!DisplaySettings.VSync);
             Refresh();
@@ -240,7 +240,7 @@ public class PauseMenu : MonoBehaviour
         }, out _battleSpeedValue);
 
         TextMeshProUGUI hint = UiKit.NewText("Hint", parent,
-            "Esc : 닫기 / 연출 건너뛰기     클릭 : 대사 바로 보기\nTab : 정보창     Shift+클릭 : 스킬 가득 채우기", 19f, new Color(0.3f, 0.3f, 0.3f, 1f), TextAlignmentOptions.Center);
+            "Esc : 닫기 / 장면 건너뛰기     클릭 : 말 바로 보기\nTab : 내 정보     Q : 퀘스트     Shift+클릭 : 스킬 가득 사기", 19f, new Color(0.3f, 0.3f, 0.3f, 1f), TextAlignmentOptions.Center);
         UiKit.PlaceTopLeft(hint.rectTransform, 10f, 542f, GroupWidth, 54f);
 
         _resumeButton = NewButton("ResumeButton", parent, "", 142f, 606f, 216f, 56f, RequestClose, out _resumeLabel);
