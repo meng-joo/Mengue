@@ -1268,6 +1268,7 @@ public class SkillUI : MonoBehaviour
         if (isBoss) power *= 1f - GameManager.GearBonus(GearPower.BossArmor);
 
         ParryUI.Result result = parry.Outcome;
+        Profile.ReportRing(result);
 
         if (result == ParryUI.Result.Perfect)
         {

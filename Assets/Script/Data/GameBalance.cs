@@ -244,6 +244,11 @@ public static class GameBalance
     /// <summary>막기에 성공했을 때 받는 피해의 비율.</summary>
     public const float ParryGoodDamageRatio = 0.6f;
 
+    /// <summary>처음 하는 사람이 완벽하게 막는 비율과 막는 비율 (어림). 실제로 막을 때마다 진짜 값 쪽으로 <see cref="ParryRateWeight"/> 만큼 옮겨 간다 (Profile.ReportRing).</summary>
+    public const float ParryFirstPerfect = 0.1f;
+    public const float ParryFirstGuard = 0.2f;
+    public const float ParryRateWeight = 0.03f;
+
     /// <summary>돌맹의 철벽이 되받아치는 피해 = 내 기본 공격 피해 x 이 값.</summary>
     public const float WallCounterRatio = 0.6f;
 
@@ -474,6 +479,10 @@ public static class GameBalance
     public const float BossTileLifetime = 60f;
     /// <summary>보스 칸이 사라지거나 보스와 싸운 뒤, 다음 보스 칸이 나타나기까지(초).</summary>
     public const float BossTileInterval = 45f;
+    /// <summary>보스 칸의 "너무 세다": 버틸 수 있는 피해가 맞을 피해의 이 배가 안 될 때 (BossCheck). 시뮬레이터에서 이보다 적으면 이기는 것이 절반쯤이거나 그 아래다.</summary>
+    public const float BossWarnRatio = 1.2f;
+    /// <summary>보스 칸의 "공격 스킬이 모자라다": 가진 공격 스킬이 드는 공격의 이만큼이 안 될 때. (콤보와 필살기가 있어서 다 없어도 된다)</summary>
+    public const float BossWarnSkills = 0.7f;
 
     // 아래 돈은 모두 "지금 단계의 일반 적 한 마리가 주는 돈"(GameManager.RewardUnit)의 배수다
     /// <summary>상자: 돈(이 값의 0.8~1.3배) / 큰돈 / 공격 스킬 / 회복 스킬 / 아이템. 확률은 <see cref="ChestWeights"/> 순서대로.</summary>

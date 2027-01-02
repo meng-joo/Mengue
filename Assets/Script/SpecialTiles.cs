@@ -76,6 +76,7 @@ public class SpecialTiles : MonoBehaviour
     private bool _inCave;
     private float _bossTimer;
     private float _ringTimer;
+    private int _bossSeconds;       // 보스 칸의 이름표에 쓴 남은 시간
     private MaterialPropertyBlock _props;
     private readonly Material[] _iconMaterials = new Material[_blockNames.Length];
     private Material _lockMaterial;
@@ -482,9 +483,14 @@ public class SpecialTiles : MonoBehaviour
             return;
         }
 
-        // 이름표에 남은 시간
-        string note = Mathf.CeilToInt(boss.left) + "초";
-        if (boss.block != null && boss.block.note != note) boss.block.note = note;
+        // 이름표에 남은 시간과, 지금의 나에게 너무 센지 (1초에 한 번 다시 본다)
+        int seconds = Mathf.CeilToInt(boss.left);
+        if (boss.block != null && _bossSeconds != seconds)
+        {
+            _bossSeconds = seconds;
+            string warning = BossCheck.Warning();
+            boss.block.note = warning == null ? $"{seconds}초" : $"{seconds}초\n{warning}";
+        }
 
         _ringTimer -= delta;
         if (_ringTimer <= 0f)
@@ -505,9 +511,11 @@ public class SpecialTiles : MonoBehaviour
 
         boss.left = GameBalance.BossTileLifetime;
         _ringTimer = 0f;
+        _bossSeconds = -1;
         RefreshPrompts();
 
-        ShowInfo($"보스 {Josa.Attach(EnemyKinds.Boss(GameManager.Floor).name, "이", "가")} 나타났다!\n{Mathf.RoundToInt(GameBalance.BossTileLifetime)}초 뒤에 사라진다");
+        string warning = BossCheck.Warning();
+        ShowInfo($"보스 {Josa.Attach(EnemyKinds.Boss(GameManager.Floor).name, "이", "가")} 나타났다!\n" + (warning ?? $"{Mathf.RoundToInt(GameBalance.BossTileLifetime)}초 뒤에 사라진다"));
         SoundClips.Play(Sfx.BossAppear);
     }
 

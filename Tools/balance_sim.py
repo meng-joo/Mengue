@@ -11,6 +11,7 @@
 #   python Tools/balance_sim.py WHO=1            처음 하는 사람 / 보통 / 잘하는 사람이 각각 몇 판이나 깨는지 (난이도는 이것으로 본다)
 #   python Tools/balance_sim.py NOVICE=1 PERFECT=0.1 GUARD=0.2   처음 하는 사람: 강화를 아무거나 사고, 위험해도 싸운다
 #   python Tools/balance_sim.py PERFECT=0 GUARD=0 막기를 전혀 못 하는 플레이어 (PERFECT/GUARD/CAUGHT 는 플레이어의 솜씨)
+#   python Tools/balance_sim.py WHO=1 HEED=0     처음 하는 사람이 보스 칸의 "너무 세다" 를 보고도 그냥 덤비면
 #   python Tools/balance_sim.py TILES=0 QUESTS=0 특수 칸(상자·행운·이벤트)을 쓰지 않고 의뢰 보상도 받지 않는 플레이어
 #   python Tools/balance_sim.py CHAR=5           캐릭터 바꾸기 (0 맹그, 1 돌맹, 2 날쌩이, 3 부자맨, 4 레이첼 모건, 5 파괴하는 자, 6 검은 맹그)
 #   python Tools/balance_sim.py CHARS=1          캐릭터 일곱을 차례로 돌려 표로 비교
@@ -83,6 +84,7 @@ class B:  # GameBalance.cs / 데이터 에셋과 같은 값이어야 한다
     # 동굴의 특수 칸 (GameBalance 의 "동굴의 특수 칸"): 상자, 행운, 이벤트
     TILE_MAX, TILE_INTERVAL = [5, 2, 4], 40.0
     BOSS_DANGER, BOSS_DELAY, BOSS_LIFE, BOSS_INTERVAL = 2, 6.0, 60.0, 45.0
+    BOSS_WARN, BOSS_WARN_SKILL = 1.2, 0.7      # 보스 칸의 "너무 세다" 와 "공격 스킬이 모자라다" (BossCheck)
     CHEST_W, CHEST_MONEY, CHEST_JACKPOT, CHEST_ATK, CHEST_HEAL = [55, 10, 20, 15], 0.7, 2.0, 3, 1
     LUCK_W, LUCK_JACKPOT, LUCK_MONEY, LUCK_LOSE, LUCK_HURT, LUCK_HEAL = [12, 30, 20, 18, 12, 8], 2.5, 0.9, 0.12, 0.25, 0.5
     EV_SMALL, EV_BIG, EV_PRICE, EV_HURT, EV_HEAL = 0.6, 1.5, 0.6, 0.3, 0.25
@@ -113,6 +115,7 @@ SPEED = 1.0       # 전투 속도 옵션
 PERFECT = 0.25    # 적의 공격 중 완벽하게 막는 비율 (피해 0)
 GUARD = 0.25      # 조금 일러서 덜 아프게 막는 비율. 나머지는 그대로 맞는다
 NOVICE = 0        # 1: 처음 하는 사람. 얼마나 아플지 몰라서 위험해도 싸우고, 강화를 아무거나 산다
+HEED = 0.7        # 처음 하는 사람이 보스 칸의 "너무 세다" 를 보고 덤비지 않는 비율 (어림)
 SLIP = 0.1        # 다음 공격에 쓰러질 수 있는데도 알아채지 못하고 계속 싸우는 비율
 # WHO=1 로 비교하는 사람들: (이름, 완벽, 막기, 들키는 비율, 처음 하는 사람인지, 위험을 못 알아채는 비율)
 PLAYERS = [("처음, 무리한다", 0.10, 0.20, 0.5, 1, 0.6), ("처음, 조심한다", 0.10, 0.20, 0.5, 0, 0.35), ("몇 판 해 본 사람", 0.25, 0.25, 0.3, 0, 0.12), ("잘하는 사람", 0.50, 0.20, 0.15, 0, 0.04)]
@@ -384,6 +387,37 @@ def expect(p, L, boss, lv=None, dg=0, floor=None):
     if p.has(10): dmg *= 1 - B.POISON_P * (1 - B.POISON_M)
     dmg *= 1 - TRUST * (PERFECT + GUARD * (1 - guard_ratio(p)))
     return hits, dmg
+
+def boss_odds(p):
+    """보스를 이길 만한지: (버틸 수 있는 피해 / 맞을 피해, 드는 공격 수). 게임의 BossCheck 와 같은 식이다"""
+    L = p.L; kind = boss_kind(p.floor); trait = kind[1].split(); atk, maxhp, df = p.stats()
+    if p.who == BREAKER: atk = round(atk * (1 + B.BREAKER_LOW * (1 - max(0.0, min(1.0, p.hp / float(maxhp))))))
+    hp = float(round(b_hp(L) * kind[6]))
+    hit = p_hit(atk, round(round(b_def(L) * kind[8]) * (1 - p.power(10, B.GEAR_PIERCE_MAX))))
+    if p.has(14) and maxhp < hp: hit *= B.GIANT
+    hit *= (1 + ((B.CRIT_P if p.has(2) else 0) + p.power(9)) * (B.CRIT_M - 1)) * (1 + p.power(13))
+    if p.has(9): hit *= 1 + math.sqrt(min(1.0, p.money / B.MIDAS_FULL))
+    bare = 1 - PERFECT - GUARD
+    hurt = e_hit(e_power(round(b_atk(L) * kind[7]), True), df, True)
+    if 'twice' in trait: hurt *= sum(B.TWICE_BOSS)
+    if 'fury' in trait: hurt *= 1 + B.FURY * 0.5
+    if p.has(10): hurt *= 1 - B.POISON_P * (1 - B.POISON_M)
+    hurt *= (1 - p.power(20)) * (1 - (B.DODGE if p.has(13) else 0) - p.power(21, B.GEAR_DODGE_MAX)) * (bare + GUARD * guard_ratio(p))
+    if 'venom' in trait: hurt += maxhp * B.VENOM * bare
+    if 'heal' in trait: hp *= 1 + B.BO_HEALS * B.BO_HEAL_RATIO
+    if 'regen' in trait: hit -= hp * B.REGEN
+    if 'shell' in trait: hp += hit * (1 - B.SHELL_CUT)
+    if 'again' in trait: hit *= 1 - (1 - B.SHELL_CUT) / (B.SHELL_AGAIN + 1.0)
+    hit += hurt * ((B.REFLECT if p.has(11) else 0) + p.power(22))
+    needed = math.ceil(hp / hit) if hit > 0 else 999
+    hurt = max(hurt * 0.1, hurt - hit * ((B.STEAL if p.has(15) else 0) + p.power(23)))
+    life = p.hp + p.sk[1] * max(0.0, maxhp * B.HEAL_RATIO * (1 + p.power(25)) - hurt) + (hurt if p.has(18) else 0)
+    turns = needed - 1 + (1 if strikes_first(False, max(1, e_spd(L, True) + kind[10]), p.speed) else 0) - (1 if p.has(7) else 0)
+    return life / max(0.01, hurt * max(0.5, turns)), needed
+
+def boss_warned(p):         # 보스 칸에 "너무 세다" 나 "공격 스킬이 모자라다" 가 붙어 있는지
+    odds, needed = boss_odds(p)
+    return odds < B.BOSS_WARN or p.sk[0] < needed * B.BOSS_WARN_SKILL
 
 # 연출 시간(초): 코드의 대기 시간 + 사람이 버튼을 누르는 시간
 # 실제로 돌려서 잰 값이다 (2027-01. 결과를 클릭으로 넘기지 않았을 때): 들어가기 1.9 (보스 2.9), 내 공격 1.06, 적의 차례 0.75 + 고리, 이긴 뒤 2.4 (보스 2.8)
@@ -878,7 +912,7 @@ def run(seed=1):
                     continue
             if NOVICE:      # 체력이 많이 줄거나 스킬이 떨어져야 집에 간다
                 if p.hp < p.maxhp * 0.35 and p.sk[1] == 0 or p.sk[0] < 2: break
-                big = BOSS and boss_left > 0 and rng.random() < 0.6
+                big = BOSS and boss_left > 0 and rng.random() < 0.6 and not (rng.random() < HEED and boss_warned(p))
                 r = fight(p, big, rng, dg, False if big else None)
                 if big: boss_left = 0.0; boss_timer = B.BOSS_INTERVAL
                 if r == 'win': pts += B.DANGER_PTS_BOSS if big else 1
@@ -924,7 +958,7 @@ def simulate(who, n):
     return res, dict(DEATHS)
 
 if __name__ == '__main__':
-    real = ('SPEED', 'MV_PAYBACK', 'PERFECT', 'GUARD', 'CAUGHT', 'SLIP', 'TRUST', 'TILES', 'T_WALK', 'COIN_PICK', 'WALK_SLOW', 'BOSS_MARGIN', 'PLAN_COMBO', 'DEEP')
+    real = ('SPEED', 'MV_PAYBACK', 'PERFECT', 'GUARD', 'CAUGHT', 'SLIP', 'HEED', 'TRUST', 'TILES', 'T_WALK', 'COIN_PICK', 'WALK_SLOW', 'BOSS_MARGIN', 'PLAN_COMBO', 'DEEP')
     whole = ('ITEMS', 'GEAR', 'BOSS', 'HITS', 'VERBOSE', 'TABLE', 'CAUTIOUS', 'N', 'QUESTS', 'CHAR', 'CHARS', 'WHO', 'ONLY', 'NOVICE', 'COMBO', 'COMMANDS', 'MASTERY', 'FLOORS', 'KINDS', 'FORGE', 'TRAIN', 'VETERAN', 'DIVE')
     for a in sys.argv[1:]:
         k, v = a.split('=')

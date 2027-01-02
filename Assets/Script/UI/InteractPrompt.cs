@@ -19,6 +19,7 @@ public class InteractPrompt : MonoBehaviour
         public string action;
         public bool standing;
         public string note;         // 지금 글자에 들어가 있는 덧붙임 (BlockInformation.note)
+        public float lift;          // 두 줄이면 칸의 그림을 가리지 않게 이만큼 위로
     }
 
     private const float NameSize = 4.2f;      // 칸 이름
@@ -108,6 +109,7 @@ public class InteractPrompt : MonoBehaviour
         string note = string.IsNullOrEmpty(label.note) ? "" : " " + label.note;
         if (label.block.locked != null) label.text.text = label.standing ? $"{label.name}: {label.block.locked}" : label.name + " (잠김)";
         else label.text.text = label.standing ? $"[E] {label.name} {label.action}{note}" : label.name + note;
+        label.lift = note.IndexOf('\n') >= 0 ? 0.28f : 0f;
     }
 
     /// <summary>전투나 맵 전환 중에는 숨긴다.</summary>
@@ -123,14 +125,14 @@ public class InteractPrompt : MonoBehaviour
         for (int i = 0; i < _labels.Count; i++)
         {
             Label label = _labels[i];
-            if (label.note != label.block.note) Write(label);       // 보스 칸의 남은 시간
+            if (label.note != label.block.note) Write(label);       // 보스 칸의 남은 시간과 "너무 세다"
 
             // 행운 칸의 글자가 도는 동안에는 서 있는 칸의 안내가 그 글자를 가리지 않게 숨긴다
             bool busy = label.standing && PlayerBehave._playerState == PlayerBehave.PlayerState.INEVENT;
             if (label.text.enabled == busy) label.text.enabled = !busy;
 
             Vector3 place = label.root.position;
-            place.z = label.block._z + 0.78f + (label.standing && Mathf.Repeat(_time, 0.7f) < 0.35f ? 0.08f : 0f);
+            place.z = label.block._z + 0.78f + label.lift + (label.standing && Mathf.Repeat(_time, 0.7f) < 0.35f ? 0.08f : 0f);
             label.root.position = place;
         }
     }

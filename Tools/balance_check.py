@@ -36,6 +36,7 @@ for name, mine in [
     ("FloorLevels", B.FLOOR_LEVELS), ("FloorRewardPerFloor", B.FLOOR_PAY),
     ("CaveChestCount", B.TILE_MAX[0]), ("CaveLuckCount", B.TILE_MAX[1]), ("CaveEventCount", B.TILE_MAX[2]), ("SpecialTileInterval", B.TILE_INTERVAL),
     ("BossTileDanger", B.BOSS_DANGER), ("BossTileFirstDelay", B.BOSS_DELAY), ("BossTileLifetime", B.BOSS_LIFE), ("BossTileInterval", B.BOSS_INTERVAL),
+    ("BossWarnRatio", B.BOSS_WARN), ("BossWarnSkills", B.BOSS_WARN_SKILL),
     ("ChestMoney", B.CHEST_MONEY), ("ChestJackpot", B.CHEST_JACKPOT), ("ChestAttackSkill", B.CHEST_ATK), ("ChestHealSkill", B.CHEST_HEAL),
     ("LuckJackpot", B.LUCK_JACKPOT), ("LuckMoney", B.LUCK_MONEY), ("LuckLoseRatio", B.LUCK_LOSE), ("LuckHurtRatio", B.LUCK_HURT), ("LuckHealRatio", B.LUCK_HEAL),
     ("EventTinyMoney", B.EV_TINY), ("EventSmallMoney", B.EV_SMALL), ("EventGoodMoney", B.EV_GOOD), ("EventBigMoney", B.EV_BIG), ("EventPrice", B.EV_PRICE), ("EventGearPrice", B.EV_GEAR),

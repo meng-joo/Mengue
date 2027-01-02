@@ -32,6 +32,10 @@ public class ProfileData
 
     /// <summary>마지막으로 고른 캐릭터. 다음 판의 선택 화면이 여기서 시작한다.</summary>
     public int lastCharacter;
+
+    /// <summary>요즘 적의 공격을 완벽하게 막은 비율과 막은 비율 (연습과 시험은 빼고). 보스를 이길 만한지 볼 때 쓴다 (BossCheck).</summary>
+    public float perfectRate = GameBalance.ParryFirstPerfect;
+    public float guardRate = GameBalance.ParryFirstGuard;
 }
 
 /// <summary>
@@ -196,6 +200,15 @@ public static class Profile
         data.parries++;
         _dirty = true;
         if (data.parries >= GameBalance.UnlockParries) Unlock(GameBalance.CharStone);
+    }
+
+    /// <summary>싸움에서 적의 공격 하나를 어떻게 막았는지.</summary>
+    public static void ReportRing(ParryUI.Result result)
+    {
+        ProfileData data = Data;
+        data.perfectRate = Mathf.Lerp(data.perfectRate, result == ParryUI.Result.Perfect ? 1f : 0f, GameBalance.ParryRateWeight);
+        data.guardRate = Mathf.Lerp(data.guardRate, result == ParryUI.Result.Good ? 1f : 0f, GameBalance.ParryRateWeight);
+        _dirty = true;
     }
 
     public static void ReportAmbush()
