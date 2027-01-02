@@ -23,13 +23,19 @@ public class ProfileData
     public int luckJackpots;    // 행운 칸의 대박
     public int clears;          // 클리어
     public int bestMoney;       // 한 판에서 가장 많이 가졌던 돈
+    public int gears;           // 주운 아이템
+
+    /// <summary>열린 집의 건물 (Buildings 의 번호 순서).</summary>
+    public bool[] homeOpen = new bool[Buildings.Count];
+    /// <summary>주워 본 아이템 (표의 번호). 32개씩 숫자 하나에 담는다.</summary>
+    public int[] gearFound = new int[0];
 
     /// <summary>마지막으로 고른 캐릭터. 다음 판의 선택 화면이 여기서 시작한다.</summary>
     public int lastCharacter;
 }
 
 /// <summary>
-/// 판이 끝나도(죽어도) 남는 기록: 캐릭터 해금, 해금 조건의 진행, 캐릭터별 숙련.
+/// 판이 끝나도(죽어도) 남는 기록: 캐릭터 해금, 해금 조건의 진행, 캐릭터별 숙련, 열린 집의 건물, 도감.
 /// 한 판의 저장(<see cref="SaveGame"/>)과 다른 칸에 저장한다. 조건이 채워지는 곳에서 Report... 를 부르면 된다.
 /// 자주 바뀌므로 값만 바꿔 두고, 실제로 쓰는 것은 <see cref="Flush"/> (자동 저장·죽음·클리어·해금 때).
 /// </summary>
@@ -78,6 +84,8 @@ public static class Profile
         data.kills = Fit(data.kills, Characters.Count);
         data.foeSeen = Fit(data.foeSeen, EnemyKinds.Count);
         data.foeKills = Fit(data.foeKills, EnemyKinds.Count);
+        data.homeOpen = Fit(data.homeOpen, Buildings.Count);
+        if (data.gearFound == null) data.gearFound = new int[0];
         data.unlocked[GameBalance.CharMeng] = true;
         if (!Characters.IsValid(data.lastCharacter) || !data.unlocked[data.lastCharacter]) data.lastCharacter = GameBalance.CharMeng;
         return data;
@@ -129,6 +137,37 @@ public static class Profile
             }
             return count;
         }
+    }
+
+    /// <summary>지금까지 잡은 적의 수 (모든 판, 모든 캐릭터).</summary>
+    public static int TotalKills
+    {
+        get
+        {
+            int total = 0;
+            for (int i = 0; i < Data.kills.Length; i++) total += Data.kills[i];
+            return total;
+        }
+    }
+
+    /// <summary>만나 본 적의 종류.</summary>
+    public static int FoesMet
+    {
+        get
+        {
+            int met = 0;
+            for (int i = 0; i < Data.foeSeen.Length; i++)
+            {
+                if (Data.foeSeen[i]) met++;
+            }
+            return met;
+        }
+    }
+
+    /// <summary>그 아이템을 주워 본 적이 있는지. id 는 아이템 표의 번호.</summary>
+    public static bool HasFound(int id)
+    {
+        return id / 32 < Data.gearFound.Length && (Data.gearFound[id / 32] & 1 << id % 32) != 0;
     }
 
     /// <summary>해금 조건이 얼마나 찼는지. 풀렸으면 now 는 target 과 같다.</summary>
@@ -225,6 +264,24 @@ public static class Profile
         _dirty = true;
     }
 
+    /// <summary>아이템을 얻었다. id 는 아이템 표의 번호.</summary>
+    public static void ReportGear(int id)
+    {
+        ProfileData data = Data;
+        data.gears++;
+        if (id / 32 >= data.gearFound.Length) Array.Resize(ref data.gearFound, id / 32 + 1);
+        data.gearFound[id / 32] |= 1 << id % 32;
+        _dirty = true;
+    }
+
+    /// <summary>집의 건물을 연다.</summary>
+    public static void OpenHome(int building)
+    {
+        Data.homeOpen[building] = true;
+        _dirty = true;
+        Flush();
+    }
+
     public static void SetLastCharacter(int character)
     {
         if (!IsUnlocked(character) || Data.lastCharacter == character) return;
@@ -256,7 +313,7 @@ public static class Profile
 
 #if UNITY_EDITOR
     #region 에디터 메뉴 "Mengue" 가 부른다
-    /// <summary>캐릭터와 전용 커맨드를 모두 연다 (시험용).</summary>
+    /// <summary>캐릭터와 전용 커맨드, 집의 건물을 모두 연다 (시험용).</summary>
     public static void OpenAll()
     {
         int mastered = GameBalance.CommandKills(GameBalance.CommandCount - 1);
@@ -265,6 +322,7 @@ public static class Profile
             Data.unlocked[i] = true;
             Data.kills[i] = Mathf.Max(Data.kills[i], mastered);
         }
+        for (int i = 0; i < Buildings.Count; i++) Data.homeOpen[i] = true;
         _dirty = true;
         Flush();
     }

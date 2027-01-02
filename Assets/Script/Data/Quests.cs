@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>게시판에 걸린 퀘스트 하나. RunData 에 들어가 함께 저장된다.</summary>
+/// <summary>대자보에 걸린 퀘스트 하나. RunData 에 들어가 함께 저장된다.</summary>
 [Serializable]
 public class QuestState
 {
@@ -17,13 +17,13 @@ public class QuestState
 }
 
 /// <summary>
-/// 퀘스트. 집의 게시판에 세 개가 걸려 있고, 조건을 채운 뒤 게시판에 가면 보상을 받고 새 퀘스트로 바뀐다.
+/// 퀘스트. 집의 대자보에 세 개가 걸려 있고, 조건을 채운 뒤 대자보에 가면 보상을 받고 새 퀘스트로 바뀐다. 대자보가 열리기 전에 한 일은 세지 않는다.
 /// 한 판(RunData) 안에서만 이어지며 죽으면 함께 사라진다.
 /// 게임 곳곳에서 한 일을 <see cref="Report"/> 로 알려 주면 여기서 맞는 퀘스트의 진행도를 올린다.
 /// </summary>
 public static class Quests
 {
-    /// <summary>게시판의 빈자리를 새 퀘스트로 채운다.</summary>
+    /// <summary>대자보의 빈자리를 새 퀘스트로 채운다.</summary>
     public static void Fill(RunData run)
     {
         if (run.quests == null) run.quests = new List<QuestState>();
@@ -34,7 +34,7 @@ public static class Quests
         }
     }
 
-    // 게시판에 이미 있는 종류는 피해서 하나 만든다
+    // 이미 걸려 있는 종류는 피해서 하나 만든다
     private static QuestState NewQuest(RunData run)
     {
         int type = 0;
@@ -76,7 +76,7 @@ public static class Quests
     public static void Report(int type, int amount = 1)
     {
         RunData run = GameManager.Run;
-        if (run == null || run.quests == null) return;
+        if (run == null || run.quests == null || !Buildings.IsOpen(Buildings.Board)) return;
 
         for (int i = 0; i < run.quests.Count; i++)
         {
@@ -92,7 +92,7 @@ public static class Quests
     public static void ReportReached(int type, int value)
     {
         RunData run = GameManager.Run;
-        if (run == null || run.quests == null) return;
+        if (run == null || run.quests == null || !Buildings.IsOpen(Buildings.Board)) return;
 
         for (int i = 0; i < run.quests.Count; i++)
         {
@@ -109,7 +109,7 @@ public static class Quests
         PlayerBehave player = PlayerBehave.instance;
         if (player == null || player._stateUI == null) return;
 
-        player._stateUI.ShowInfo("퀘스트를 다 했다!\n집의 게시판에서 보상 받기");
+        player._stateUI.ShowInfo("퀘스트를 다 했다!\n집의 대자보에서 보상 받기");
         SoundClips.Play(Sfx.QuestDone);
     }
 
@@ -133,7 +133,7 @@ public static class Quests
     /// <summary>어떻게 하는지 (퀘스트 창에서 우클릭했을 때).</summary>
     public static string HowTo(QuestState quest)
     {
-        if (IsDone(quest)) return "집의 퀘스트 게시판에서 E 를 누르면 보상을 받는다";
+        if (IsDone(quest)) return "집의 대자보에서 E 를 누르면 보상을 받는다";
 
         switch (quest.type)
         {

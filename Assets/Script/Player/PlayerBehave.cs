@@ -54,7 +54,7 @@ public class PlayerBehave : MonoBehaviour
         MOVING,
         BATTLE,
         INSTORE,
-        /// <summary>이벤트·게시판 창이나 (Tab 창에서 연) 인벤토리가 떠 있거나 행운 칸의 결과를 기다리는 중. 움직일 수 없고 적도 멈춘다.</summary>
+        /// <summary>이벤트·퀘스트·건물의 창이나 (Tab 창에서 연) 인벤토리가 떠 있거나 행운 칸의 결과를 기다리는 중. 움직일 수 없고 적도 멈춘다.</summary>
         INEVENT
     }
 
@@ -228,7 +228,11 @@ public class PlayerBehave : MonoBehaviour
 
         // 콤보는 걸어 다닐 수 있는 동안에만 식는다 (전투·상점·이벤트 중에는 그대로)
         if (_playerState == PlayerState.IDLE || _playerState == PlayerState.MOVING) Combo.Tick(Time.deltaTime);
-        if (_playerState == PlayerState.IDLE && !_setting.IsTransitioning) TellNewFloor();
+        if (_playerState == PlayerState.IDLE && !_setting.IsTransitioning)
+        {
+            TellNewFloor();
+            TellNewBuilding();
+        }
 
         Move();
     }
@@ -438,12 +442,12 @@ public class PlayerBehave : MonoBehaviour
 
     /// <summary>
     /// 서 있는 칸을 쓴다 (E). 상점에 들어가고, 설정을 열고, 계단을 오르내린다.
-    /// 상자·행운·이벤트·보스 칸과 퀘스트 게시판은 <see cref="SpecialTiles"/> 가 처리한다. 쓸 것이 있었으면 true.
+    /// 상자·행운·이벤트·보스 칸과 집의 건물들은 <see cref="SpecialTiles"/> 가 처리한다. 쓸 것이 있었으면 true.
     /// </summary>
     public bool Interact()
     {
         if (_playerState != PlayerState.IDLE) return false;
-        if (ChoicePanel.ClosedFrame == Time.frameCount || QuestPanel.ClosedFrame == Time.frameCount || ListPanel.ClosedFrame == Time.frameCount) return false;      // 방금 창을 닫은 E 다
+        if (ChoicePanel.ClosedFrame == Time.frameCount || QuestPanel.ClosedFrame == Time.frameCount || ListPanel.ClosedFrame == Time.frameCount || BookPanel.ClosedFrame == Time.frameCount) return false;      // 방금 창을 닫은 E 다
 
         BlockInformation block = GameManager.instance.FindBlock(GridX, GridZ);
         if (block == null) return false;
@@ -526,6 +530,19 @@ public class PlayerBehave : MonoBehaviour
 
         run.floorTold = deepest;
         _stateUI.ShowInfo($"{Floors.Name(deepest)}이 열렸다!\n계단으로 내려갈 수 있다");
+        SoundClips.Play(Sfx.Unlock);
+        if (_setting.Tiles != null) _setting.Tiles.RefreshLocks();
+    }
+
+    // 조건을 채워서 집의 건물이 열렸으면 알려 준다
+    private void TellNewBuilding()
+    {
+        List<Building> opened = Buildings.OpenNew();
+        if (opened == null) return;
+
+        string names = "";
+        for (int i = 0; i < opened.Count; i++) names += (i > 0 ? ", " : "") + opened[i].name;
+        _stateUI.ShowInfo($"{Josa.Attach(names, "이", "가")} 열렸다!\n{(opened.Count == 1 ? opened[0].use : "집에서 쓸 수 있다")}");
         SoundClips.Play(Sfx.Unlock);
         if (_setting.Tiles != null) _setting.Tiles.RefreshLocks();
     }

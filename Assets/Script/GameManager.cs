@@ -187,18 +187,24 @@ public class GameManager : MonoBehaviour
         // 캐릭터: 공격력·체력은 배율, 방어력·돈가치·이속은 더한다
         int who = Characters.IsValid(run.character) ? run.character : GameBalance.CharMeng;
 
-        float baseAttack = (start.playerAttack + GameBalance.AttackPerLevel * run.upgradeLevel[GameBalance.UpgradeAttack]) * GameBalance.CharAttack(who) + gearAttack;
-        float baseHealth = (start.playerHealth + GameBalance.HealthPerLevel * run.upgradeLevel[GameBalance.UpgradeHealth]) * GameBalance.CharHealth(who) + gearHealth;
-        int baseDefence = Mathf.Max(0, start.playerDefence + GameBalance.DefencePerLevel * run.upgradeLevel[GameBalance.UpgradeDefence] + GameBalance.CharDefence(who)) + gearDefence;
+        float baseAttack = (start.playerAttack + GameBalance.AttackPerLevel * Steps(run, GameBalance.UpgradeAttack)) * GameBalance.CharAttack(who) + gearAttack;
+        float baseHealth = (start.playerHealth + GameBalance.HealthPerLevel * Steps(run, GameBalance.UpgradeHealth)) * GameBalance.CharHealth(who) + gearHealth;
+        int baseDefence = Mathf.Max(0, start.playerDefence + GameBalance.DefencePerLevel * Steps(run, GameBalance.UpgradeDefence) + GameBalance.CharDefence(who)) + gearDefence;
 
         Attack = Mathf.Max(1, Mathf.RoundToInt(baseAttack * (1f + attackBonus)));
         MaxHealth = Mathf.Max(1, Mathf.RoundToInt(baseHealth * (1f + healthBonus)));
         Defence = Mathf.RoundToInt(baseDefence * (1f + defenceBonus));
-        Speed = Mathf.Max(1, start.playerSpeed + GameBalance.SpeedPerLevel * run.upgradeLevel[GameBalance.UpgradeSpeed] + GameBalance.CharSpeed(who) + gearSpeed);
+        Speed = Mathf.Max(1, start.playerSpeed + GameBalance.SpeedPerLevel * Steps(run, GameBalance.UpgradeSpeed) + GameBalance.CharSpeed(who) + gearSpeed);
         MoneyValue = start.moneyValue + GameBalance.CharMoneyValue(who) + GameBalance.MoneyValuePerLevel * run.upgradeLevel[GameBalance.UpgradeMoney];
 
         // 최대 체력이 줄어드는 쪽으로 바꿔 꼈으면 지금 체력도 거기에 맞춘다 (늘어날 때는 그대로)
         if (run.health > MaxHealth) run.health = MaxHealth;
+    }
+
+    // 상점에서 올린 단계 + 훈련장의 시험으로 올린 단계
+    private static int Steps(RunData run, int upgrade)
+    {
+        return run.upgradeLevel[upgrade] + GameBalance.ExamSteps(run.training, upgrade);
     }
 
     /// <summary>그 스킬을 몇 개까지 가질 수 있는지. 회복 스킬은 공격 스킬보다 적다.</summary>
@@ -355,7 +361,7 @@ public class GameManager : MonoBehaviour
     }
     #endregion
 
-    #region 특수 블록 (상점, 계단, 설정, 퀘스트 게시판, 동굴의 상자·행운·이벤트·보스 칸, 아래층 계단)
+    #region 특수 블록 (상점, 계단, 설정, 집의 건물들, 동굴의 상자·행운·이벤트·보스 칸, 아래층 계단)
     public BlockInformation SetSpecialBlock(Vector3 pos, string name)
     {
         BlockInformation _blockInfo = new BlockInformation();

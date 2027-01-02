@@ -82,7 +82,7 @@ public class PauseMenu : MonoBehaviour
         if (HasFocus) KeepSelectionInside();
     }
 
-    /// <summary>지금 Esc로 열 수 있는지. 상점·인벤토리와 이벤트·게시판 창에서는 Esc가 "닫기"라서 열지 않는다.</summary>
+    /// <summary>지금 Esc로 열 수 있는지. 상점·인벤토리와 이벤트·퀘스트·건물의 창에서는 Esc가 "닫기"라서 열지 않는다.</summary>
     public static bool CanOpen()
     {
         RetroDesktop desktop = RetroDesktop.Instance;

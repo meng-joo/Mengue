@@ -142,6 +142,13 @@ public static class Gear
     {
         get { Load(); return _items.Count; }
     }
+
+    /// <summary>그 자리와 재질의 아이템 전부 (도감).</summary>
+    public static IReadOnlyList<GearInfo> All(int slot, int tier)
+    {
+        Load();
+        return _lists[slot * TierCount + tier - 1];
+    }
     #endregion
 
     #region 아이템 하나 (code)
@@ -347,6 +354,7 @@ public static class Gear
         Taken taken = new Taken { code = code };
         GearInfo info = Info(code);
         if (info == null) return taken;
+        Profile.ReportGear(info.id);
 
         if (run.gearWorn[info.slot] == 0)
         {

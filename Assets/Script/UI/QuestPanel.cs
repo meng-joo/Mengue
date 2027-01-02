@@ -7,8 +7,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 퀘스트 창: 지금 걸린 퀘스트 세 개를 보여 준다. 할 일과 얼마나 했는지만 있고, 우클릭하면 어떻게 하는지 한 줄로 나온다.
-/// 걸어 다니다가 Q 를 누르거나 Tab 창의 "퀘스트" 단추로 열고(<see cref="StateUI"/>), 집의 퀘스트 게시판(<see cref="SpecialTiles"/>)에서도 열린다.
-/// 보상은 게시판에서만 받는다. 게시판에서 열면 아래에 방금 받은 보상이 나온다.
+/// 걸어 다니다가 Q 를 누르거나 Tab 창의 "퀘스트" 단추로 열고(<see cref="StateUI"/>), 집의 대자보(<see cref="SpecialTiles"/>)에서도 열린다.
+/// 보상은 대자보에서만 받는다. 대자보에서 열면 아래에 방금 받은 보상이 나온다.
 /// 열려 있는 동안 플레이어와 적은 멈춘다 (PlayerState.INEVENT). 씬에는 없고 StateUI 가 실행 중에 만든다.
 /// </summary>
 public class QuestPanel : MonoBehaviour
@@ -21,7 +21,7 @@ public class QuestPanel : MonoBehaviour
         get { return Instance != null && Instance.gameObject.activeSelf; }
     }
 
-    /// <summary>창이 닫힌 프레임. 창을 닫은 E 가 같은 프레임에 게시판을 다시 열지 않게 한다.</summary>
+    /// <summary>창이 닫힌 프레임. 창을 닫은 E 가 같은 프레임에 대자보를 다시 열지 않게 한다.</summary>
     public static int ClosedFrame { get; private set; }
 
     #region 크기
@@ -110,7 +110,7 @@ public class QuestPanel : MonoBehaviour
     }
     #endregion
 
-    /// <summary>창을 연다. got: 게시판에서 방금 받은 보상들 (없으면 null 이나 빈 것). 닫힌 뒤에 onClosed 를 부른다.</summary>
+    /// <summary>창을 연다. got: 대자보에서 방금 받은 보상들 (없으면 null 이나 빈 것). 닫힌 뒤에 onClosed 를 부른다.</summary>
     public void Open(List<string> got = null, Action onClosed = null)
     {
         if (gameObject.activeSelf) return;

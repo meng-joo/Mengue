@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 여러 줄에서 하나를 고르는 창: 제목, 글 한두 줄, 줄마다 (그림,) 이름과 오른쪽 글. 집의 계단에서 층을 고를 때 쓴다.
+/// 여러 줄에서 하나를 고르는 창: 제목, 글 한두 줄, 줄마다 (그림,) 이름과 오른쪽 글. 집의 계단에서 층을 고를 때와 훈련장·대장간·오락실이 쓴다.
 /// 고를 수 없는 줄은 점선이 되고, 그래도 고르면 왜 안 되는지 알려 줄 수 있다.
 /// 고르기: W/S·방향키로 옮기고 E·Enter·Space 로 결정, 숫자 키, 마우스 클릭. Esc 나 닫기 단추로 나간다.
 /// 열려 있는 동안 플레이어와 적은 멈춘다 (PlayerState.INEVENT). 씬에는 없고 StateUI 가 실행 중에 만든다.
@@ -55,16 +55,16 @@ public class ListPanel : MonoBehaviour
         public TextMeshProUGUI text, right;
     }
 
-    private RectTransform _box;
+    private RectTransform _box, _shelf;
     private TextMeshProUGUI _title, _money, _body, _hint;
     private readonly View[] _views = new View[MaxRows];
     private List<Row> _rows;
     private Func<List<Row>> _build;
-    private Func<int, string> _pick;
+    private Func<int, string> _pick, _describe;
     private Action _onClosed;
     private int _selected;
     private bool _hasBody, _showMoney;
-    private float _openedAt;
+    private float _openedAt, _shelfHeight;
     private Vector3 _mouse;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -99,6 +99,7 @@ public class ListPanel : MonoBehaviour
         UiKit.PlaceTopLeft(_title.rectTransform, Pad, 30f, Inner, 48f);
         _money = UiKit.NewText("Money", content, "", 24f, Color.white, TextAlignmentOptions.Right);
         UiKit.PlaceTopLeft(_money.rectTransform, Pad, 32f, Inner - 64f, 44f);
+        _shelf = UiKit.NewRect("Shelf", content);
         _body = UiKit.NewText("Body", content, "", 22f, Color.white);
         _body.textWrappingMode = TextWrappingModes.Normal;
         _body.lineSpacing = 10f;
@@ -128,20 +129,24 @@ public class ListPanel : MonoBehaviour
     /// <summary>
     /// 창을 연다. rows 는 줄을 만드는 함수다 (고를 때마다 다시 불러서 바뀐 것을 보여 준다).
     /// pick(번호)이 null 을 돌려주면 창을 닫고, <see cref="Denied"/> 면 안 된다는 소리를 내고, 글을 돌려주면 위에 보여 주고 창은 그대로 둔다.
-    /// body: 처음에 보여 줄 글 (null 이면 글 자리를 두지 않는다). 닫힌 뒤에 onClosed 를 부른다.
+    /// body: 처음에 보여 줄 글 (null 이면 글 자리를 두지 않는다). describe(번호)가 있으면 다른 줄로 옮길 때마다 그 줄의 설명으로 바뀐다. 닫힌 뒤에 onClosed 를 부른다.
+    /// shelf: 제목 아래에 비워 둘 높이. 거기에 그 창만의 그림을 놓는다 (<see cref="Shelf"/>. 오락실의 카드).
     /// </summary>
-    public void Open(string title, Func<List<Row>> rows, Func<int, string> pick, int selected = 0, string body = null, Action onClosed = null, bool money = false)
+    public void Open(string title, Func<List<Row>> rows, Func<int, string> pick, int selected = 0, string body = null, Action onClosed = null, bool money = false, Func<int, string> describe = null, float shelf = 0f)
     {
         if (gameObject.activeSelf) return;
 
         _build = rows;
         _pick = pick;
+        _describe = describe;
         _onClosed = onClosed;
         _selected = selected;
         _openedAt = Time.unscaledTime;
         _mouse = Input.mousePosition;
         _hasBody = body != null;
         _showMoney = money;
+        _shelfHeight = shelf;
+        _shelf.gameObject.SetActive(shelf > 0f);
         _title.text = title;
         _body.text = body ?? "";
         Refresh();
@@ -157,11 +162,27 @@ public class ListPanel : MonoBehaviour
         SoundClips.Play(Sfx.EventOpen);
     }
 
+    /// <summary>제목 아래의 빈 자리. 여는 쪽이 그림을 놓는다.</summary>
+    public RectTransform Shelf
+    {
+        get { return _shelf; }
+    }
+
+    /// <summary>그 줄의 그림을 톡 튀게 한다 (무언가 바뀌었을 때).</summary>
+    public void Bump(int index)
+    {
+        Transform icon = _views[index].icon.transform;
+        icon.DOKill();
+        icon.localScale = Vector3.one;
+        icon.DOPunchScale(Vector3.one * 0.6f, 0.35f, 8, 0.7f).SetLink(icon.gameObject);
+    }
+
     // 줄의 수에 맞춰 창의 높이를 정한다
     private void Layout()
     {
-        float top = RowTop + (_hasBody ? BodyHeight : 0f);
-        UiKit.PlaceTopLeft(_body.rectTransform, Pad, RowTop - 8f, Inner, BodyHeight);
+        float head = RowTop + _shelfHeight, top = head + (_hasBody ? BodyHeight : 0f);
+        UiKit.PlaceTopLeft(_shelf, Pad, RowTop - 8f, Inner, _shelfHeight);
+        UiKit.PlaceTopLeft(_body.rectTransform, Pad, head - 8f, Inner, BodyHeight);
         for (int i = 0; i < MaxRows; i++) UiKit.PlaceTopLeft((RectTransform)_views[i].frame.transform, Pad, top + i * (RowHeight + RowGap), Inner, RowHeight);
 
         float bottom = top + _rows.Count * (RowHeight + RowGap);
@@ -219,7 +240,7 @@ public class ListPanel : MonoBehaviour
             {
                 if (!_views[i].frame.Hovering || i == _selected) continue;
                 _selected = i;
-                Highlight();
+                OnMoved();
             }
         }
 
@@ -247,8 +268,14 @@ public class ListPanel : MonoBehaviour
         if (_rows.Count < 2) return;
 
         _selected = (_selected + step + _rows.Count) % _rows.Count;
-        Highlight();
+        OnMoved();
         SoundClips.Play(Sfx.Hover);
+    }
+
+    private void OnMoved()
+    {
+        Highlight();
+        if (_describe != null) _body.text = _describe(_selected);
     }
 
     /// <summary>그 줄을 고른다 (클릭, 키).</summary>
@@ -267,7 +294,9 @@ public class ListPanel : MonoBehaviour
 
         if (result.Length == 0) SoundClips.Play(Sfx.Denied);
         else _body.text = result;
+        int count = _rows.Count;
         Refresh();
+        if (_rows.Count != count) Layout();
     }
 
     public void Close()
@@ -288,7 +317,7 @@ public class ListPanel : MonoBehaviour
 
         Action closed = _onClosed;
         _build = null;
-        _pick = null;
+        _pick = _describe = null;
         _onClosed = null;
         if (closed != null) closed();
     }

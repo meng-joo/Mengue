@@ -65,7 +65,7 @@ public class SfxBankEditor : Editor
         new Row(Sfx.Nothing, "꽝", Pack + "DM-CGS-30.wav", 0.75f, 0.9f, 0f, 0f),
         new Row(Sfx.Lose, "돈을 잃음", Pack + "DM-CGS-25.wav", 1.05f, 1f, 0f, 0f),
         new Row(Sfx.Trap, "전투 밖에서 다침", Pack + "DM-CGS-29.wav", 1.75f, 1.1f, 0f, 0.08f),
-        new Row(Sfx.EventOpen, "이벤트 칸, 퀘스트 게시판이 열림", Pack + "DM-CGS-02.wav", 0.85f, 1f, 0f, 0f),
+        new Row(Sfx.EventOpen, "이벤트 칸, 대자보와 집의 건물이 열림", Pack + "DM-CGS-02.wav", 0.85f, 1f, 0f, 0f),
         new Row(Sfx.BossAppear, "보스 칸이 나타남", Pack + "DM-CGS-09.wav", 2.4f, 1f, 0f, 0f),
         new Row(Sfx.QuestDone, "퀘스트의 조건을 채움", Pack + "DM-CGS-23.wav", 1.15f, 1f, 0f, 0f),
         new Row(Sfx.QuestReward, "퀘스트의 보상을 받음", Pack + "DM-CGS-45.wav", 0.8f, 1f, 0f, 0f),

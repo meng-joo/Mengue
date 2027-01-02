@@ -29,6 +29,7 @@ public static class PixelArt
     private static Sprite _lock;
     private static Sprite _sleep, _snow, _flame;
     private static Sprite _speaker, _speakerOff;
+    private static Sprite _hammer, _target, _book, _stick, _dummy;
 
     public static Sprite Make(string[] rows, params Color[] palette)
     {
@@ -198,7 +199,7 @@ public static class PixelArt
         }
     }
 
-    /// <summary>퀘스트 게시판 (글이 적힌 종이).</summary>
+    /// <summary>집의 대자보 (글이 적힌 종이).</summary>
     public static Sprite Scroll
     {
         get
@@ -219,6 +220,139 @@ public static class PixelArt
                 }, new Color(0.55f, 0.25f, 0.38f, 1f), new Color(1f, 0.9f, 0.93f, 1f));
             }
             return _scroll;
+        }
+    }
+
+    /// <summary>집의 대장간 (망치).</summary>
+    public static Sprite Hammer
+    {
+        get
+        {
+            if (_hammer == null)
+            {
+                _hammer = Make(new[]
+                {
+                    ".111111111.",
+                    "12222222221",
+                    "12222222221",
+                    "12222222221",
+                    ".111131111.",
+                    "....131....",
+                    "....131....",
+                    "....131....",
+                    "....131....",
+                    "....131....",
+                    "....111....",
+                }, new Color(0.35f, 0.16f, 0.06f, 1f), new Color(1f, 0.6f, 0.24f, 1f), new Color(1f, 0.89f, 0.69f, 1f));
+            }
+            return _hammer;
+        }
+    }
+
+    /// <summary>집의 훈련장 (과녁. 막기 고리처럼 생겼다).</summary>
+    public static Sprite Target
+    {
+        get
+        {
+            if (_target == null)
+            {
+                _target = Make(new[]
+                {
+                    "...11111...",
+                    ".112222211.",
+                    ".123333321.",
+                    "12331113321",
+                    "12313331321",
+                    "12313231321",
+                    "12313331321",
+                    "12331113321",
+                    ".123333321.",
+                    ".112222211.",
+                    "...11111...",
+                }, new Color(0.05f, 0.29f, 0.27f, 1f), new Color(0.36f, 0.94f, 0.86f, 1f), Color.white);
+            }
+            return _target;
+        }
+    }
+
+    /// <summary>집의 도감 (펼친 책).</summary>
+    public static Sprite Book
+    {
+        get
+        {
+            if (_book == null)
+            {
+                _book = Make(new[]
+                {
+                    ".1111.1111.",
+                    "12222122221",
+                    "12332123321",
+                    "12222122221",
+                    "12332123321",
+                    "12222122221",
+                    "12332123321",
+                    "12222122221",
+                    "11111211111",
+                    "....111....",
+                }, new Color(0.17f, 0.18f, 0.48f, 1f), new Color(0.9f, 0.91f, 1f, 1f), new Color(0.56f, 0.59f, 1f, 1f));
+            }
+            return _book;
+        }
+    }
+
+    /// <summary>집의 오락실 (조이스틱).</summary>
+    public static Sprite Stick
+    {
+        get
+        {
+            if (_stick == null)
+            {
+                _stick = Make(new[]
+                {
+                    "...1111....",
+                    "..133331...",
+                    "..133331...",
+                    "...1111....",
+                    "....11.....",
+                    "....11.....",
+                    ".111111111.",
+                    "12222222221",
+                    "12222232321",
+                    "12222222221",
+                    ".111111111.",
+                }, new Color(0.27f, 0.13f, 0.43f, 1f), new Color(0.84f, 0.55f, 1f, 1f), new Color(1f, 0.42f, 0.54f, 1f));
+            }
+            return _stick;
+        }
+    }
+
+    /// <summary>훈련장의 허수아비.</summary>
+    public static Sprite Dummy
+    {
+        get
+        {
+            if (_dummy == null)
+            {
+                _dummy = Make(new[]
+                {
+                    "....11111....",
+                    "...1222221...",
+                    "..123222321..",
+                    "..122222221..",
+                    "..122333221..",
+                    "...1222221...",
+                    "....11211....",
+                    ".11111211111.",
+                    "1222222222221",
+                    ".11111211111.",
+                    ".....121.....",
+                    ".....121.....",
+                    "....12221....",
+                    "...1222221...",
+                    "...1111111...",
+                }, new Color(0.35f, 0.23f, 0.06f, 1f), new Color(0.91f, 0.75f, 0.44f, 1f), new Color(0.35f, 0.23f, 0.06f, 1f));
+            }
+            return _dummy;
         }
     }
     #endregion

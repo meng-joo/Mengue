@@ -46,7 +46,15 @@ public class RunData
     public int bossKills;
     public float playTime;
 
-    /// <summary>게시판에 걸려 있는 퀘스트 (<see cref="GameBalance.QuestBoardSize"/>개까지).</summary>
+    /// <summary>훈련장의 시험을 몇 단계까지 통과했는지. 통과한 만큼 능력치가 올라 있다 (GameBalance.ExamSteps).</summary>
+    public int training;
+    /// <summary>마지막으로 시험을 보았을 때까지 잡은 적의 수. 그 뒤로 적을 잡아야 다시 볼 수 있다.</summary>
+    public int examKills = -1;
+    /// <summary>오락실: 마지막으로 판이 다시 찼을 때까지 잡은 적의 수와, 그 뒤로 한 판 수.</summary>
+    public int arcadeKills = -1;
+    public int arcadePlays;
+
+    /// <summary>대자보에 걸려 있는 퀘스트 (<see cref="GameBalance.QuestBoardSize"/>개까지).</summary>
     public List<QuestState> quests = new List<QuestState>();
     /// <summary>지금까지 끝내고 보상을 받은 퀘스트 수.</summary>
     public int questsDone;
@@ -132,6 +140,7 @@ public class RunData
 
         if (bestMoney < 0 || bossKills < 0 || floor < 1 || floor > GameBalance.FloorCount || floorTold < 1) return false;
         if (fateStat < -1 || fateStat > 2 || gachaCount < 0) return false;
+        if (training < 0 || training > GameBalance.ExamCount || arcadePlays < 0) return false;
         if (gearBag == null || gearBag.Count > GameBalance.GearBagSize || gearWorn == null || gearWorn.Length != Gear.SlotCount) return false;
 
         if (quests == null || quests.Count > GameBalance.QuestBoardSize || questsDone < 0) return false;

@@ -58,6 +58,11 @@ public class Minimap : MonoBehaviour
     private static readonly string[] StoreArt = { "..111..", ".1...1.", "1111111", "1133311", "1131111", "1133311", ".11111." };     // 상점 칸의 쇼핑백
     private static readonly string[] SettingArt = { "...1...", ".11111.", ".1...1.", "11.1.11", ".1...1.", ".11111.", "...1..." };
     private static readonly string[] QuestArt = { "1111111", ".13331.", ".11111.", ".13331.", ".11111.", ".13331.", "1111111" };
+    private static readonly string[] TrainingArt = { ".11111.", "1.....1", "1.111.1", "1.1.1.1", "1.111.1", "1.....1", ".11111." };
+    private static readonly string[] ForgeArt = { "1111111", "1111111", "1111111", "...1...", "...1...", "...1...", "...1..." };
+    private static readonly string[] BookArt = { "111.111", "1111111", "1331331", "1111111", "1331331", "111.111", "...1..." };
+    private static readonly string[] ArcadeArt = { "..111..", "..111..", "...1...", "...1...", ".11111.", "1111111", "1111111" };
+    private static readonly string[] LockArt = { "..111..", ".1...1.", ".1...1.", "1111111", "1113111", "1113111", "1111111" };      // 아직 열리지 않은 건물
     #endregion
 
     // 지도 밖에 있는 칸을 가리키는 표시
@@ -119,9 +124,13 @@ public class Minimap : MonoBehaviour
                 SpecialTiles.ColorOf(SpecialTiles.Kind.Event), SpecialTiles.ColorOf(SpecialTiles.Kind.Boss), CoinColor, StairColor, DownColor,
             });
         map._homeLegend = NewLegend("HomeLegend", inside,
-            new[] { "상점", "설정", "퀘스트", "동굴" },
-            new[] { StoreArt, SettingArt, QuestArt, StairArt },
-            new Color[] { StoreColor, SettingColor, SpecialTiles.ColorOf(SpecialTiles.Kind.Quest), StairColor });
+            new[] { "상점", "설정", "대자보", "동굴", "훈련장", "대장간", "도감", "오락실" },
+            new[] { StoreArt, SettingArt, QuestArt, StairArt, TrainingArt, ForgeArt, BookArt, ArcadeArt },
+            new Color[]
+            {
+                StoreColor, SettingColor, SpecialTiles.ColorOf(SpecialTiles.Kind.Quest), StairColor, SpecialTiles.ColorOf(SpecialTiles.Kind.Training),
+                SpecialTiles.ColorOf(SpecialTiles.Kind.Forge), SpecialTiles.ColorOf(SpecialTiles.Kind.Book), SpecialTiles.ColorOf(SpecialTiles.Kind.Arcade),
+            });
         map.Resize(SmallView);
         return map;
     }
@@ -403,8 +412,20 @@ public class Minimap : MonoBehaviour
         if (block.is_Luck) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Luck); return LuckArt; }
         if (block.is_Event) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Event); return EventArt; }
         if (block.is_Boss) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Boss); return BossArt; }
-        if (block.is_Quest) { color = SpecialTiles.ColorOf(SpecialTiles.Kind.Quest); return QuestArt; }
         color = White;
+        if (block.tile < 0) return null;
+        if (block.locked != null) return LockArt;
+
+        SpecialTiles.Kind kind = (SpecialTiles.Kind)block.tile;
+        color = SpecialTiles.ColorOf(kind);
+        switch (kind)
+        {
+            case SpecialTiles.Kind.Quest: return QuestArt;
+            case SpecialTiles.Kind.Training: return TrainingArt;
+            case SpecialTiles.Kind.Forge: return ForgeArt;
+            case SpecialTiles.Kind.Book: return BookArt;
+            case SpecialTiles.Kind.Arcade: return ArcadeArt;
+        }
         return null;
     }
 }

@@ -542,7 +542,63 @@ public static class GameBalance
     }
     #endregion
 
-    #region 퀘스트 (집의 게시판. 한 판 안에서만 이어진다)
+    #region 집의 건물 (잠겨 있다가 열린다. 표는 Buildings, 하는 일은 HomeMenus)
+    // 열리는 조건. 지금까지의 모든 판을 합쳐서 세고, 한 번 열리면 죽어도 열려 있다
+    /// <summary>대자보와 훈련장: 잡은 적의 수.</summary>
+    public const int OpenBoardKills = 3;
+    public const int OpenTrainingKills = 10;
+    /// <summary>대장간: 주운 아이템의 수.</summary>
+    public const int OpenForgeGears = 5;
+    /// <summary>도감: 만나 본 적의 종류.</summary>
+    public const int OpenBookFoes = 6;
+    /// <summary>오락실: 한 번에 가지고 있던 돈.</summary>
+    public const int OpenArcadeMoney = 1000;
+
+    /// <summary>훈련장: 연습 한 번에 덤비는 수와, 시험 한 번에 덤비는 수.</summary>
+    public const int PracticeRings = 8;
+    public const int ExamRings = 5;
+    // 시험의 단계마다 완벽하게 막아야 하는 수. 통과할 때마다 능력치 하나가 상점의 한 단계만큼 오른다
+    private static readonly int[] _examNeeds = { 1, 1, 2, 2, 3, 3, 4, 4 };
+    private static readonly int[] _examRewards = { UpgradeAttack, UpgradeHealth, UpgradeDefence, UpgradeSpeed };
+
+    public static int ExamCount { get { return _examNeeds.Length; } }
+    public static int ExamNeed(int stage) { return _examNeeds[stage]; }
+    /// <summary>그 단계를 통과하면 오르는 것 (강화의 번호).</summary>
+    public static int ExamReward(int stage) { return _examRewards[stage % _examRewards.Length]; }
+    /// <summary>시험의 고리는 이 레벨의 적만큼 빠르고 잘 속인다. 뒤의 단계는 보스처럼 덤빈다.</summary>
+    public static int ExamLevel(int stage) { return 1 + stage * 3; }
+    public static bool ExamLikeBoss(int stage) { return stage >= 5; }
+
+    /// <summary>시험을 passed 단계까지 통과했을 때 그 강화가 몇 단계 오른 셈인지.</summary>
+    public static int ExamSteps(int passed, int upgrade)
+    {
+        int steps = 0;
+        for (int i = 0; i < passed && i < _examNeeds.Length; i++)
+        {
+            if (ExamReward(i) == upgrade) steps++;
+        }
+        return steps;
+    }
+
+    /// <summary>오락실: 걸 수 있는 돈 ("일반 적 한 마리가 주는 돈"의 배수).</summary>
+    public static readonly float[] ArcadeStakes = { 0.5f, 1f, 2f };
+    /// <summary>카드는 1부터 이 숫자까지다.</summary>
+    public const int ArcadeCards = 9;
+    /// <summary>맞히면 돈이 (나올 확률로 나눈 만큼 x 이 값) 배가 된다. 1 이면 공평하고, 작을수록 기계가 이긴다.</summary>
+    public const float ArcadeReturn = 0.92f;
+    /// <summary>한 판에서 이어서 맞힐 수 있는 횟수와, 적을 잡고 올 때마다 할 수 있는 판 수.</summary>
+    public const int ArcadeRounds = 5;
+    public const int ArcadePlays = 3;
+
+    /// <summary>지금 카드에서 높다(낮다)를 맞히면 돈이 몇 배가 되는지. 맞힐 수 없으면 0. 같은 숫자는 지는 것이다.</summary>
+    public static float ArcadeTimes(int card, bool higher)
+    {
+        int wins = higher ? ArcadeCards - card : card - 1;
+        return wins > 0 ? ArcadeReturn * ArcadeCards / wins : 0f;
+    }
+    #endregion
+
+    #region 퀘스트 (집의 대자보. 한 판 안에서만 이어진다)
     public const int QuestBoardSize = 3;
 
     public const int QuestKill = 0;

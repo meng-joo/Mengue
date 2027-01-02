@@ -6,17 +6,18 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// 밟고 E 를 눌러 쓰는 특수 칸: 동굴의 상자·행운·이벤트·보스 칸과 아래층으로 가는 계단, 집의 퀘스트 게시판.
+/// 밟고 E 를 눌러 쓰는 특수 칸: 동굴의 상자·행운·이벤트·보스 칸과 아래층으로 가는 계단, 집의 건물들(<see cref="Buildings"/>).
 /// 칸 위에 빛나는 판과 픽셀 아이콘을 올려 보여 주고, 쓰면 보상을 주거나 창을 띄운다. (Setting 이 실행 중에 붙인다)
 ///
 ///  - 상자·행운·이벤트 칸은 그 층에 처음 들어갈 때 놓이고, 쓴 만큼 시간이 지나면 다시 채워진다. 층마다 따로이고 나갔다 와도 그대로다
 ///  - 아래층 계단은 층마다 하나, 처음 자리에서 먼 곳에 있다. 조건(<see cref="Floors"/>)을 채우기 전에는 자물쇠가 걸려 있다
 ///  - 보스 칸은 위험도가 쌓여야 나타나고 시간이 지나면 사라진다. E 를 누르면 보스가 나타나 전투가 시작된다
+///  - 집의 건물은 자물쇠가 걸려 있다가 조건을 채우면 열린다
 ///  - 어떤 칸인지는 GameManager.blockInfo 에도 올려서 이름표(InteractPrompt)와 미니맵(Minimap)이 함께 본다
 /// </summary>
 public class SpecialTiles : MonoBehaviour
 {
-    public enum Kind { Chest, Luck, Event, Boss, Quest, Down }
+    public enum Kind { Chest, Luck, Event, Boss, Quest, Down, Training, Forge, Book, Arcade }
 
     private class Tile
     {
@@ -39,10 +40,14 @@ public class SpecialTiles : MonoBehaviour
         new Color(0.35f, 1f, 0.45f, 1f),        // 행운
         new Color(0.45f, 0.85f, 1f, 1f),        // 이벤트
         new Color(0.72f, 0.35f, 1f, 1f),        // 보스
-        new Color(1f, 0.55f, 0.75f, 1f),        // 퀘스트 게시판
+        new Color(1f, 0.55f, 0.75f, 1f),        // 대자보 (퀘스트)
         new Color(1f, 0.42f, 0.36f, 1f),        // 아래층 계단 (계단 그림의 색)
+        new Color(0.35f, 0.95f, 0.85f, 1f),     // 훈련장
+        new Color(1f, 0.55f, 0.2f, 1f),         // 대장간
+        new Color(0.6f, 0.65f, 1f, 1f),         // 도감
+        new Color(0.85f, 0.5f, 1f, 1f),         // 오락실
     };
-    private static readonly string[] _blockNames = { "Chest", "Luck", "Event", "Boss", "Quest", "Down" };
+    private static readonly string[] _blockNames = { "Chest", "Luck", "Event", "Boss", "Quest", "Down", "Training", "Forge", "Book", "Arcade" };
     private static readonly int _tintId = Shader.PropertyToID("_TintColor");
 
     /// <summary>블록 윗면(0.05)보다 살짝 위. 지나간 칸의 빛(TileTrail)보다도 위다.</summary>
@@ -66,7 +71,8 @@ public class SpecialTiles : MonoBehaviour
     private readonly FloorTiles[] _floors = new FloorTiles[GameBalance.FloorCount + 1];
     private FloorTiles _now = new FloorTiles();
     private List<Tile> _tiles = new List<Tile>();               // 지금 있는 층의 칸 (_now.tiles)
-    private Tile _board;                                        // 집의 퀘스트 게시판
+    private readonly List<Tile> _home = new List<Tile>();       // 집의 건물들 (Buildings 의 순서)
+    private HomeMenus _menus;
     private bool _inCave;
     private float _bossTimer;
     private float _ringTimer;
@@ -83,6 +89,7 @@ public class SpecialTiles : MonoBehaviour
     {
         _setting = setting;
         _props = new MaterialPropertyBlock();
+        _menus = gameObject.AddComponent<HomeMenus>();
     }
 
     #region 동굴에 들어오고 나갈 때 (Setting 이 부른다)
@@ -134,15 +141,21 @@ public class SpecialTiles : MonoBehaviour
         }
     }
 
-    /// <summary>집의 퀘스트 게시판 표시를 켜고 끈다.</summary>
+    /// <summary>집의 건물들을 켜고 끈다.</summary>
     public void ShowHome(bool show)
     {
-        if (_board == null)
+        if (_home.Count == 0)
         {
             if (!show) return;
-            _board = NewTile(Kind.Quest, Setting.HomeQuestX, Setting.HomeQuestZ);
+            for (int i = 0; i < Buildings.Count; i++) _home.Add(NewTile(Buildings.All[i].kind, Buildings.All[i].x, Buildings.All[i].z));
         }
-        _board.root.SetActive(show);
+
+        for (int i = 0; i < _home.Count; i++)
+        {
+            _home[i].root.SetActive(show);
+            _home[i].block = show ? Register(_home[i]) : null;
+        }
+        if (show) RefreshLocks();
     }
     #endregion
 
@@ -182,6 +195,10 @@ public class SpecialTiles : MonoBehaviour
             int next = GameManager.Floor + 1;
             SetLock(tile, Floors.IsOpen(GameManager.Run, next) ? null : Floors.Condition(next));
         }
+        for (int i = 0; i < _home.Count; i++)
+        {
+            if (_home[i].block != null) SetLock(_home[i], Buildings.IsOpen(i) ? null : Buildings.Condition(i));
+        }
         RefreshPrompts();
     }
 
@@ -189,6 +206,7 @@ public class SpecialTiles : MonoBehaviour
     {
         tile.block.locked = condition;
         bool locked = condition != null;
+        if (tile.kind != Kind.Down) tile.icon.gameObject.SetActive(!locked);        // 건물은 열릴 때까지 무엇인지 자물쇠만 보인다 (이름은 위에 있다)
         if (tile.padlock == null)
         {
             if (!locked) return;
@@ -211,8 +229,9 @@ public class SpecialTiles : MonoBehaviour
     /// <summary>코드로 만든 칸의 이름과, 그 칸에 섰을 때 무엇을 하는지.</summary>
     public static string NameOf(Kind kind, out string action)
     {
-        action = "내려가기";
-        return Floors.Name(GameManager.Floor + 1);
+        Building building = Buildings.Of(kind);
+        action = building != null ? building.action : "내려가기";
+        return building != null ? building.name : Floors.Name(GameManager.Floor + 1);
     }
 
     private void Remove(Tile tile)
@@ -325,7 +344,7 @@ public class SpecialTiles : MonoBehaviour
     }
 
     // 바닥에 누운 네모 하나 (필드 카메라는 바로 위에서 내려다본다)
-    private static MeshRenderer NewQuad(string objectName, Transform parent, Material material, float height, Vector3 scale)
+    public static MeshRenderer NewQuad(string objectName, Transform parent, Material material, float height, Vector3 scale)
     {
         GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
         quad.name = objectName;
@@ -350,6 +369,10 @@ public class SpecialTiles : MonoBehaviour
             case Kind.Luck: return PixelArt.Clover;
             case Kind.Event: return PixelArt.Question;
             case Kind.Boss: return PixelArt.Skull;
+            case Kind.Training: return PixelArt.Target;
+            case Kind.Forge: return PixelArt.Hammer;
+            case Kind.Book: return PixelArt.Book;
+            case Kind.Arcade: return PixelArt.Stick;
         }
         return PixelArt.Scroll;
     }
@@ -372,10 +395,11 @@ public class SpecialTiles : MonoBehaviour
     {
         bool boss = tile.kind == Kind.Boss;
         float wave = 0.5f + 0.5f * Mathf.Sin(time * (boss ? 7f : 3f) + tile.phase);
-        Color color = _colors[(int)tile.kind];
+        bool asleep = tile.kind != Kind.Down && tile.block != null && tile.block.locked != null;       // 아직 열리지 않은 건물은 색이 없고 숨도 쉬지 않는다
+        Color color = asleep ? Color.white : _colors[(int)tile.kind];
 
-        SetTint(tile.plate, color, Mathf.Lerp(0.1f, boss ? 0.34f : 0.22f, wave));
-        SetTint(tile.frame, color, Mathf.Lerp(0.5f, 0.9f, wave));
+        SetTint(tile.plate, color, asleep ? 0.06f : Mathf.Lerp(0.1f, boss ? 0.34f : 0.22f, wave));
+        SetTint(tile.frame, color, asleep ? 0.45f : Mathf.Lerp(0.5f, 0.9f, wave));
         if (tile.kind != Kind.Down) tile.icon.localScale = tile.iconScale * (1f + 0.07f * wave);      // 계단 블록은 바닥의 일부라 크기가 그대로다
     }
 
@@ -391,7 +415,10 @@ public class SpecialTiles : MonoBehaviour
     {
         float time = Time.time;
 
-        if (_board != null && _board.root.activeSelf) Animate(_board, time);
+        for (int i = 0; i < _home.Count; i++)
+        {
+            if (_home[i].root.activeSelf) Animate(_home[i], time);
+        }
         if (!_inCave) return;
 
         for (int i = 0; i < _tiles.Count; i++) Animate(_tiles[i], time);
@@ -509,18 +536,24 @@ public class SpecialTiles : MonoBehaviour
     {
         PlayerBehave player = PlayerBehave.instance;
 
-        if (block.is_Quest)
-        {
-            OpenBoard(player);
-            return true;
-        }
-
         Tile tile = null;
         for (int i = 0; i < _tiles.Count && tile == null; i++)
         {
             if (_tiles[i].block == block) tile = _tiles[i];
         }
+        for (int i = 0; i < _home.Count && tile == null; i++)
+        {
+            if (_home[i].block == block) tile = _home[i];
+        }
         if (tile == null) return false;
+
+        if (block.locked != null)
+        {
+            string action;
+            SoundClips.Play(Sfx.Denied);
+            ShowInfo($"{Josa.Attach(NameOf(tile.kind, out action), "은", "는")} 아직 잠겨 있다\n{block.locked}");
+            return true;
+        }
 
         switch (tile.kind)
         {
@@ -528,21 +561,14 @@ public class SpecialTiles : MonoBehaviour
             case Kind.Luck: TryLuck(tile, player, destroyCancellationToken).Forget(); break;
             case Kind.Event: OpenEvent(tile, player); break;
             case Kind.Boss: ChallengeBoss(tile, player); break;
-            case Kind.Down: GoDown(tile, player); break;
+            case Kind.Down: player.UseStairs(GameManager.Floor + 1); break;
+            case Kind.Quest: OpenBoard(player); break;
+            case Kind.Training: _menus.OpenTraining(player); break;
+            case Kind.Forge: _menus.OpenForge(player); break;
+            case Kind.Book: BookPanel.Instance.Open(); break;
+            case Kind.Arcade: _menus.OpenArcade(player); break;
         }
         return true;
-    }
-
-    // 아래층 계단: 열려 있으면 내려가고, 아니면 조건을 알려 준다
-    private void GoDown(Tile tile, PlayerBehave player)
-    {
-        if (tile.block.locked == null)
-        {
-            player.UseStairs(GameManager.Floor + 1);
-            return;
-        }
-        SoundClips.Play(Sfx.Denied);
-        ShowInfo($"{Floors.Name(GameManager.Floor + 1)}은 아직 잠겨 있다\n{tile.block.locked}");
     }
 
     private static void ShowInfo(string text)
@@ -825,7 +851,7 @@ public class SpecialTiles : MonoBehaviour
         }
     }
 
-    // 집의 퀘스트 게시판: 끝낸 퀘스트의 보상을 받고, 지금 걸린 퀘스트를 본다
+    // 집의 대자보: 끝낸 퀘스트의 보상을 받고, 지금 걸린 퀘스트를 본다
     private void OpenBoard(PlayerBehave player)
     {
         List<string> got = new List<string>();

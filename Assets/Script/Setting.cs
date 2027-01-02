@@ -76,7 +76,7 @@ public class Setting : MonoBehaviour
         get { return _inCave; }
     }
 
-    /// <summary>상자·행운·이벤트·보스 칸과 집의 퀘스트 게시판.</summary>
+    /// <summary>상자·행운·이벤트·보스 칸과 집의 건물들(대자보, 훈련장 ...).</summary>
     public SpecialTiles Tiles
     {
         get { return _tiles; }
@@ -396,8 +396,7 @@ public class Setting : MonoBehaviour
         GameManager.instance.SetSpecialBlock(new Vector3(HomeSettingX, 0, HomeSettingZ), "Setting");
         GameManager.instance.SetSpecialBlock(new Vector3(HomeStoreX, 0, HomeStoreZ), "Store");
         GameManager.instance.SetSpecialBlock(new Vector3(HomeStairX, 0, HomeStairZ), "Stair");
-        GameManager.instance.SetSpecialBlock(new Vector3(HomeQuestX, 0, HomeQuestZ), "Quest");
-        _tiles.ShowHome(true);
+        _tiles.ShowHome(true);      // 대자보, 훈련장, 대장간 ...
     }
     #endregion
 

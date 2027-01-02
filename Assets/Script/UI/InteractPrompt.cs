@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// 특수 칸(상점, 설정, 계단, 퀘스트 게시판, 동굴의 상자·행운·이벤트·보스 칸) 위에 이름표를 띄운다. 플레이어가 그 칸에 서면 "[E] ..." 안내로 바뀐다.
+/// 특수 칸(상점, 설정, 계단, 집의 건물, 동굴의 상자·행운·이벤트·보스 칸) 위에 이름표를 띄운다. 플레이어가 그 칸에 서면 "[E] ..." 안내로 바뀐다.
 /// 칸은 밟는 것만으로는 열리지 않고 E 를 눌러야 한다 (PlayerBehave.Interact).
 /// 씬에는 없고 PlayerBehave 가 실행 중에 만든다. 맵이 바뀌거나 칸이 생기고 없어질 때마다 Rebuild 로 다시 만든다.
 /// </summary>
@@ -52,7 +52,6 @@ public class InteractPrompt : MonoBehaviour
             if (block.isStore) Add(block, "상점", "들어가기");
             else if (block.is_Setting) Add(block, "설정", "열기");
             else if (block.is_Stair) Add(block, cave ? "집으로" : "동굴로", cave ? "돌아가기" : "내려가기");
-            else if (block.is_Quest) Add(block, "퀘스트", "보기");
             else if (block.is_Chest) Add(block, "상자", "열기");
             else if (block.is_Luck) Add(block, "행운", "돌려 보기");
             else if (block.is_Event) Add(block, "?", "살펴보기");

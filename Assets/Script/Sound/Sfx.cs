@@ -57,7 +57,7 @@ public enum Sfx
     Lose = 30,
     /// <summary>전투 밖에서 다침</summary>
     Trap = 31,
-    /// <summary>이벤트 칸, 퀘스트 게시판이 열림</summary>
+    /// <summary>이벤트 칸, 대자보와 집의 건물이 열림</summary>
     EventOpen = 32,
     /// <summary>보스 칸이 나타남</summary>
     BossAppear = 33,

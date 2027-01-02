@@ -71,18 +71,34 @@ public static class MengueSetup
         Debug.Log("[Mengue] 저장된 진행 상황을 지웠습니다.");
     }
 
-    [MenuItem("Mengue/캐릭터와 커맨드 모두 열기 (시험용)")]
+    [MenuItem("Mengue/캐릭터, 필살기, 집의 건물 모두 열기 (시험용)")]
     public static void OpenAllCharactersMenu()
     {
-        if (!EditorUtility.DisplayDialog("Mengue", "캐릭터 7명과 전용 커맨드를 모두 엽니다. 시험할 때만 쓰세요.\n('캐릭터 기록 지우기'를 누르면 처음 상태로 돌아갑니다)", "열기", "취소")) return;
+        if (!EditorUtility.DisplayDialog("Mengue", "캐릭터 7명과 필살기, 집의 건물(대자보, 훈련장, 대장간, 도감, 오락실)을 모두 엽니다. 시험할 때만 쓰세요.\n('캐릭터 기록 지우기'를 누르면 처음 상태로 돌아갑니다)", "열기", "취소")) return;
         Profile.OpenAll();
-        Debug.Log("[Mengue] 캐릭터와 전용 커맨드를 모두 열었습니다.");
+        Debug.Log("[Mengue] 캐릭터와 필살기, 집의 건물을 모두 열었습니다.");
+    }
+
+    private const string OpenFloorsMenuName = "Mengue/지금 판의 동굴 층 모두 열기 (시험용, 플레이 중에)";
+
+    [MenuItem(OpenFloorsMenuName)]
+    public static void OpenFloorsMenu()
+    {
+        GameManager.Run.bestMoney = Mathf.Max(GameManager.Run.bestMoney, GameBalance.FloorMoney(GameBalance.FloorCount));
+        GameManager.Run.bossKills = Mathf.Max(GameManager.Run.bossKills, GameBalance.FloorBosses(GameBalance.FloorCount));
+        Debug.Log("[Mengue] 이번 판의 동굴 층을 모두 열었습니다. 집의 계단에서 층을 고를 수 있습니다.");
+    }
+
+    [MenuItem(OpenFloorsMenuName, true)]
+    private static bool CanOpenFloors()
+    {
+        return Application.isPlaying && GameManager.instance != null && GameManager.Run != null;
     }
 
     [MenuItem("Mengue/캐릭터 기록 지우기")]
     public static void ClearProfileMenu()
     {
-        if (!EditorUtility.DisplayDialog("Mengue", "캐릭터 해금, 커맨드의 숙련, 누적 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "지우기", "취소")) return;
+        if (!EditorUtility.DisplayDialog("Mengue", "캐릭터 해금, 필살기의 숙련, 집의 건물, 도감, 누적 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "지우기", "취소")) return;
         Profile.Clear();
         Debug.Log("[Mengue] 캐릭터 기록을 지웠습니다.");
     }

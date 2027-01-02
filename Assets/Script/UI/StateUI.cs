@@ -126,6 +126,7 @@ public class StateUI : MonoBehaviour
         ChoicePanel.Create(transform.parent);
         QuestPanel.Create(transform.parent);
         ListPanel.Create(transform.parent);
+        BookPanel.Create(transform.parent);
         CharacterSelect.Create(transform.parent);
         PlaceInfo();
 
@@ -436,6 +437,12 @@ public class StateUI : MonoBehaviour
         }
         PlayerBehave player = PlayerBehave.instance;
         if (player == null || PlayerBehave._playerState != PlayerBehave.PlayerState.IDLE || player._setting.IsTransitioning) return;
+        if (!Buildings.IsOpen(Buildings.Board))
+        {
+            ShowInfo($"대자보는 아직 잠겨 있다\n{Buildings.Condition(Buildings.Board)}");
+            SoundClips.Play(Sfx.Denied);
+            return;
+        }
         QuestPanel.Instance.Open();
     }
 
@@ -502,7 +509,8 @@ public class StateUI : MonoBehaviour
         }
         if (_explainHint != null) _explainHint.text = any ? "마우스를 올리면\n무엇인지 볼 수 있다" : "아직 낀 것이 없다\n적을 잡거나 상자를 열면 아이템이 나온다";
         _hp.Set(run.health, GameManager.MaxHealth);
-        _bag.Off = _questButton.Off = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE;
+        _bag.Off = PlayerBehave._playerState == PlayerBehave.PlayerState.BATTLE;
+        _questButton.Off = _bag.Off || !Buildings.IsOpen(Buildings.Board);
     }
     #endregion
 
