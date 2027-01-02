@@ -118,8 +118,8 @@ public class CharacterSelect : MonoBehaviour
         _playText = _playBorder.GetComponentInChildren<TextMeshProUGUI>();
         // Play 는 테두리가 두 겹이다
         RectTransform inner;
-        _playInner = UiKit.NewBox("Inner", _playText.transform.parent, Gold, Color.black, UiKit.Dot, out inner);
-        UiKit.Stretch(_playInner.rectTransform, 3f);
+        _playInner = UiKit.NewFrame("Inner", _playText.transform.parent, UiArt.Instance.frame, Gold, out inner);
+        UiKit.Stretch(_playInner.rectTransform, 0f);
         _playText.transform.SetAsLastSibling();
     }
 
@@ -216,7 +216,7 @@ public class CharacterSelect : MonoBehaviour
     private static Image NewButton(string objectName, RectTransform root, string label, float size, float x, float y, float width, float height, Color color, UnityEngine.Events.UnityAction action)
     {
         RectTransform inside;
-        Image border = UiKit.NewBox(objectName, root, color, Color.black, 3f, out inside);
+        Image border = UiKit.NewFrame(objectName, root, UiArt.Instance.frame, color, out inside);
         border.raycastTarget = true;
         Place(border.rectTransform, x, y, width, height);
         AddClick(border, action);

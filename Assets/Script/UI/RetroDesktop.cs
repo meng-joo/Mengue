@@ -1627,7 +1627,7 @@ public class RetroDesktop : MonoBehaviour
     private void OpenReadme()
     {
         Window window;
-        if (!Open("readme", "읽어보기.txt - 메모장", NoteIcon, 760f, 590f, new Vector2(-250f, 60f), out window)) return;
+        if (!Open("readme", "읽어보기.txt - 메모장", NoteIcon, 760f, 620f, new Vector2(-250f, 46f), out window)) return;
 
         RectTransform paper;
         RectTransform frame = Bevel("Paper", window.body, false, Color.white, out paper);
@@ -1643,6 +1643,7 @@ public class RetroDesktop : MonoBehaviour
             "퀘스트<pos=30%>Q  (보상은 집의 게시판에서)\n" +
             "막기<pos=30%>적의 차례에 고리에 맞춰 클릭 / Space\n" +
             "스킬<pos=30%>싸울 때 1 ~ 4  (3, 4 는 필살기)\n" +
+            "설명<pos=30%>스킬이나 퀘스트를 우클릭\n" +
             "설정<pos=30%>Esc  (멈추기, 소리, 화면)\n" +
             "화면 가득<pos=30%>F11, 창의 □ 단추\n" +
             "----------------------------------------\n" +

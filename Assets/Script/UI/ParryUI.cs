@@ -4,7 +4,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 타이밍 맞춰 누르기 (패링, 반격). 큰 고리가 줄어들어 가운데 고리와 겹치는 순간에 클릭하거나 Space 를 누른다.
+/// 타이밍 맞춰 누르기 (막기). 큰 고리가 줄어들어 가운데 고리와 겹치는 순간에 클릭하거나 Space 를 누른다.
+/// 누를 때가 가까워졌다고 미리 알려 주지 않는다. 색이 바뀌는 것을 보고 누르면 늘 딱 맞아서 너무 쉬웠다. 고리의 움직임은 <see cref="ParryRing"/>
 ///   - 겹치는 순간에 맞추면 Perfect, 조금 이르면 Good, 너무 이르거나 못 누르면 Miss
 ///   - 한 번만 누를 수 있다 (마구 누르면 실패)
 /// 씬에는 없고 처음 쓸 때 화면 위에 만들어진다. 전투 진행(SkillUI)이 Begin 으로 시작하고 Finished 가 될 때까지 기다린다.
@@ -30,7 +31,7 @@ public class ParryUI : MonoBehaviour
 
     private Func<Vector3> _worldPoint;
     private Color _color;
-    private float _duration;
+    private ParryRing _shape;
     private float _time;
     private float _perfectBefore;
     private float _goodBefore;
@@ -45,13 +46,13 @@ public class ParryUI : MonoBehaviour
     /// <summary>고리가 겹칠 때까지 남은 시간. 지났으면 음수.</summary>
     public float Remaining
     {
-        get { return _duration - _time; }
+        get { return _shape.duration - _time; }
     }
 
     /// <summary>결과가 정해졌는지. (눌렀으면 고리가 겹치는 순간, 안 눌렀으면 늦게 누를 수 있는 시간까지 지난 뒤)</summary>
     public bool Finished
     {
-        get { return !Running || _time >= _duration + (_pressed ? 0f : _late); }
+        get { return !Running || _time >= _shape.duration + (_pressed ? 0f : _late); }
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -139,13 +140,13 @@ public class ParryUI : MonoBehaviour
     }
 
     /// <summary>
-    /// 시작한다. duration 초 뒤에 고리가 겹친다.
+    /// 시작한다. shape.duration 초 뒤에 고리가 겹친다.
     /// 겹치기 perfectBefore 초 전부터 late 초 뒤까지 누르면 Perfect, goodBefore 초 전부터면 Good, 그보다 이르면 Miss.
     /// worldPoint: 고리를 띄울 월드 위치 (매 프레임 다시 읽는다).
     /// </summary>
-    public void Begin(float duration, Func<Vector3> worldPoint, float perfectBefore, float goodBefore, float late, Color color, string label)
+    public void Begin(ParryRing shape, Func<Vector3> worldPoint, float perfectBefore, float goodBefore, float late, Color color, string label)
     {
-        _duration = duration;
+        _shape = shape;
         _worldPoint = worldPoint;
         _perfectBefore = perfectBefore;
         _goodBefore = Mathf.Max(goodBefore, perfectBefore);
@@ -239,21 +240,14 @@ public class ParryUI : MonoBehaviour
             }
         }
 
-        float remaining = Mathf.Max(0f, Remaining);
-        float scale = Mathf.Lerp(1f, StartScale, remaining / Mathf.Max(0.01f, _duration));
-        _ring.rectTransform.localScale = Vector3.one * scale;
+        _ring.rectTransform.localScale = Vector3.one * Mathf.Lerp(StartScale, 1f, _shape.At(_time));
 
         bool locked = _pressed && Outcome == Result.Miss;
-        bool perfectNow = remaining <= _perfectBefore;
-        bool goodNow = remaining <= _goodBefore;
+        bool now = Remaining <= _perfectBefore;     // 겹친 순간의 번쩍임. 이것을 보고 누르면 이미 늦다
 
-        Color ring = locked ? new Color(0.5f, 0.5f, 0.5f, 0.6f) : (perfectNow ? Color.white : (goodNow ? _color : new Color(_color.r, _color.g, _color.b, 0.75f)));
-        _ring.color = ring;
+        _ring.color = locked ? new Color(0.5f, 0.5f, 0.5f, 0.6f) : (now ? Color.white : _color);
         _target.color = locked ? new Color(0.5f, 0.5f, 0.5f, 0.5f) : new Color(1f, 1f, 1f, 0.9f);
-
-        // 눌러야 할 순간에는 가운데가 환해진다
-        float glow = locked ? 0f : (perfectNow ? 0.85f : (goodNow ? 0.35f : 0.12f));
-        _core.color = new Color(_color.r, _color.g, _color.b, glow);
+        _core.color = new Color(_color.r, _color.g, _color.b, locked ? 0f : (now ? 0.85f : 0.12f));
     }
 
     // 게임이 창 안에서 돌 때는 고리도 그 창 안에 그려야 한다 (화면 위에 바로 그리면 창의 크기와 굴곡을 따르지 않는다)

@@ -70,7 +70,7 @@ public static class BattleSpeed
         Refresh();
     }
 
-    /// <summary>true 인 동안 전투 속도를 x1 로 둔다. (패링·반격 타이밍은 전투 속도와 상관없이 같아야 한다)</summary>
+    /// <summary>true 인 동안 전투 속도를 x1 로 둔다. (막기의 타이밍은 전투 속도와 상관없이 같아야 한다)</summary>
     public static void Hold(bool hold)
     {
         _held = hold;

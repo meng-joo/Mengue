@@ -12,6 +12,7 @@ using UnityEngine.UI;
 ///  - 끌기: 보관함 → 장착 칸(끼우기, 차 있으면 교체) / 장착 칸 → 보관함(빼기) / 장착 칸 → 장착 칸(자리 바꾸기)
 ///  - 누르기: 보관함의 아이템은 빈 장착 칸에 바로 끼운다. 빈 칸이 없으면 골라 두고, 바꿀 장착 칸을 누른다.
 ///    장착 칸을 누르면 골라 둔 아이템과 교체하거나, 골라 둔 것이 없으면 뺀다
+/// 뺀 아이템은 늘 보관함의 맨 뒤로 간다 (나머지의 순서가 바뀌지 않게)
 /// </summary>
 public class InventoryUI : MonoBehaviour
 {
@@ -27,10 +28,10 @@ public class InventoryUI : MonoBehaviour
     private const float LeftX = -430f;          // 이름, 초상화, 능력치의 가운데
     #endregion
 
-    private static readonly Color Border = new Color(0.45f, 0.45f, 0.5f, 1f);
+    private static readonly Color Border = new Color(0.62f, 0.62f, 0.66f, 1f);
     private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
     private static readonly Color Pale = new Color(0.75f, 0.75f, 0.78f, 1f);
-    private static readonly Color SlotFill = new Color(0.06f, 0.06f, 0.08f, 1f);
+    private static readonly Color SlotFill = new Color(0f, 0f, 0f, 0f);
     private static readonly Color SlotHot = new Color(0.24f, 0.2f, 0.08f, 1f);
 
     /// <summary>인벤토리가 떠 있는지.</summary>
@@ -158,11 +159,11 @@ public class InventoryUI : MonoBehaviour
 
         // 오른쪽 가운데: 보관함. 이 판 안의 어디에 놓아도 장착이 풀린다
         NewText("StorageTitle", RightX, 180f, 600f, 34f, 22f, Color.white).text = "가방";
-        float areaWidth = StorageColumns * SlotStep + 15f;
-        float areaHeight = StorageRows * SlotStep + 15f;
+        float areaWidth = StorageColumns * SlotStep + 21f;
+        float areaHeight = StorageRows * SlotStep + 21f;
         float areaY = 156f - areaHeight * 0.5f;
         RectTransform inside;
-        _storageFrame = UiKit.NewBox("StorageArea", transform, Border, new Color(0.02f, 0.02f, 0.03f, 1f), UiKit.Dot, out inside);
+        _storageFrame = UiKit.NewFrame("StorageArea", transform, UiArt.Instance.frame, Color.white, out inside);
         _storageArea = _storageFrame.rectTransform;
         PlaceCenter(_storageArea, RightX, areaY, areaWidth, areaHeight);
 
@@ -223,10 +224,12 @@ public class InventoryUI : MonoBehaviour
     private ItemSlot NewSlot(bool equip, int index, float x, float y)
     {
         RectTransform inside;
-        Image frame = UiKit.NewBox((equip ? "EquipSlot_" : "StorageSlot_") + index, transform, Border, SlotFill, UiKit.Dot, out inside);
+        Image frame = UiKit.NewFrame((equip ? "EquipSlot_" : "StorageSlot_") + index, transform, UiArt.Instance.frame, Border, out inside);
         frame.raycastTarget = true;
         PlaceCenter(frame.rectTransform, x, y, SlotSize, SlotSize);
 
+        Image fill = UiKit.NewImage("Fill", inside, SlotFill);
+        UiKit.Stretch(fill.rectTransform);
         Image icon = UiKit.NewImage("Icon", inside, Color.white);
         icon.rectTransform.sizeDelta = new Vector2(IconSize, IconSize);
 
@@ -236,7 +239,7 @@ public class InventoryUI : MonoBehaviour
         UiJuice.Attach(button);
 
         ItemSlot slot = frame.gameObject.AddComponent<ItemSlot>();
-        slot.Setup(this, equip, index, frame, inside.GetComponent<Image>(), icon);
+        slot.Setup(this, equip, index, frame, fill, icon);
         return slot;
     }
     #endregion
@@ -316,6 +319,7 @@ public class InventoryUI : MonoBehaviour
         {
             if (_selected < 0 && item < 0) return;
             run.equipped[slot.Index] = _selected;       // 골라 둔 것이 없으면 -1: 뺀다
+            SendToEnd(item);
             Apply(_selected >= 0);
             return;
         }
@@ -333,6 +337,13 @@ public class InventoryUI : MonoBehaviour
         SoundClips.Play(Sfx.Pick);
         _selected = _selected == item ? -1 : item;
         Refresh();
+    }
+
+    // 빠진 아이템은 가방의 맨 뒤로 보낸다. 뽑은 순서의 제자리로 돌아가면 뒤의 아이템들이 한 칸씩 밀려서 늘 자리가 바뀐다
+    private static void SendToEnd(int item)
+    {
+        List<int> owned = GameManager.Run.ownedItems;
+        if (item >= 0 && owned.Remove(item)) owned.Add(item);
     }
 
     // 장착이 바뀌었다: 능력치를 다시 계산하고 화면들을 맞춘다
@@ -377,7 +388,7 @@ public class InventoryUI : MonoBehaviour
         // 지금 놓으면 들어갈 곳을 밝힌다
         ItemSlot target = EquipSlotAt(eventData);
         for (int i = 0; i < _equip.Length; i++) _equip[i].Fill.color = _equip[i] == target ? SlotHot : SlotFill;
-        _storageFrame.color = _dragFrom.Equip && target == null && OverStorage(eventData) ? Gold : Border;
+        _storageFrame.color = _dragFrom.Equip && target == null && OverStorage(eventData) ? Gold : Color.white;
     }
 
     public void EndDrag(PointerEventData eventData)
@@ -394,12 +405,14 @@ public class InventoryUI : MonoBehaviour
         if (target != null && target != from)
         {
             if (from.Equip) equipped[from.Index] = equipped[target.Index];      // 장착 칸끼리는 자리를 바꾼다
+            else SendToEnd(equipped[target.Index]);
             equipped[target.Index] = item;
             Apply(true);
         }
         else if (from.Equip && toStorage)
         {
             equipped[from.Index] = -1;
+            SendToEnd(item);
             Apply(false);
         }
         else Refresh();     // 엉뚱한 곳에 놓았다: 제자리로
@@ -412,7 +425,7 @@ public class InventoryUI : MonoBehaviour
         _dragItem = -1;
         _ghost.gameObject.SetActive(false);
         for (int i = 0; i < _equip.Length; i++) _equip[i].Fill.color = SlotFill;
-        _storageFrame.color = Border;
+        _storageFrame.color = Color.white;
     }
 
     private ItemSlot EquipSlotAt(PointerEventData eventData)
@@ -453,7 +466,7 @@ public class InventoryUI : MonoBehaviour
             _equip[i].Frame.color = choosing ? Gold : Border;
         }
 
-        // 보관함: 뽑은 순서대로, 장착 중인 것은 빼고
+        // 보관함: 들어온 순서대로 (새로 뽑은 것과 방금 뺀 것이 맨 뒤), 장착 중인 것은 빼고
         int slot = 0;
         List<int> owned = run.ownedItems;
         for (int i = 0; i < owned.Count && slot < _storage.Length; i++)

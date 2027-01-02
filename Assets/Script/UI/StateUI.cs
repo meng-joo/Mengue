@@ -217,10 +217,8 @@ public class StateUI : MonoBehaviour
 
         // 아래: 다른 창을 여는 단추
         NewLine(ButtonTop - 24f);
-        StoreUI store = FindAnyObjectByType<StoreUI>(FindObjectsInactive.Include);
-        Sprite bag = store != null && store.inventory != null ? store.inventory.image.sprite : PixelArt.Chest;     // 상점의 가방과 같은 그림
-        _bag = NewButton("InventoryButton", "가방", bag, 0, OpenInventory);
-        _questIcon = NewButton("QuestButton", "퀘스트 (Q)", PixelArt.Scroll, 1, OpenQuests);
+        _bag = NewButton("InventoryButton", "가방", UiArt.Instance.bag, 0, OpenInventory);
+        _questIcon = NewButton("QuestButton", "퀘스트 (Q)", UiArt.Instance.quest, 1, OpenQuests);
     }
 
     // 창의 맨 아래에 나란히 놓인 단추 둘 중 하나. 돌려주는 것은 아이콘이다
@@ -228,18 +226,18 @@ public class StateUI : MonoBehaviour
     {
         float width = (Inner - TileGap) * 0.5f;
         RectTransform inside;
-        Image area = UiKit.NewBox(objectName, transform, Pale, TileFill, UiKit.Dot, out inside);
+        Image area = UiKit.NewFrame(objectName, transform, UiArt.Instance.frame, Color.white, out inside);
         area.raycastTarget = true;
         PlaceCenter(area.rectTransform, Pad + width * 0.5f + column * (width + TileGap), ButtonTop + ButtonHeight * 0.5f, width, ButtonHeight);
 
         Image icon = UiKit.NewImage("Icon", inside, Color.white, picture);
         UiKit.SizeByDots(icon, UiKit.Dot);
         icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-        icon.rectTransform.anchoredPosition = new Vector2(46f, 0f);
+        icon.rectTransform.anchoredPosition = new Vector2(38f, 0f);
 
         TextMeshProUGUI text = UiKit.NewText("Label", inside, label, 22f, Color.white);
         UiKit.Stretch(text.rectTransform);
-        text.rectTransform.offsetMin = new Vector2(86f, 0f);
+        text.rectTransform.offsetMin = new Vector2(76f, 0f);
 
         Button button = area.gameObject.AddComponent<Button>();
         button.transition = Selectable.Transition.None;
@@ -423,7 +421,7 @@ public class StateUI : MonoBehaviour
         key = key * 31 + GameManager.Defence;
         key = key * 31 + run.skillCount[GameBalance.SkillAttack];
         key = key * 31 + run.skillCount[GameBalance.SkillHeal];
-        key = key * 31 + GameManager.SkillLimit;
+        key = key * 31 + GameManager.SkillLimit(GameBalance.SkillAttack);
         return key;
     }
 
@@ -453,8 +451,9 @@ public class StateUI : MonoBehaviour
         _tileValues[2].text = GameManager.Defence.ToString();
         for (int i = 0; i < 2; i++)
         {
-            int count = run.skillCount[i == 0 ? GameBalance.SkillAttack : GameBalance.SkillHeal];
-            _tileValues[StatCount + i].text = $"{(count == 0 ? "<color=#FF6B6B>0</color>" : count.ToString())} <size=66%><color=#B9B9C4>/ {GameManager.SkillLimit}개</color></size>";
+            int skill = i == 0 ? GameBalance.SkillAttack : GameBalance.SkillHeal;
+            int count = run.skillCount[skill];
+            _tileValues[StatCount + i].text = $"{(count == 0 ? "<color=#FF6B6B>0</color>" : count.ToString())} <size=66%><color=#B9B9C4>/ {GameManager.SkillLimit(skill)}개</color></size>";
         }
         _moneyText.text = $"${run.money:N0}";
         if (_explainHint != null) _explainHint.text = run.EquippedCount() == 0 ? "아직 없다\n상점에서 뽑을 수 있다" : "아이템에 마우스를 올리면\n효과를 볼 수 있다";

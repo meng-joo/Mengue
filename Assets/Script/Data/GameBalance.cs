@@ -52,14 +52,17 @@ public static class GameBalance
     public const int SkillAttack = 0;
     public const int SkillHeal = 1;
     public const int StartAttackSkill = 10;
-    public const int StartHealSkill = 3;
+    public const int StartHealSkill = 2;
     public const int SkillLimit = 14;
     public const int SkillLimitWithBag = 24;
+    /// <summary>회복 스킬은 이만큼만 들고 다닌다. 많이 쟁여 두면 아무리 맞아도 죽지 않는다.</summary>
+    public const int HealSkillLimit = 5;
+    public const int HealSkillLimitWithBag = 8;
 
     /// <summary>회복 스킬 한 번에 최대 체력의 몇 배를 회복하는지.</summary>
-    public const float HealSkillRatio = 0.4f;
+    public const float HealSkillRatio = 0.25f;
     /// <summary>상점의 회복약이 최대 체력의 몇 배를 회복하는지.</summary>
-    public const float PotionRatio = 0.5f;
+    public const float PotionRatio = 0.35f;
 
     /// <summary>공격 스킬 1개 값. enemyMoney 는 지금 단계의 일반 적이 주는 돈(돈가치를 곱하기 전).</summary>
     public static int AttackSkillPrice(int enemyMoney)
@@ -69,12 +72,12 @@ public static class GameBalance
 
     public static int HealSkillPrice(int enemyMoney)
     {
-        return Mathf.Max(2, Mathf.RoundToInt(enemyMoney * 0.12f));
+        return Mathf.Max(3, Mathf.RoundToInt(enemyMoney * 0.3f));
     }
 
     public static int PotionPrice(int enemyMoney)
     {
-        return Mathf.Max(5, Mathf.RoundToInt(enemyMoney * 0.8f));
+        return Mathf.Max(5, Mathf.RoundToInt(enemyMoney * 1f));
     }
     #endregion
 
@@ -132,10 +135,22 @@ public static class GameBalance
         return Mathf.Max(minimum, attack - enemyDefence);
     }
 
-    /// <summary>적의 이번 공격 세기. roll 은 0~1 난수.</summary>
-    public static int EnemyPower(int attack, float roll, bool boss)
+    /// <summary>모든 피해와 회복은 계산된 값에서 위아래로 이만큼 흔들린다 (0.1 = ±10%).</summary>
+    public const float Wobble = 0.1f;
+
+    /// <summary>
+    /// 피해나 회복의 양을 흔든다. 때리고 맞고 회복하는 곳은 모두 마지막에 이것을 거친다.
+    /// 소수점 아래는 확률로 올리거나 버린다. 그래서 3 처럼 작은 값도 가끔 2 나 4 가 되고, 평균은 그대로다.
+    /// </summary>
+    public static int Vary(float amount)
     {
-        return Mathf.RoundToInt(attack * (0.8f + roll * (boss ? 0.7f : 0.5f)));
+        return Mathf.Max(1, Mathf.FloorToInt(amount * (1f + Random.Range(-Wobble, Wobble)) + Random.value));
+    }
+
+    /// <summary>적의 공격 세기. 여기서 방어력을 뺀 것이 피해다 (<see cref="EnemyHit"/>).</summary>
+    public static int EnemyPower(int attack, bool boss)
+    {
+        return Mathf.RoundToInt(attack * (boss ? 1.15f : 1.05f));
     }
 
     /// <summary>적이 나에게 주는 피해. 방어력이 아무리 높아도 조금은 들어온다.</summary>
@@ -158,36 +173,51 @@ public static class GameBalance
     public const float PlayerBattleTilt = 75f;
     #endregion
 
-    #region 패링, 반격 (적의 차례에 타이밍 맞춰 누르기)
-    /// <summary>고리가 줄어드는 시간(초). 이 범위에서 매번 다르게 뽑아 박자를 외울 수 없게 한다.</summary>
-    public const float ParryRingTimeMin = 0.8f;
-    public const float ParryRingTimeMax = 1.35f;
+    #region 막기 (적의 차례에 타이밍 맞춰 누르기. 고리의 움직임은 ParryRing)
+    /// <summary>고리가 보통 빠르기로 줄어드는 시간(초). 이 범위에서 매번 다르게 뽑는다.</summary>
+    public const float ParryRingTimeMin = 0.75f;
+    public const float ParryRingTimeMax = 1.25f;
+    /// <summary>적의 레벨마다 고리가 이만큼 빨라지고, 이 배율에서 멈춘다.</summary>
+    public const float ParrySpeedPerLevel = 0.015f;
+    public const float ParrySpeedMax = 1.35f;
     /// <summary>보스의 고리는 이만큼 더 빨리 줄어든다.</summary>
-    public const float ParryBossSpeed = 1.15f;
-    /// <summary>공격이 닿기 이만큼 전부터 누르면 완벽한 패링 (피해 0, 반격 기회).</summary>
-    public const float ParryPerfectWindow = 0.09f;
+    public const float ParryBossSpeed = 1.1f;
+    /// <summary>아무리 빨라도 이보다 짧게 줄어들지 않는다(초).</summary>
+    public const float ParryRingTimeLeast = 0.6f;
+
+    /// <summary>멈칫하는 고리가 멈춰 있는 시간(초).</summary>
+    public const float ParryPauseMin = 0.18f;
+    public const float ParryPauseMax = 0.5f;
+    /// <summary>멈칫한 뒤나 갑자기 빨라진 뒤에, 겹칠 때까지 남는 시간(초). 이보다 짧으면 사람이 보고 누를 수 없다.</summary>
+    public const float ParryLastTime = 0.34f;
+
+    /// <summary>공격이 닿기 이만큼 전부터 누르면 완벽 막기 (피해 0).</summary>
+    public const float ParryPerfectWindow = 0.035f;
     /// <summary>공격이 닿기 이만큼 전부터 누르면 막기 (피해가 줄어든다). 이보다 일찍 누르면 실패.</summary>
-    public const float ParryGoodWindow = 0.24f;
-    /// <summary>공격이 닿은 뒤에도 이만큼은 늦게 눌러도 받아 준다.</summary>
-    public const float ParryLateGrace = 0.035f;
+    public const float ParryGoodWindow = 0.12f;
+    /// <summary>공격이 닿은 뒤에도 이만큼은 늦게 눌러도 완벽 막기로 받아 준다.</summary>
+    public const float ParryLateGrace = 0.015f;
     /// <summary>막기에 성공했을 때 받는 피해의 비율.</summary>
-    public const float ParryGoodDamageRatio = 0.5f;
+    public const float ParryGoodDamageRatio = 0.6f;
 
-    /// <summary>완벽한 패링 뒤, 반격 표시가 겹칠 때까지의 시간(초).</summary>
-    public const float CounterRingTime = 0.6f;
-    /// <summary>반격 표시가 겹치는 순간 앞뒤로 이만큼 안에 누르면 반격 성공.</summary>
-    public const float CounterWindow = 0.13f;
-    /// <summary>반격 피해 = 내 기본 공격 피해 x 이 값. 스킬은 쓰지 않는다.</summary>
-    public const float CounterDamageRatio = 0.6f;
+    /// <summary>돌맹의 철벽이 되받아치는 피해 = 내 기본 공격 피해 x 이 값.</summary>
+    public const float WallCounterRatio = 0.6f;
 
-    public static int ParryDamage(int damage, float ratio = ParryGoodDamageRatio)
+    public static float ParryRingTime(int level, bool boss, float roll)
     {
-        return Mathf.Max(1, Mathf.RoundToInt(damage * ratio));
+        float speed = Mathf.Min(ParrySpeedMax, 1f + ParrySpeedPerLevel * level) * (boss ? ParryBossSpeed : 1f);
+        return Mathf.Max(ParryRingTimeLeast, Mathf.Lerp(ParryRingTimeMin, ParryRingTimeMax, roll) / speed);
     }
 
-    public static int CounterDamage(int playerHit)
+    /// <summary>고리가 멈칫할 확률과 갑자기 빨라질 확률. 레벨 0 은 거의 그대로 줄어들고, 레벨이 오를수록 잘 속인다.</summary>
+    public static float ParryPauseChance(int level, bool boss)
     {
-        return Mathf.Max(1, Mathf.RoundToInt(playerHit * CounterDamageRatio));
+        return boss ? 0.4f : Mathf.Min(0.35f, 0.15f + 0.03f * level);
+    }
+
+    public static float ParryRushChance(int level, bool boss)
+    {
+        return boss ? 0.3f : Mathf.Min(0.3f, 0.04f * level);
     }
     #endregion
 
@@ -219,7 +249,11 @@ public static class GameBalance
     /// <summary>발견하고 나서 쫓기 시작할 때까지 움찔하는 시간(초).</summary>
     public const float EnemyAlertTime = 0.5f;
     /// <summary>플레이어가 시야에서 벗어난 뒤에도 쫓는 시간(초).</summary>
-    public const float EnemyChaseTime = 3f;
+    public const float EnemyChaseTime = 1.5f;
+    /// <summary>계속 보고 있어도 이만큼 쫓아가서 못 잡으면 지쳐서 포기한다(초).</summary>
+    public const float EnemyChaseLimit = 3.5f;
+    /// <summary>지쳐서 포기한 뒤 쉬는 시간(초). 이 동안은 눈앞에 있어도 쫓지 않는다.</summary>
+    public const float EnemyTiredTime = 3f;
     /// <summary>이만큼 멀어지면 바로 포기한다(칸).</summary>
     public const int EnemyLoseDistance = 9;
     /// <summary>놓친 뒤 두리번거리는 시간(초).</summary>
@@ -294,6 +328,7 @@ public static class GameBalance
     public const float LuckMoney = 1.5f;
     public const float LuckLoseRatio = 0.12f;
     public const float LuckHurtRatio = 0.25f;
+    public const float LuckHealRatio = 0.5f;
     public static readonly int[] LuckWeights = { 12, 30, 20, 18, 12, 8 };
 
     // 이벤트 칸의 선택지가 쓰는 값
@@ -302,7 +337,7 @@ public static class GameBalance
     /// <summary>이벤트에서 무언가를 살 때의 값.</summary>
     public const float EventPrice = 0.6f;
     public const float EventHurtRatio = 0.3f;
-    public const float EventHealRatio = 0.4f;
+    public const float EventHealRatio = 0.25f;
     public const float EventBetRatio = 0.2f;
     public const float EventBetWin = 0.45f;
     public const float EventBetPayout = 2.2f;
@@ -342,7 +377,7 @@ public static class GameBalance
     public const int QuestChest = 2;
     public const int QuestParry = 3;
     public const int QuestCoin = 4;
-    public const int QuestCounter = 5;
+    public const int QuestAmbush = 5;       // 예전에는 "반격" 이었다. 저장된 반격 퀘스트는 기습으로 바뀐다
     public const int QuestDanger = 6;
     public const int QuestLuck = 7;
     public const int QuestTypeCount = 8;
@@ -360,9 +395,9 @@ public static class GameBalance
         { 4, 6, QuestRewardMoney, 15 },           // 적 처치
         { 1, 1, QuestRewardMoney, 40 },           // 보스 처치
         { 2, 3, QuestRewardAttackSkill, 4 },      // 상자 열기
-        { 4, 6, QuestRewardHealSkill, 2 },        // 완벽한 패링
+        { 2, 3, QuestRewardHealSkill, 2 },        // 완벽 막기
         { 10, 16, QuestRewardMoney, 12 },         // 코인 줍기
-        { 3, 4, QuestRewardMoney, 15 },           // 반격 성공
+        { 2, 3, QuestRewardMoney, 15 },           // 기습
         { 4, 5, QuestRewardMoney, 20 },           // 위험도 도달
         { 2, 2, QuestRewardAttackSkill, 3 },      // 행운 칸 쓰기
     };
@@ -396,7 +431,7 @@ public static class GameBalance
 
     // 특성
     /// <summary>돌맹: 막기(조금 이른 패링)에 성공했을 때 받는 피해의 비율.</summary>
-    public const float StoneGuardRatio = 0.25f;
+    public const float StoneGuardRatio = 0.35f;
     /// <summary>날쌩이: 기습으로 시작한 전투의 첫 공격에 곱해지는 값.</summary>
     public const float SwiftAmbushMultiplier = 2f;
     /// <summary>날쌩이: 도망칠 때 잃는 돈이 이만큼 나뉜다.</summary>
@@ -439,7 +474,7 @@ public static class GameBalance
     }
 
     // 해금 조건 (맹그는 처음부터 쓸 수 있다)
-    public const int UnlockParries = 50;            // 돌맹: 완벽한 패링 (누적)
+    public const int UnlockParries = 25;            // 돌맹: 완벽한 패링 (누적)
     public const int UnlockAmbushes = 15;           // 날쌩이: 기습으로 시작한 전투 (누적)
     public const int UnlockMoney = 50000;           // 부자맨: 한 판에서 가진 돈
     public const int UnlockLuckJackpots = 3;        // 레이첼 모건: 행운 칸의 대박 (누적)
@@ -447,7 +482,7 @@ public static class GameBalance
     public const int UnlockClears = 1;              // 검은 맹그: 클리어
     #endregion
 
-    #region 콤보 (때리기·완벽한 패링·반격마다 +1. 그대로 맞으면 0. 전투가 끝나도 남고, 걸어 다니면 시간이 지나 사라진다)
+    #region 콤보 (때리기·완벽 막기·철벽의 반격마다 +1. 그대로 맞으면 0. 전투가 끝나도 남고, 걸어 다니면 시간이 지나 사라진다)
     public const int ComboMax = 10;
     /// <summary>콤보 1마다 내가 주는 피해가 이만큼 늘어난다.</summary>
     public const float ComboDamagePerStack = 0.05f;
@@ -532,7 +567,7 @@ public static class GameBalance
     public const float ReflectRatio = 0.25f;
     public const float DodgeChance = 0.35f;
     public const float GiantSlayerMultiplier = 2f;
-    public const float LifeStealRatio = 0.25f;
+    public const float LifeStealRatio = 0.15f;
     public const float TrinityBonus = 0.4f;
     public const int SaleDivisor = 2;
 

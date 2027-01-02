@@ -123,11 +123,30 @@ public static class Quests
             case GameBalance.QuestChest: return $"상자 {quest.target}개 열기";
             case GameBalance.QuestParry: return $"완벽 막기 {quest.target}번 하기";
             case GameBalance.QuestCoin: return $"코인 {quest.target}개 줍기";
-            case GameBalance.QuestCounter: return $"반격 {quest.target}번 하기";
+            case GameBalance.QuestAmbush: return $"기습 {quest.target}번 하기";
             case GameBalance.QuestDanger: return $"위험도 {quest.target}까지 올리기";
             case GameBalance.QuestLuck: return $"행운 칸 {quest.target}번 쓰기";
         }
         return "?";
+    }
+
+    /// <summary>어떻게 하는지 (퀘스트 창에서 우클릭했을 때).</summary>
+    public static string HowTo(QuestState quest)
+    {
+        if (IsDone(quest)) return "집의 퀘스트 게시판에서 E 를 누르면 보상을 받는다";
+
+        switch (quest.type)
+        {
+            case GameBalance.QuestKill: return "동굴에서 적과 부딪쳐 싸워 이긴다";
+            case GameBalance.QuestBoss: return "동굴에서 적을 잡다 보면 보스 칸이 나타난다\n그 위에서 E 를 누른다";
+            case GameBalance.QuestChest: return "동굴에 있는 상자 위에서 E 를 누른다";
+            case GameBalance.QuestParry: return "적의 차례에 고리가 딱 겹칠 때 누른다";
+            case GameBalance.QuestCoin: return "동굴 바닥의 코인을 밟는다";
+            case GameBalance.QuestAmbush: return "나를 못 본 적에게 먼저 부딪친다";
+            case GameBalance.QuestDanger: return "집에 가지 않고 동굴에서 적을 계속 잡는다";
+            case GameBalance.QuestLuck: return "동굴에 있는 행운 칸 위에서 E 를 누른다";
+        }
+        return "";
     }
 
     /// <summary>보상을 글자로. 예: "$120", "공격 스킬 +4"</summary>
@@ -146,7 +165,7 @@ public static class Quests
         return GameBalance.RewardMoney(GameManager.RewardUnit, quest.amount / 10f);
     }
 
-    /// <summary>끝낸 퀘스트의 보상을 모두 주고 새 퀘스트로 바꾼다. 받은 것을 한 줄씩 lines 에 적는다. 받은 퀘스트의 수를 돌려준다.</summary>
+    /// <summary>끝낸 퀘스트의 보상을 모두 주고 새 퀘스트로 바꾼다. 받은 것을 lines 에 적는다. 받은 퀘스트의 수를 돌려준다.</summary>
     public static int ClaimAll(RunData run, List<string> lines)
     {
         int claimed = 0;
@@ -156,7 +175,7 @@ public static class Quests
             QuestState quest = run.quests[i];
             if (!IsDone(quest)) continue;
 
-            lines.Add($"{Title(quest)}:  {RewardText(quest)}");
+            lines.Add(RewardText(quest));
             Give(run, quest);
             run.questsDone++;
             claimed++;
@@ -187,7 +206,7 @@ public static class Quests
     public static int AddSkill(RunData run, int skill, int count)
     {
         int before = run.skillCount[skill];
-        run.skillCount[skill] = Mathf.Min(Mathf.Max(before, GameManager.SkillLimit), before + count);
+        run.skillCount[skill] = Mathf.Min(Mathf.Max(before, GameManager.SkillLimit(skill)), before + count);
         return run.skillCount[skill] - before;
     }
 }

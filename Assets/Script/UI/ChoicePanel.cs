@@ -25,9 +25,6 @@ public class ChoicePanel : MonoBehaviour
     private const float Pad = 34f;
 
     private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
-    private static readonly Color Border = new Color(0.8f, 0.8f, 0.85f, 1f);
-    private static readonly Color RowFill = new Color(0.09f, 0.09f, 0.12f, 1f);
-    private static readonly Color RowPicked = new Color(0.2f, 0.17f, 0.08f, 1f);
 
     private RectTransform _box;
     private TextMeshProUGUI _title;
@@ -35,7 +32,6 @@ public class ChoicePanel : MonoBehaviour
     private TextMeshProUGUI _hint;
     private readonly Button[] _rows = new Button[MaxChoices];
     private readonly Image[] _rowBorders = new Image[MaxChoices];
-    private readonly Image[] _rowFills = new Image[MaxChoices];
     private readonly TextMeshProUGUI[] _rowTexts = new TextMeshProUGUI[MaxChoices];
 
     private string[] _choices;
@@ -75,7 +71,7 @@ public class ChoicePanel : MonoBehaviour
     private void Build()
     {
         RectTransform inside;
-        Image frame = UiKit.NewBox("Box", transform, Border, new Color(0.03f, 0.03f, 0.05f, 0.98f), UiKit.Dot, out inside);
+        Image frame = UiKit.NewFrame("Box", transform, UiArt.Instance.frame, Color.white, out inside);
         _box = frame.rectTransform;
         _box.anchorMin = _box.anchorMax = _box.pivot = new Vector2(0.5f, 0.5f);
         _box.sizeDelta = new Vector2(Width, Height);
@@ -95,7 +91,7 @@ public class ChoicePanel : MonoBehaviour
         for (int i = 0; i < MaxChoices; i++)
         {
             RectTransform rowInside;
-            Image border = UiKit.NewBox("Choice" + i, inside, Border, RowFill, UiKit.Dot, out rowInside);
+            Image border = UiKit.NewFrame("Choice" + i, inside, UiArt.Instance.frame, Color.white, out rowInside);
             border.raycastTarget = true;
 
             Button button = border.gameObject.AddComponent<Button>();
@@ -114,7 +110,6 @@ public class ChoicePanel : MonoBehaviour
 
             _rows[i] = button;
             _rowBorders[i] = border;
-            _rowFills[i] = rowInside.GetComponent<Image>();
             _rowTexts[i] = text;
         }
 
@@ -177,7 +172,6 @@ public class ChoicePanel : MonoBehaviour
         {
             bool picked = i == _selected;
             _rowBorders[i].color = picked ? Gold : new Color(0.45f, 0.45f, 0.5f, 1f);
-            _rowFills[i].color = picked ? RowPicked : RowFill;
             _rowTexts[i].color = picked ? Color.white : new Color(0.75f, 0.75f, 0.78f, 1f);
             _rowTexts[i].text = (picked ? "> " : "   ") + _choices[i];
         }

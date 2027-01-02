@@ -46,7 +46,7 @@ public class Boss : Enemy
     public int HealSelf()
     {
         int before = Health;
-        Health = Mathf.Min(MaxHealth, Health + Mathf.RoundToInt(MaxHealth * GameBalance.BossHealRatio));
+        Health = Mathf.Min(MaxHealth, Health + GameBalance.Vary(MaxHealth * GameBalance.BossHealRatio));
         healCount++;
         return Health - before;
     }

@@ -51,7 +51,7 @@ public enum Sfx
     Roulette = 27,
     /// <summary>대박</summary>
     Jackpot = 28,
-    /// <summary>꽝, 반격을 놓침</summary>
+    /// <summary>꽝</summary>
     Nothing = 29,
     /// <summary>돈을 잃음</summary>
     Lose = 30,

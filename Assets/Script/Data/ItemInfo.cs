@@ -53,7 +53,7 @@ public static class ItemInfo
             case HealthUp: return $"최대 체력이 {Percent(GameBalance.HealthUpBonus)}% 올라간다";
             case Quick: return $"도망칠 때 잃는 돈이 1/{GameBalance.RunDivisor}에서 1/{GameBalance.RunDivisorQuick}로 줄어든다";
             case ShieldSkin: return $"방어력이 {Percent(GameBalance.ShieldSkinDefence)}% 올라간다";
-            case Bag: return $"스킬을 {GameBalance.SkillLimitWithBag}개까지 들고 다닐 수 있다";
+            case Bag: return $"공격 스킬 {GameBalance.SkillLimitWithBag}개, 회복 스킬 {GameBalance.HealSkillLimitWithBag}개까지 들고 다닐 수 있다";
             case Bubble: return "전투마다 적의 첫 공격을 비눗방울이 막아 준다";
             case EagleEye: return "더 넓게 볼 수 있다";
             case Midas: return $"가진 돈이 많을수록 세게 때린다 (${GameBalance.MidasFullMoney:N0}이면 2배)";

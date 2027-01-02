@@ -171,9 +171,11 @@ public class GameManager : MonoBehaviour
         if (run.health > MaxHealth) run.health = MaxHealth;
     }
 
-    public static int SkillLimit
+    /// <summary>그 스킬을 몇 개까지 가질 수 있는지. 회복 스킬은 공격 스킬보다 적다.</summary>
+    public static int SkillLimit(int skill)
     {
-        get { return passive_Bag ? GameBalance.SkillLimitWithBag : GameBalance.SkillLimit; }
+        if (skill == GameBalance.SkillHeal) return passive_Bag ? GameBalance.HealSkillLimitWithBag : GameBalance.HealSkillLimit;
+        return passive_Bag ? GameBalance.SkillLimitWithBag : GameBalance.SkillLimit;
     }
 
     public static int RunDivisor
@@ -258,6 +260,14 @@ public class GameManager : MonoBehaviour
     public static void Heal(int amount)
     {
         Run.health = Mathf.Min(MaxHealth, Run.health + Mathf.Max(0, amount));
+    }
+
+    /// <summary>최대 체력의 ratio 만큼 회복한다 (다른 회복처럼 조금씩 다르게 찬다). 실제로 찬 양을 돌려준다.</summary>
+    public static int HealByRatio(float ratio)
+    {
+        int before = Run.health;
+        Heal(GameBalance.Vary(MaxHealth * ratio));
+        return Run.health - before;
     }
     #endregion
 

@@ -8,7 +8,9 @@
 #   python Tools/balance_sim.py VERBOSE=1        한 판의 진행 과정 출력
 #   python Tools/balance_sim.py TABLE=1          단계별 수치표
 #   python Tools/balance_sim.py GACHA_GROW=1.4   class B 의 값을 바꿔서 실험
-#   python Tools/balance_sim.py PERFECT=0 GUARD=0 패링을 전혀 못 하는 플레이어 (PERFECT/GUARD/COUNTER/CAUGHT 는 플레이어의 솜씨)
+#   python Tools/balance_sim.py WHO=1            처음 하는 사람 / 보통 / 잘하는 사람이 각각 몇 판이나 깨는지 (난이도는 이것으로 본다)
+#   python Tools/balance_sim.py NOVICE=1 PERFECT=0.1 GUARD=0.2   처음 하는 사람: 강화를 아무거나 사고, 위험해도 싸운다
+#   python Tools/balance_sim.py PERFECT=0 GUARD=0 막기를 전혀 못 하는 플레이어 (PERFECT/GUARD/CAUGHT 는 플레이어의 솜씨)
 #   python Tools/balance_sim.py TILES=0 QUESTS=0 특수 칸(상자·행운·이벤트)을 쓰지 않고 의뢰 보상도 받지 않는 플레이어
 #   python Tools/balance_sim.py CHAR=5           캐릭터 바꾸기 (0 맹그, 1 돌맹, 2 날쌩이, 3 부자맨, 4 레이첼 모건, 5 파괴하는 자, 6 검은 맹그)
 #   python Tools/balance_sim.py CHARS=1          캐릭터 일곱을 차례로 돌려 표로 비교
@@ -26,27 +28,29 @@ class B:  # GameBalance.cs / 데이터 에셋과 같은 값이어야 한다
     UP_BASE, UP_GROW, UP_MAX = [10, 10, 20, 10, 15], [1.24, 1.24, 1.5, 1.24, 1.24], [60, 60, 30, 60, 60]
     ATK_PER, HP_PER, DEF_PER, MV_PER = 2, 10, 1, 1
     E_HP, E_HP_PER = 10, 6.5
-    E_ATK, E_ATK_PER = 5, 2.4
+    E_ATK, E_ATK_PER = 5, 2.8
     E_DEF, E_DEF_PER = 0, 0.75
     E_MONEY, E_MONEY_GROW = 10, 1.22
     BO_HP, BO_HP_PER = 26, 9.5
-    BO_ATK, BO_ATK_PER = 7, 2.8
+    BO_ATK, BO_ATK_PER = 7, 3.3
     BO_DEF, BO_DEF_PER = 2, 0.75
     BO_MONEY_MUL = 8
     BO_HEALS, BO_HEAL_RATIO = 2, 0.15
-    SK_ATK0, SK_HEAL0, SK_LIMIT, SK_LIMIT_BAG = 10, 3, 14, 24
-    HEAL_RATIO, POTION_RATIO = 0.4, 0.5
+    SK_ATK0, SK_HEAL0, SK_LIMIT, SK_LIMIT_BAG = 10, 2, 14, 24
+    HEAL_LIMIT, HEAL_LIMIT_BAG = 5, 8     # 회복 스킬은 따로 센다
+    HEAL_RATIO, POTION_RATIO = 0.25, 0.35
+    WOBBLE = 0.1                            # 모든 피해와 회복이 이만큼 위아래로 흔들린다
+    E_POWER, BO_POWER = 1.05, 1.15          # 적의 공격 세기 = 공격력 x 이 값
     COIN_RATIO = 0.08
     RUN_DIV = 3
     GACHA_BASE, GACHA_GROW = 60, 1.48
-    ATKSK_RATIO, HEALSK_RATIO, POTION_PRICE = 0.06, 0.12, 0.8
+    ATKSK_RATIO, HEALSK_RATIO, POTION_PRICE = 0.06, 0.3, 1.0
     # 아이템
     DAGGER, FATE, CRIT_P, CRIT_M, HPUP, SHIELD = 0.15, 0.2, 0.25, 2.0, 0.2, 0.15
-    MIDAS_FULL, POISON_P, POISON_M, REFLECT, DODGE, GIANT, STEAL, TRINITY = 100000, 0.4, 0.5, 0.25, 0.35, 2.0, 0.25, 0.4
-    # 패링·반격 (GameBalance 의 "패링, 반격")
-    PARRY_GOOD_RATIO, COUNTER_RATIO = 0.5, 0.6
-    PARRY_RING = (0.8 + 1.35) / 2.0   # 고리가 줄어드는 시간의 평균(초). 전투 속도와 상관없다
-    PARRY_BOSS_SPEED, COUNTER_RING = 1.15, 0.6
+    MIDAS_FULL, POISON_P, POISON_M, REFLECT, DODGE, GIANT, STEAL, TRINITY = 100000, 0.4, 0.5, 0.25, 0.35, 2.0, 0.15, 0.4
+    # 막기 (GameBalance 의 "막기"). COUNTER_RATIO 는 돌맹의 철벽이 되받아치는 피해
+    PARRY_GOOD_RATIO, COUNTER_RATIO = 0.6, 0.6
+    PARRY_RING = 1.25                 # 고리가 줄어드는 시간의 평균(초). 전투 속도와 상관없다
     # 위험도 (GameBalance 의 "위험도")
     DANGER_MAX, DANGER_PTS, DANGER_PTS_BOSS = 5, 1, 2
     DANGER_STAT, DANGER_REWARD = 0.1, 0.15
@@ -54,16 +58,16 @@ class B:  # GameBalance.cs / 데이터 에셋과 같은 값이어야 한다
     TILE_MAX, TILE_INTERVAL = [4, 2, 2], 50.0
     BOSS_DANGER, BOSS_DELAY, BOSS_LIFE, BOSS_INTERVAL = 2, 6.0, 60.0, 45.0
     CHEST_W, CHEST_MONEY, CHEST_JACKPOT, CHEST_ATK, CHEST_HEAL = [55, 10, 20, 15], 1.1, 3.0, 3, 1
-    LUCK_W, LUCK_JACKPOT, LUCK_MONEY, LUCK_LOSE, LUCK_HURT = [12, 30, 20, 18, 12, 8], 4.0, 1.5, 0.12, 0.25
-    EV_SMALL, EV_BIG, EV_PRICE, EV_HURT, EV_HEAL = 1.0, 2.5, 0.6, 0.3, 0.4
+    LUCK_W, LUCK_JACKPOT, LUCK_MONEY, LUCK_LOSE, LUCK_HURT, LUCK_HEAL = [12, 30, 20, 18, 12, 8], 4.0, 1.5, 0.12, 0.25, 0.5
+    EV_SMALL, EV_BIG, EV_PRICE, EV_HURT, EV_HEAL = 1.0, 2.5, 0.6, 0.3, 0.25
     EV_BET, EV_BET_WIN, EV_BET_PAY, EV_STEAL, EV_ATKSK, EV_HEALSK = 0.2, 0.45, 2.2, 0.6, 2, 1
     # 의뢰 (GameBalance 의 "의뢰"): 목표 최소, 최대, 보상 종류(0 돈, 1 공격 스킬, 2 회복 스킬), 양(돈은 적 보상의 배수 x10)
-    QUEST_TABLE = [(4, 6, 0, 15), (1, 1, 0, 40), (2, 3, 1, 4), (4, 6, 2, 2), (10, 16, 0, 12), (3, 4, 0, 15), (4, 5, 0, 20), (2, 2, 1, 3)]
+    QUEST_TABLE = [(4, 6, 0, 15), (1, 1, 0, 40), (2, 3, 1, 4), (4, 6, 2, 2), (10, 16, 0, 12), (2, 3, 0, 15), (4, 5, 0, 20), (2, 2, 1, 3)]
     QUEST_BOARD = 3
     # 캐릭터 (GameBalance 의 "캐릭터"). 순서는 NAMES_CH 와 같다
     CH_ATK, CH_HP = [1, 0.8, 1, 0.9, 1, 1.3, 1.2], [1, 1.3, 0.8, 1, 1, 1, 0.7]
     CH_DEF, CH_MV = [0, 2, 0, 0, 0, -2, 0], [0, 0, 0, 1, 0, 0, 0]
-    STONE_GUARD, SWIFT_AMBUSH, SWIFT_RUN, RICH_COIN = 0.25, 2.0, 2, 1.5
+    STONE_GUARD, SWIFT_AMBUSH, SWIFT_RUN, RICH_COIN = 0.35, 2.0, 2, 1.5
     LUCKY_BAD, LUCKY_CHEST, BREAKER_LOW, DARK_MAX, DARK_KEEP = 0.5, 2, 0.5, 15, 0.5
     # 콤보 (GameBalance 의 "콤보")
     COMBO_MAX, COMBO_STACK, COMBO_TIME = 10, 0.05, 20.0
@@ -79,9 +83,12 @@ class B:  # GameBalance.cs / 데이터 에셋과 같은 값이어야 한다
 
 SPEED = 1.0       # 전투 속도 옵션
 # 플레이어의 솜씨 (게임 수치가 아니다)
-PERFECT = 0.3     # 적의 공격 중 완벽하게 패링하는 비율 (피해 0 + 반격 기회)
-GUARD = 0.4       # 조금 일러서 절반만 막는 비율. 나머지는 그대로 맞는다
-COUNTER = 0.7     # 완벽한 패링 뒤 반격을 성공시키는 비율
+PERFECT = 0.25    # 적의 공격 중 완벽하게 막는 비율 (피해 0)
+GUARD = 0.25      # 조금 일러서 덜 아프게 막는 비율. 나머지는 그대로 맞는다
+NOVICE = 0        # 1: 처음 하는 사람. 얼마나 아플지 몰라서 위험해도 싸우고, 강화를 아무거나 산다
+SLIP = 0.1        # 다음 공격에 쓰러질 수 있는데도 알아채지 못하고 계속 싸우는 비율
+# WHO=1 로 비교하는 사람들: (이름, 완벽, 막기, 들키는 비율, 처음 하는 사람인지, 위험을 못 알아채는 비율)
+PLAYERS = [("처음, 무리한다", 0.10, 0.20, 0.5, 1, 0.6), ("처음, 조심한다", 0.10, 0.20, 0.5, 0, 0.35), ("몇 판 해 본 사람", 0.25, 0.25, 0.3, 0, 0.12), ("잘하는 사람", 0.50, 0.20, 0.15, 0, 0.04)]
 CAUGHT = 0.3      # 적에게 들켜서 전투가 시작되는 비율 (적이 먼저 공격한다)
 TRUST = 0.5       # 강화를 고르거나 싸울지 정할 때 자기 패링 솜씨를 얼마나 믿는지 (0: 전혀 안 믿고 다 맞는다고 본다)
 ITEMS = 1         # 0: 뽑기를 하지 않는 플레이어
@@ -125,7 +132,10 @@ def pick(weights, rng):
         if left < 0: return i
     return len(weights) - 1
 def p_hit(atk, df): return max(max(2, round(atk * 0.15)), atk - df)
-def e_power(atk, roll, boss): return round(atk * (0.8 + roll * ((0.7 if boss else 0.5))))
+def e_power(atk, boss): return round(atk * (B.BO_POWER if boss else B.E_POWER))
+# 값을 위아래로 흔든다. 소수점 아래는 확률로 올리거나 버린다 (작은 값도 평균이 그대로이게)
+def vary(amount, rng): return max(1, int(amount * (1 + B.WOBBLE * (rng.random() * 2 - 1)) + rng.random()))
+def most(amount): return int(math.ceil(amount * (1 + B.WOBBLE)))
 def e_hit(power, df, boss): return max(max(1, round(power * (0.15 if boss else 0.1))), power - df)
 def coin_value(mv, L, who=MENG):
     value = mv * max(1, round(e_money(L) * B.COIN_RATIO))
@@ -175,7 +185,8 @@ class P:
             else: s.add_skill(q[3] - 1, q[4])
             s.quests.remove(q); s.quests_done += 1
         s.fill_quests(rng)
-    def add_skill(s, i, n): s.sk[i] = min(s.limit, s.sk[i] + n) if s.sk[i] < s.limit else s.sk[i]
+    def limit_of(s, i): return s.limit if i == 0 else (B.HEAL_LIMIT_BAG if s.has(6) else B.HEAL_LIMIT)
+    def add_skill(s, i, n): s.sk[i] = min(s.limit_of(i), s.sk[i] + n) if s.sk[i] < s.limit_of(i) else s.sk[i]
     def unit(s): return s.mv * e_money(s.L)      # 지금 단계의 일반 적 한 마리가 주는 돈
     def has(s, i): return i in s.eq
     def bonus(s, kind):
@@ -200,7 +211,7 @@ class P:
     def skill_price(s, i):
         if s.has(19): return 0
         em = e_money(s.L)
-        return s.disc(max(1, round(em * B.ATKSK_RATIO)) if i == 0 else max(2, round(em * B.HEALSK_RATIO)))
+        return s.disc(max(1, round(em * B.ATKSK_RATIO)) if i == 0 else max(3, round(em * B.HEALSK_RATIO)))
     def potion_price(s): return 0 if s.has(19) else s.disc(max(5, round(e_money(s.L) * B.POTION_PRICE)))
     def price(s, i): return s.disc(up_price(s.lv[i], i))
 
@@ -224,7 +235,7 @@ def expect(p, L, boss, lv=None, dg=0):
     hp = (b_hp(L, dg) if boss else e_hp(L, dg)); eatk = (b_atk(L, dg) if boss else e_atk(L, dg))
     if boss: hp = hp * (1 + B.BO_HEALS * B.BO_HEAL_RATIO)
     hits = math.ceil(hp / avg_hit(p, lv, L, boss))
-    dmg = sum(e_hit(e_power(eatk, r / 10.0, boss), df, boss) for r in range(11)) / 11.0
+    dmg = e_hit(e_power(eatk, boss), df, boss)
     if p.has(13): dmg *= 1 - B.DODGE
     if p.has(10): dmg *= 1 - B.POISON_P * (1 - B.POISON_M)
     dmg *= 1 - TRUST * (PERFECT + GUARD * (1 - guard_ratio(p)))
@@ -254,11 +265,12 @@ def fight(p, boss, rng, dg=0, first=None):
     atk, myhp, mydf = p.stats(); unit = p.unit()
     bt = T_UI
     fixed = [0.0]    # 전투 속도와 상관없이 걸리는 시간 (패링·반격 고리)
-    ring = B.PARRY_RING / (B.PARRY_BOSS_SPEED if boss else 1.0)
+    ring = B.PARRY_RING
     enemy_first = (rng.random() < CAUGHT) if first is None else first
     ambush = p.who == SWIFT and first is None and not enemy_first      # 날쌩이: 기습으로 시작한 전투의 첫 공격
     weak = wall = False; frenzy = 0                                    # 밀치기, 철벽, 폭주(남은 내 차례)
-    maxhit = e_hit(e_power(eatk, 1.0, boss), mydf, boss)
+    maxhit = most(e_hit(e_power(eatk, boss), mydf, boss))
+    if ambush or (first is None and not enemy_first): p.report(5)
     def done(result):
         p.t += T_INTRO + fixed[0] + bt / SPEED; p.bt += T_INTRO + fixed[0] + bt / SPEED
         p.combo_left = B.COMBO_TIME
@@ -289,6 +301,12 @@ def fight(p, boss, rng, dg=0, first=None):
     def price_of(slot): return max(1, round(unit * (B.TOSS_COST if slot == 0 else B.BOMB_COST))) if p.who == RICH else 0
     # 무엇을 할지: 'attack', 0·1(커맨드), 'heal', 'run'
     def choose():
+        if NOVICE:      # 얼마나 아플지 모른다. 체력이 꽤 줄면 회복하고, 바닥이 보이면 가끔 도망친다
+            usable = [i for i in (0, 1) if p.can_command(i) and p.money >= price_of(i)]
+            if p.hp < myhp * 0.45 and p.sk[1] > 0: return 'heal'
+            if p.hp < myhp * 0.25 and rng.random() >= SLIP: return 'run'
+            if usable and rng.random() < 0.6: return usable[-1]
+            return 'attack' if p.sk[0] > 0 else (usable[0] if usable else 'run')
         bonus = B.SWIFT_AMBUSH if ambush else 1.0
         usable = [i for i in (0, 1) if p.can_command(i) and p.money >= price_of(i)]
         hitters = [i for i in usable if command_of(p.who, i)]
@@ -301,7 +319,7 @@ def fight(p, boss, rng, dg=0, first=None):
             scale = scale_of(left, angry > 0) * bonus
             if strike(scale * worst, ignore, health=health) * n >= hp: return i
             options.append((1 + turns(hp - strike(scale * mult, ignore, health=health) * n, left, angry - 1), i, health))
-        if p.hp <= maxhit and not (bubble or demigod):      # 다음 공격에 쓰러질 수 있다
+        if p.hp <= maxhit and not (bubble or demigod) and rng.random() >= SLIP:      # 다음 공격에 쓰러질 수 있다
             if p.who == STONE and 1 in usable: return 1
             # 회복해도 한 방에 쓰러질 체력이면 회복하지 않고 도망친다 (위험도가 오른 적은 세게 때린다)
             if p.sk[1] > 0 and p.hp < myhp * 0.9 and min(myhp, p.hp + round(myhp * B.HEAL_RATIO)) > maxhit: return 'heal'
@@ -320,7 +338,7 @@ def fight(p, boss, rng, dg=0, first=None):
             bt += T_INPUT
             act = choose()
             if act == 'heal':
-                p.sk[1] -= 1; p.hp = min(myhp, p.hp + round(myhp * B.HEAL_RATIO)); bt += 1.7
+                p.sk[1] -= 1; p.hp = min(myhp, p.hp + vary(myhp * B.HEAL_RATIO, rng)); bt += 1.7
             elif act == 'run':
                 p.money -= p.money // p.run_div; p.ranaway += 1; bt += T_RUN
                 return done('run')
@@ -339,7 +357,8 @@ def fight(p, boss, rng, dg=0, first=None):
                     elif p.who == BREAKER: frenzy = B.FRENZY_N
                     elif p.who == DARK and act == 0: steal += B.DARK_HEAL
                 crit = p.has(2) and rng.random() < B.CRIT_P
-                dmg = strike(mult * scale_of(p.combo, frenzy > 0) * (B.SWIFT_AMBUSH if ambush else 1.0), ignore, crit) * n
+                dmg = strike(mult * scale_of(p.combo, frenzy > 0) * (B.SWIFT_AMBUSH if ambush else 1.0), ignore, crit)
+                dmg = sum(vary(dmg, rng) for _ in range(n))
                 ambush = False
                 if act == 'attack': p.add_combo()
                 hp -= dmg; bt += 0.53 + 0.1 + 0.9 + 0.27 * (n - 1)      # 점프 → 충격이 닿음 → 결과
@@ -352,11 +371,11 @@ def fight(p, boss, rng, dg=0, first=None):
                 bt += 0.5
       # 적 차례
       if boss and hp < maxhp / 3 and heals < B.BO_HEALS:
-          heals += 1; hp = min(maxhp, hp + round(maxhp * B.BO_HEAL_RATIO)); bt += 2.4; frenzy = max(0, frenzy - 1); continue
+          heals += 1; hp = min(maxhp, hp + vary(maxhp * B.BO_HEAL_RATIO, rng)); bt += 2.4; frenzy = max(0, frenzy - 1); continue
       fixed[0] += ring
       weakened, walled = weak, wall; weak = wall = False
-      def counter():      # 반격 (완벽한 패링 뒤, 철벽)
-          d = max(1, round(max(1, round(p_hit(attack_now(p.hp), edf) * B.COUNTER_RATIO)) * scale_of(p.combo, frenzy > 0)))
+      def counter():      # 철벽이 되받아친다
+          d = vary(max(1, round(p_hit(attack_now(p.hp), edf) * B.COUNTER_RATIO)) * scale_of(p.combo, frenzy > 0), rng)
           p.add_combo()
           return d
       if walled:
@@ -367,23 +386,14 @@ def fight(p, boss, rng, dg=0, first=None):
           bt += 1.3 + 0.45; continue
       if p.has(13) and rng.random() < B.DODGE: bt += 1.5 + 0.45; frenzy = max(0, frenzy - 1); continue
       if bubble: bubble = False; bt += 2.0 + 0.45; frenzy = max(0, frenzy - 1); continue
-      dmg = e_hit(e_power(eatk, rng.random(), boss), mydf, boss)
+      dmg = vary(e_hit(e_power(eatk, boss), mydf, boss), rng)
       if p.has(10) and rng.random() < B.POISON_P: dmg = max(1, round(dmg * B.POISON_M))
       if weakened: dmg = max(1, round(dmg * B.SHOVE_WEAK))
       roll = rng.random()
       if roll < PERFECT:
-          # 완벽한 패링: 피해 없음. 반격 기회
-          fixed[0] += B.COUNTER_RING; bt += 0.4
+          # 완벽하게 막았다: 피해 없음, 콤보 +1
           p.report(3); p.add_combo()
-          if rng.random() < COUNTER:
-              p.report(5)
-              hp -= counter(); bt += 0.08
-              if hp <= 0:
-                  win(); bt += 0.4 + T_WIN
-                  return done('win')
-              bt += 1.3
-          else: bt += 1.0
-          bt += 0.45; frenzy = max(0, frenzy - 1)
+          bt += 1.3 + 0.45; frenzy = max(0, frenzy - 1)
           continue
       if roll < PERFECT + GUARD: dmg = max(1, round(dmg * guard_ratio(p)))
       elif frenzy <= 0: p.break_combo()       # 그대로 맞으면 콤보가 끊긴다 (폭주 중에는 남는다)
@@ -425,7 +435,7 @@ T_TILE_WALK = 5.0
 def use_tile(p, kind, rng, dg):
     unit = p.unit(); scale = d_reward(dg); before = p.money
     t, ddg, fight_first = T_TILE_WALK, 0, None
-    def heal(ratio): p.hp = min(p.maxhp, p.hp + round(p.maxhp * ratio))
+    def heal(ratio): p.hp = min(p.maxhp, p.hp + vary(p.maxhp * ratio, rng))
     def hurt(ratio): p.hp = max(1, p.hp - round(p.maxhp * ratio))
     if kind == 0:
         t += 0.8; p.report(2)
@@ -441,7 +451,7 @@ def use_tile(p, kind, rng, dg):
         if k == 2 and p.hp >= p.maxhp: k = 1
         if k == 0: p.money += max(1, round(unit * B.LUCK_JACKPOT * scale))
         elif k == 1: p.money += max(1, round(unit * B.LUCK_MONEY * scale))
-        elif k == 2: p.hp = p.maxhp
+        elif k == 2: heal(B.LUCK_HEAL)
         elif k == 4: p.money -= round(p.money * B.LUCK_LOSE)
         elif k == 5: hurt(B.LUCK_HURT)
     else:
@@ -480,10 +490,29 @@ def equip(p):
 def shop(p, rng):
     L = p.L
     for i in (0, 1):
-        lim = p.limit if i == 0 else p.limit
+        lim = p.limit_of(i)
         while p.sk[i] < lim and p.money >= p.skill_price(i): p.money -= p.skill_price(i); p.sk[i] += 1; p.spent += p.skill_price(i)
     while p.hp < p.maxhp * 0.7 and p.money >= p.potion_price():
         p.money -= p.potion_price(); p.hp = min(p.maxhp, p.hp + round(p.maxhp * B.POTION_RATIO))
+    if NOVICE:          # 살 수 있는 것 중 아무거나 산다
+        for _ in range(300):
+            can = [i for i in range(5) if p.lv[i] < B.UP_MAX[i] and p.money >= p.price(i)]
+            if ITEMS and len(p.owned) < 20 and p.disc(gacha_price(p.draws)) <= p.money: can.append(5)
+            if not can or rng.random() < 0.1: break
+            i = rng.choice(can)
+            if i == 5:
+                p.money -= p.disc(gacha_price(p.draws)); p.draws += 1
+                left = [k for k in range(20) if k not in p.owned]
+                got = rng.choices(left, weights=[WEIGHT[k] for k in left])[0]
+                p.owned.append(got)
+                if got == 1: p.fate = rng.randrange(3)
+                equip(p); p.hp = min(p.hp, p.maxhp)
+                continue
+            before = p.maxhp
+            p.money -= p.price(i); p.lv[i] += 1
+            if i == 1: p.hp = min(p.maxhp, p.hp + p.maxhp - before)
+        p.t += 25
+        return
     for _ in range(300):
         reward = e_money(L) * p.mv
         if p.money + reward * 10 >= B.GOAL: break
@@ -565,10 +594,20 @@ def run(seed=1):
                     if r == 'dead': return p, log, False
                     if r == 'win': pts += 1
                     continue
+            if NOVICE:      # 체력이 많이 줄거나 스킬이 떨어져야 집에 간다
+                if p.hp < p.maxhp * 0.35 and p.sk[1] == 0 or p.sk[0] < 2: break
+                big = BOSS and boss_left > 0 and rng.random() < 0.6
+                r = fight(p, big, rng, dg, False if big else None)
+                if big: boss_left = 0.0; boss_timer = B.BOSS_INTERVAL
+                if r == 'win': pts += B.DANGER_PTS_BOSS if big else 1
+                if r == 'dead': return p, log, False
+                fought = True
+                walk(T_WALK * 1.5)
+                continue
             hits, d = expect(p, L, False, dg=dg)
             bh, bd = expect(p, L, True, dg=dg)
             # 한 방에 죽을 수 있는 체력이면 싸우지 않고 집으로 간다 (들키면 적이 먼저 때리므로 회복 스킬이 있어도 위험하다)
-            if p.hp <= e_hit(e_power(e_atk(L, dg), 1.0, False), p.df, False) and (p.sk[1] == 0 or CAUGHT > 0): break
+            if p.hp <= most(e_hit(e_power(e_atk(L, dg), False), p.df, False)) and (p.sk[1] == 0 or CAUGHT > 0): break
             # 보스 칸: 남은 스킬로 잡을 수 있고, 지금 체력과 회복 스킬로 버틸 수 있을 때만 도전한다
             boss_ok = p.sk[0] >= bh + 1 and bh <= p.limit - 3 and (bh - 1) * bd < (p.hp + min(p.sk[1], 3) * B.HEAL_RATIO * p.maxhp) * BOSS_MARGIN
             if BOSS and boss_left > 0 and boss_ok:
@@ -598,18 +637,26 @@ def simulate(who, n):
     CHAR = who; DEATHS['boss'] = DEATHS['common'] = 0; res = []
     for seed in range(1, n + 1):
         p, log, ok = run(seed)
-        res.append((ok, p.t / 60, p.kills, p.bkills, p.trips, p.lv, p.deaths, p.ranaway, len(p.owned), p.bt / 60, p.tiles_used, p.quests_done, p.tile_money, p.quest_money, p.commands, p.combo_sum / max(1.0, float(p.attacks))))
+        res.append((ok, p.t / 60, p.kills, p.bkills, p.trips, p.lv, p.deaths, p.ranaway, len(p.owned), p.bt / 60, p.tiles_used, p.quests_done, p.tile_money, p.quest_money, p.commands, p.combo_sum / max(1.0, float(p.attacks)), max([m for _, m, *_ in log] + [p.money])))
     return res, dict(DEATHS)
 
 if __name__ == '__main__':
-    real = ('SPEED', 'MV_PAYBACK', 'PERFECT', 'GUARD', 'COUNTER', 'CAUGHT', 'TRUST', 'TILES', 'T_WALK', 'COIN_PICK', 'BOSS_MARGIN', 'PLAN_COMBO')
-    whole = ('ITEMS', 'BOSS', 'HITS', 'VERBOSE', 'TABLE', 'CAUTIOUS', 'N', 'QUESTS', 'CHAR', 'CHARS', 'COMBO', 'COMMANDS', 'MASTERY')
+    real = ('SPEED', 'MV_PAYBACK', 'PERFECT', 'GUARD', 'CAUGHT', 'SLIP', 'TRUST', 'TILES', 'T_WALK', 'COIN_PICK', 'BOSS_MARGIN', 'PLAN_COMBO')
+    whole = ('ITEMS', 'BOSS', 'HITS', 'VERBOSE', 'TABLE', 'CAUTIOUS', 'N', 'QUESTS', 'CHAR', 'CHARS', 'WHO', 'NOVICE', 'COMBO', 'COMMANDS', 'MASTERY')
     for a in sys.argv[1:]:
         k, v = a.split('=')
         if k in real: globals()[k] = float(v)
         elif k in whole: globals()[k] = int(v)
         else: setattr(B, k, eval(v))
     N = globals().get('N', 40)
+    if globals().get('WHO'):
+        print("사람마다 %d판: 깬 판 | 깬 시간(분) 중간 | 죽은 곳 | 죽은 때(분) 중간 | 그때까지 가장 많이 가진 돈 중간" % N)
+        for name, PERFECT, GUARD, CAUGHT, NOVICE, SLIP in PLAYERS:
+            res, dead = simulate(CHAR, N)
+            oks = sorted(r[1] for r in res if r[0]); ends = sorted(r[1] for r in res if r[6]); rich = sorted(r[16] for r in res if not r[0]) or [0]
+            print("  %-9s %5.1f%% | %4.0f | 보스 %d, 일반 %d, 시간 초과 %d | %4.1f | $%d" % (name, 100.0 * len(oks) / N, oks[len(oks) // 2] if oks else 0,
+                dead['boss'], dead['common'], N - len(oks) - dead['boss'] - dead['common'], ends[len(ends) // 2] if ends else 0, rich[len(rich) // 2]))
+        sys.exit()
     if globals().get('CHARS'):
         print("캐릭터마다 %d판: 시간(분) 평균 / 중간 | 전투 + 보스 | 왕복 | 커맨드 | 때릴 때의 콤보 | 도망 | 죽은 판" % N)
         for who in range(len(NAMES_CH)):

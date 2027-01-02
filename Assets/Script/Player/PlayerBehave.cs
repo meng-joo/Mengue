@@ -576,7 +576,11 @@ public class PlayerBehave : MonoBehaviour
         _battleEnemy = enemy;
         _enemyFirst = how == Encounter.Caught || (how == Encounter.Natural && enemy.IsAware);
         _challenge = how == Encounter.Challenge;
-        if (!_enemyFirst && !_challenge) Profile.ReportAmbush();       // 기습으로 시작한 전투 (날쌩이의 해금 조건)
+        if (!_enemyFirst && !_challenge)
+        {
+            Profile.ReportAmbush();       // 기습으로 시작한 전투 (날쌩이의 해금 조건)
+            Quests.Report(GameBalance.QuestAmbush);
+        }
         _setting.StopCoinSpawn();
         _setting.ShowEnemySights(false);
         _prompt.SetVisible(false);

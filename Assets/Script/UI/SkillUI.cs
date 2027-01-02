@@ -463,7 +463,7 @@ public class SkillUI : MonoBehaviour
         float size = enemy.IsBoss ? 2f : 1f;
         Color mine = PlayerBehave.ThemeColor;
 
-        // 피해 계산: 기본 피해 → 강강약약 → 치명타 → 커맨드·콤보·폭주·기습의 배율 → 미다스
+        // 피해 계산: 기본 피해 → 강강약약 → 치명타 → 커맨드·콤보·폭주·기습의 배율 → 한 대마다 ±10% → 미다스
         int damage = GameBalance.PlayerHit(GameManager.AttackNow, plan.ignoreDefence ? 0 : enemy.Defence);
         bool giantSlayer = GameManager.passive_David && GameManager.MaxHealth < enemy.MaxHealth;
         if (giantSlayer) damage = Mathf.RoundToInt(damage * GameBalance.GiantSlayerMultiplier);
@@ -477,7 +477,7 @@ public class SkillUI : MonoBehaviour
         float scale = plan.multiplier * Combo.Scale;
         if (_frenzyTurns > 0) scale *= 1f + GameBalance.FrenzyBonus;
         if (ambush) scale *= GameBalance.SwiftAmbushMultiplier;
-        damage = Mathf.Max(1, Mathf.RoundToInt(damage * scale));
+        float power = damage * scale;
 
         bool big = critical || plan.heavy;
 
@@ -531,6 +531,7 @@ public class SkillUI : MonoBehaviour
                 await Waits.Seconds(0.07f, stop);
             }
 
+            damage = GameBalance.Vary(power);
             int midas = GameManager.passive_Midas ? Mathf.RoundToInt(damage * GameBalance.MidasRatio(run.money)) : 0;
             enemy.Health -= damage + midas;
             dealt += damage;
@@ -591,7 +592,7 @@ public class SkillUI : MonoBehaviour
         if (healRatio > 0f)
         {
             int before = run.health;
-            GameManager.Heal(Mathf.Max(1, Mathf.RoundToInt((dealt + midasDealt) * healRatio)));
+            GameManager.Heal(GameBalance.Vary((dealt + midasDealt) * healRatio));
             int healed = run.health - before;
 
             if (healed > 0)
@@ -645,7 +646,6 @@ public class SkillUI : MonoBehaviour
 
     private async UniTaskVoid PlayerHeal(CancellationToken stop)
     {
-        RunData run = GameManager.Run;
         PlayerBehave player = PlayerBehave.instance;
         BattleCamera cam = player._battleCamera;
 
@@ -654,9 +654,7 @@ public class SkillUI : MonoBehaviour
         player.PlayHeal();
         SoundClips.Play(Sfx.Heal);
 
-        int before = run.health;
-        GameManager.Heal(Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.HealSkillRatio));
-        int healed = run.health - before;
+        int healed = GameManager.HealByRatio(GameBalance.HealSkillRatio);
         OtherWriteText($"체력을 {healed}회복 하였습니다. ");
         FloatingText.Spawn(player.Actor.BasePosition + Vector3.up * 0.6f + cam.ViewRight * 1.3f, "+" + healed, _healColor, 6.5f, 0.35f, 1.1f);
         _stateUI.UpdateStateText();
@@ -824,15 +822,14 @@ public class SkillUI : MonoBehaviour
         }
 
         // 준비: 뒤로 물러나 힘을 모은다. 고리가 겹치는 순간에 공격이 닿는다
-        float ringTime = Random.Range(GameBalance.ParryRingTimeMin, GameBalance.ParryRingTimeMax);
-        if (isBoss) ringTime /= GameBalance.ParryBossSpeed;
-        float windup = ringTime - StrikeTime;
+        ParryRing ring = ParryRing.Roll(enemy.Level, isBoss);
+        float windup = ring.duration - StrikeTime;
 
         BattleSpeed.Hold(true);     // 타이밍은 전투 속도와 상관없이 같다
         ParryUI parry = ParryUI.Instance;
         if (canParry)
         {
-            parry.Begin(ringTime, () => me.BasePosition, GameBalance.ParryPerfectWindow, GameBalance.ParryGoodWindow, GameBalance.ParryLateGrace, _parryColor, "막아라!");
+            parry.Begin(ring, () => me.BasePosition, GameBalance.ParryPerfectWindow, GameBalance.ParryGoodWindow, GameBalance.ParryLateGrace, _parryColor, "막아라!");
         }
         foe.Windup(toPlayer, 0.4f * size, windup);
         SoundClips.Play(Sfx.Windup, 1f, isBoss ? 0.8f : 1f);
@@ -878,7 +875,7 @@ public class SkillUI : MonoBehaviour
             OtherWriteText("철벽! 공격을 받아 내고 되받아칩니다! ");
 
             await Waits.Seconds(0.45f, stop);
-            await CounterStrike(enemy, false, stop);
+            await CounterStrike(enemy, stop);
             return;
         }
 
@@ -906,16 +903,16 @@ public class SkillUI : MonoBehaviour
             return;
         }
 
-        int power = GameBalance.EnemyPower(enemy.Attack, Random.value, isBoss);
-        int damage = GameBalance.EnemyHit(power, GameManager.Defence, isBoss);
-        if (poisoned) damage = Mathf.Max(1, Mathf.RoundToInt(damage * GameBalance.PoisonDamageMultiplier));
-        if (weakened) damage = Mathf.Max(1, Mathf.RoundToInt(damage * GameBalance.ShoveWeaken));
+        // 피해 계산: 공격 세기 - 방어력 → 독 → 밀치기 → 막기 → ±10%
+        float power = GameBalance.EnemyHit(GameBalance.EnemyPower(enemy.Attack, isBoss), GameManager.Defence, isBoss);
+        if (poisoned) power *= GameBalance.PoisonDamageMultiplier;
+        if (weakened) power *= GameBalance.ShoveWeaken;
 
         ParryUI.Result result = parry.Outcome;
 
         if (result == ParryUI.Result.Perfect)
         {
-            // 완벽한 패링: 피해 없음 + 반격 기회
+            // 완벽 막기: 피해 없음, 콤보 +1
             Quests.Report(GameBalance.QuestParry);
             Profile.ReportParry();
             Combo.Add();
@@ -928,15 +925,15 @@ public class SkillUI : MonoBehaviour
             me.Pop(0.25f);
             parry.ShowResult("완벽!", Color.white);
             FloatingText.Spawn(me.BasePosition + Vector3.up * 0.95f, "완벽!", Color.white, 8f, 0.6f, 0.9f);
-            OtherWriteText("완벽하게 막았다! 지금 눌러서 반격! ");
+            OtherWriteText("완벽하게 막았다! ");
 
-            await Waits.Seconds(0.4f, stop);
-            await CounterChance(enemy, stop);
+            await Waits.Seconds(1.3f, stop);
             return;
         }
 
         bool guarded = result == ParryUI.Result.Good;
-        if (guarded) damage = GameBalance.ParryDamage(damage, GameManager.GuardRatio);
+        if (guarded) power *= GameManager.GuardRatio;
+        int damage = GameBalance.Vary(power);
 
         SoundClips.Play(isBoss ? Sfx.BossHurt : Sfx.Hurt, guarded ? 0.45f : 1f);
         run.health -= damage;
@@ -1001,7 +998,7 @@ public class SkillUI : MonoBehaviour
 
         if (GameManager.passive_Reflect)
         {
-            int reflected = Mathf.Max(1, Mathf.RoundToInt(damage * GameBalance.ReflectRatio));
+            int reflected = GameBalance.Vary(damage * GameBalance.ReflectRatio);
             enemy.Health -= reflected;
 
             await Waits.Seconds(1f, stop);
@@ -1023,38 +1020,8 @@ public class SkillUI : MonoBehaviour
         await Waits.Seconds(1.2f, stop);
     }
 
-    // 완벽한 패링 뒤의 반격 기회. 적 위의 표시가 겹치는 순간에 한 번 더 누르면 반격한다
-    private async UniTask CounterChance(Enemy enemy, CancellationToken stop)
-    {
-        PlayerBehave player = PlayerBehave.instance;
-        BattleCamera cam = player._battleCamera;
-        BattleActor me = player.Actor;
-        BattleActor foe = enemy.Actor;
-        float size = enemy.IsBoss ? 2f : 1f;
-        Vector3 toEnemy = foe.BasePosition - me.BasePosition;
-        toEnemy.y = 0f;
-
-        BattleSpeed.Hold(true);
-        ParryUI parry = ParryUI.Instance;
-        parry.Begin(GameBalance.CounterRingTime, () => foe.BasePosition, GameBalance.CounterWindow, GameBalance.CounterWindow, GameBalance.CounterWindow, _goldColor, "반격!");
-        while (!parry.Finished) await Waits.Frame(stop);
-        BattleSpeed.Hold(false);
-
-        if (parry.Outcome != ParryUI.Result.Perfect)
-        {
-            parry.ShowResult("놓쳤다", new Color(0.75f, 0.75f, 0.75f, 1f));
-            OtherWriteText("반격할 틈을 놓쳤습니다. ");
-            SoundClips.Play(Sfx.Nothing);
-            await Waits.Seconds(1f, stop);
-            return;
-        }
-
-        parry.ShowResult("반격!", _goldColor);
-        await CounterStrike(enemy, true, stop);
-    }
-
-    // 반격: 앞으로 튀어 나가 벤다. timed: 타이밍을 맞춰서 한 반격 (퀘스트에 센다. 철벽의 자동 반격은 세지 않는다)
-    private async UniTask CounterStrike(Enemy enemy, bool timed, CancellationToken stop)
+    // 철벽이 받아 낸 공격을 되받아친다: 앞으로 튀어 나가 벤다
+    private async UniTask CounterStrike(Enemy enemy, CancellationToken stop)
     {
         PlayerBehave player = PlayerBehave.instance;
         BattleCamera cam = player._battleCamera;
@@ -1065,15 +1032,13 @@ public class SkillUI : MonoBehaviour
         toEnemy.y = 0f;
 
         float scale = Combo.Scale * (_frenzyTurns > 0 ? 1f + GameBalance.FrenzyBonus : 1f);
-        int damage = GameBalance.CounterDamage(GameBalance.PlayerHit(GameManager.AttackNow, enemy.Defence));
-        damage = Mathf.Max(1, Mathf.RoundToInt(damage * scale));
+        int damage = GameBalance.Vary(GameBalance.PlayerHit(GameManager.AttackNow, enemy.Defence) * GameBalance.WallCounterRatio * scale);
         cam.Blend(BattleCamera.Shot.Wide, 0.2f, Ease.OutCubic);
         me.Strike(toEnemy, toEnemy.magnitude * 0.62f, 0.08f, 0.3f);
         SoundClips.Play(Sfx.Jump, 1f, 1.3f);
         await Waits.Seconds(0.08f, stop);
 
         enemy.Health -= damage;
-        if (timed) Quests.Report(GameBalance.QuestCounter);
         Combo.Add();
         SoundClips.Play(Sfx.Hit, 1f, 1.1f);
         BattleFx.Counter(foe.BasePosition, me.BasePosition, size);
@@ -1162,7 +1127,7 @@ public class SkillUI : MonoBehaviour
     public void BuySkills(int num)
     {
         RunData run = GameManager.Run;
-        int limit = GameManager.SkillLimit;
+        int limit = GameManager.SkillLimit(num);
         bool free = GameManager.passive_TheKing;
         int price = _storeUI.SkillPrice(num);
 

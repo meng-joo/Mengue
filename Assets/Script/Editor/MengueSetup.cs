@@ -128,8 +128,41 @@ public static class MengueSetup
     {
         ApplyDefaultBalance();
         SfxBankEditor.Fill(false);
+        FillUiArt();
         bool ok = ConnectScene();
         EditorApplication.Exit(ok ? 0 : 1);
+    }
+    #endregion
+
+    #region 단추의 그림
+    private const string UiArtPath = "Assets/Resources/" + UiArt.ResourceName + ".asset";
+
+    // 단추와 창에 쓰는 그림 표(UiArt)의 빈칸을 직접 그린 그림으로 채운다. 이미 끼워 둔 것은 그대로 둔다
+    private static void FillUiArt()
+    {
+        UiArt art = AssetDatabase.LoadAssetAtPath<UiArt>(UiArtPath);
+        if (art == null)
+        {
+            art = ScriptableObject.CreateInstance<UiArt>();
+            AssetDatabase.CreateAsset(art, UiArtPath);
+        }
+
+        Put(ref art.frame, "UI_BackGround");
+        Put(ref art.skill, "AttackSkill");
+        Put(ref art.close, "UI_BackImage_Store");
+        Put(ref art.bag, "UI_Inventory");
+        Put(ref art.quest, "ExclamationMark");
+        Put(ref art.attack, "UI_AttackUp");
+        Put(ref art.heal, "UI_Health");
+        Put(ref art.special, "ExclamationMark");
+        EditorUtility.SetDirty(art);
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void Put(ref Sprite slot, string picture)
+    {
+        if (slot == null) slot = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Image/Mengue_" + picture + ".png");
+        if (slot == null) Debug.LogError("[Mengue] 단추에 쓸 그림이 없다: Mengue_" + picture);
     }
     #endregion
 
@@ -159,7 +192,7 @@ public static class MengueSetup
         common.enemyMoney = 10;
         common.enemyMoveDeley = 3;
         common.healthPerLevel = 6.5f;
-        common.attackPerLevel = 2.4f;
+        common.attackPerLevel = 2.8f;
         common.defencePerLevel = 0.75f;
         common.moneyGrowth = 1.22f;
         common.displayName = "흐헹헹";
@@ -171,7 +204,7 @@ public static class MengueSetup
         boss.enemyMoney = 80;
         boss.enemyMoveDeley = 5;
         boss.healthPerLevel = 9.5f;
-        boss.attackPerLevel = 2.8f;
+        boss.attackPerLevel = 3.3f;
         boss.defencePerLevel = 0.75f;
         boss.moneyGrowth = 1.22f;
         boss.displayName = "뽀스";

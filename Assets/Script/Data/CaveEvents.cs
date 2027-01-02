@@ -64,9 +64,7 @@ public static class CaveEvents
     /// <summary>최대 체력의 ratio 만큼 회복하고, 회복한 양을 돌려준다.</summary>
     private static int Heal(float ratio)
     {
-        int before = GameManager.Run.health;
-        GameManager.Heal(Mathf.RoundToInt(GameManager.MaxHealth * ratio));
-        return GameManager.Run.health - before;
+        return GameManager.HealByRatio(ratio);
     }
 
     /// <summary>최대 체력의 ratio 만큼 잃는다 (1은 남는다). 잃은 양을 돌려준다.</summary>
@@ -88,14 +86,13 @@ public static class CaveEvents
     private static CaveEvent Merchant(Setting setting)
     {
         int price = Price(GameBalance.EventPrice);
-        int heal = Mathf.RoundToInt(GameBalance.EventHealRatio * 100f);
 
         CaveEvent cave = new CaveEvent();
         cave.title = "떠돌이 상인";
         cave.text = "낡은 보따리를 멘 상인이 길을 막는다.\n\"싸게 줄게. 하나 골라 봐.\"";
         cave.choices = new[]
         {
-            $"물약을 산다  (-${price}, 체력 +{heal}%)",
+            $"물약을 산다  (-${price}, 체력이 조금 찬다)",
             $"공격 스킬 {GameBalance.EventAttackSkill}개를 산다  (-${price})",
             "지나친다",
         };

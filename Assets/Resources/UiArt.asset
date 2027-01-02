@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e49d1d6805b9641468b3e0170a25e359, type: 3}
+  m_Name: UiArt
+  m_EditorClassIdentifier: Assembly-CSharp::UiArt
+  frame: {fileID: -1905799908630623783, guid: 3604fc5a408d93742a0a28c66a4e12fe, type: 3}
+  skill: {fileID: 21300000, guid: d8e3b5c2c0385cf49a6a520fb6838831, type: 3}
+  close: {fileID: 21300000, guid: 6f3675df78aa16d41a156480d3822586, type: 3}
+  bag: {fileID: 21300000, guid: 81801e15b3f81eb4c972a69368fb3f74, type: 3}
+  quest: {fileID: 21300000, guid: 96b45b44d9481764787e71e2129019c9, type: 3}
+  attack: {fileID: 21300000, guid: ab2849d404a03f54392bcc64ff08e7a1, type: 3}
+  heal: {fileID: 21300000, guid: f5ec89cb0ca0bb347a2b419e97364f97, type: 3}
+  special: {fileID: 21300000, guid: 96b45b44d9481764787e71e2129019c9, type: 3}

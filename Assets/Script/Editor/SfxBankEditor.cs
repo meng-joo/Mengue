@@ -62,7 +62,7 @@ public class SfxBankEditor : Editor
         new Row(Sfx.Chest, "상자를 엶", Pack + "DM-CGS-22.wav", 0.95f, 0.8f, 0f, 0f),
         new Row(Sfx.Roulette, "행운 칸의 글자가 돎", Pack + "DM-CGS-44.wav", 0.6f, 1f, 0f, 0f),
         new Row(Sfx.Jackpot, "대박", Pack + "DM-CGS-45.wav", 0.9f, 1.1f, 0f, 0f),
-        new Row(Sfx.Nothing, "꽝, 반격을 놓침", Pack + "DM-CGS-30.wav", 0.75f, 0.9f, 0f, 0f),
+        new Row(Sfx.Nothing, "꽝", Pack + "DM-CGS-30.wav", 0.75f, 0.9f, 0f, 0f),
         new Row(Sfx.Lose, "돈을 잃음", Pack + "DM-CGS-25.wav", 1.05f, 1f, 0f, 0f),
         new Row(Sfx.Trap, "전투 밖에서 다침", Pack + "DM-CGS-29.wav", 1.75f, 1.1f, 0f, 0.08f),
         new Row(Sfx.EventOpen, "이벤트 칸, 퀘스트 게시판이 열림", Pack + "DM-CGS-02.wav", 0.85f, 1f, 0f, 0f),

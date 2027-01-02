@@ -285,11 +285,10 @@ public class StoreUI : MonoBehaviour
 
         TextMeshProUGUI potionPrice = PriceTextOf(_potionButton);
         if (potionPrice != null) potionPrice.text = $"$ {skillPrice[SkillPotion]}";
-        if (_potionLabel != null) _potionLabel.text = $"체력 {Mathf.RoundToInt(GameBalance.PotionRatio * 100f)}% 회복";
+        if (_potionLabel != null) _potionLabel.text = "체력 회복";
 
-        int limit = GameManager.SkillLimit;
-        _skillCountText[0].text = $"({run.skillCount[0]}/{limit})";
-        _skillCountText[1].text = $"({run.skillCount[1]}/{limit})";
+        _skillCountText[0].text = $"({run.skillCount[0]}/{GameManager.SkillLimit(0)})";
+        _skillCountText[1].text = $"({run.skillCount[1]}/{GameManager.SkillLimit(1)})";
 
         _playerCoin.text = string.Format("{0}＄", run.money);
     }
@@ -309,12 +308,11 @@ public class StoreUI : MonoBehaviour
             if (run.money < cost) { Refuse("돈이 모자랍니다. "); return; }
 
             GameManager.AddMoney(-cost);
-            int before = run.health;
-            GameManager.Heal(Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.PotionRatio));
+            int healed = GameManager.HealByRatio(GameBalance.PotionRatio);
             SoundClips.Play(Sfx.Heal);
 
             if (GameManager.passive_TheKing) SetText("'왕은 돈을 내지 않습니다' ");
-            else SetText($"체력이 {run.health - before} 찼습니다. ");
+            else SetText($"체력이 {healed} 찼습니다. ");
         }
         else if (num == SkillGacha)
         {
@@ -570,7 +568,6 @@ public class StoreUI : MonoBehaviour
     private string SkillHint(Button button)
     {
         RunData run = GameManager.Run;
-        int limit = GameManager.SkillLimit;
 
         if (button == _gachaButton)
         {
@@ -580,15 +577,15 @@ public class StoreUI : MonoBehaviour
         }
         if (button == _potionButton)
         {
-            return $"지금 바로 체력을\n{Mathf.RoundToInt(GameBalance.PotionRatio * 100f)}% 채웁니다.\n(체력 {run.health}/{GameManager.MaxHealth}) ";
+            return $"지금 바로 체력을\n조금 채웁니다.\n(체력 {run.health}/{GameManager.MaxHealth}) ";
         }
         if (skillPanel.Length > 0 && button == skillPanel[0])
         {
-            return $"공격 스킬 ({run.skillCount[GameBalance.SkillAttack]}/{limit})\n때릴 때마다 1개를 씁니다\nShift+클릭: 가득 사기 ";
+            return $"공격 스킬 ({run.skillCount[GameBalance.SkillAttack]}/{GameManager.SkillLimit(GameBalance.SkillAttack)})\n때릴 때마다 1개를 씁니다\nShift+클릭: 가득 사기 ";
         }
         if (skillPanel.Length > 1 && button == skillPanel[1])
         {
-            return $"회복 스킬 ({run.skillCount[GameBalance.SkillHeal]}/{limit})\n싸울 때 체력을 {Mathf.RoundToInt(GameBalance.HealSkillRatio * 100f)}% 채웁니다\nShift+클릭: 가득 사기 ";
+            return $"회복 스킬 ({run.skillCount[GameBalance.SkillHeal]}/{GameManager.SkillLimit(GameBalance.SkillHeal)})\n싸울 때 체력을 조금 채웁니다\nShift+클릭: 가득 사기 ";
         }
         return null;
     }

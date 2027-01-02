@@ -119,4 +119,14 @@ public static class UiKit
         inside = inner.rectTransform;
         return outer;
     }
+
+    /// <summary>직접 그린 테두리 그림(<see cref="UiArt"/>)으로 만든 상자. 누르는 것은 모두 이것으로 만든다. inside 는 테두리 안쪽이다.</summary>
+    public static Image NewFrame(string objectName, Transform parent, Sprite frame, Color color, out RectTransform inside)
+    {
+        Image outer = NewImage(objectName, parent, color, frame);
+        outer.type = Image.Type.Sliced;
+        inside = NewRect("Inside", outer.transform);
+        Stretch(inside, Dot * 3f);
+        return outer;
+    }
 }

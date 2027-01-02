@@ -65,7 +65,9 @@ public abstract class Enemy : MonoBehaviour
 
     private Mind _mind;
     private float _timer;             // 다음 행동까지 남은 시간
-    private float _chaseLeft;         // 추격을 포기하기까지 남은 시간
+    private float _chaseLeft;         // 안 보인 채로 더 쫓아갈 시간
+    private float _stamina;           // 보이든 안 보이든 더 쫓아갈 수 있는 시간
+    private bool _tired;              // 지쳐서 포기했다: 쉬는 동안은 눈앞에 있어도 쫓지 않는다
     private int _faceX;
     private int _faceZ = -1;
     private int _straight;            // 같은 방향으로 이어서 걸은 칸 수
@@ -197,18 +199,18 @@ public abstract class Enemy : MonoBehaviour
                 {
                     _mind = Mind.Chase;
                     _chaseLeft = GameBalance.EnemyChaseTime;
+                    _stamina = GameBalance.EnemyChaseLimit;
                     _timer = 0f;
                 }
                 break;
 
             case Mind.Chase:
                 _chaseLeft -= Time.deltaTime;
-                if (sees) _chaseLeft = GameBalance.EnemyChaseTime;   // 계속 보이면 계속 쫓는다
+                _stamina -= Time.deltaTime;
+                if (sees) _chaseLeft = GameBalance.EnemyChaseTime;
 
-                if (_chaseLeft <= 0f || Distance(player) > GameBalance.EnemyLoseDistance)
-                {
-                    GiveUp();
-                }
+                if (_stamina <= 0f) GiveUp(true);
+                else if (_chaseLeft <= 0f || Distance(player) > GameBalance.EnemyLoseDistance) GiveUp(false);
                 else if (_timer <= 0f)
                 {
                     _timer = GameBalance.EnemyChaseInterval(IsBoss);
@@ -217,7 +219,7 @@ public abstract class Enemy : MonoBehaviour
                 break;
 
             case Mind.Lost:
-                if (sees)
+                if (sees && !_tired)
                 {
                     Notice(player);
                 }
@@ -226,6 +228,7 @@ public abstract class Enemy : MonoBehaviour
                     _mind = Mind.Patrol;
                     _timer = GameBalance.EnemyPatrolInterval(IsBoss);
                     _sight.HideMark();
+                    if (_tired) TurnAway();
                 }
                 break;
         }
@@ -240,6 +243,7 @@ public abstract class Enemy : MonoBehaviour
         if (_inBattle) return;
 
         _mind = Mind.Patrol;
+        _tired = false;
         _timer = Random.Range(0.3f, GameBalance.EnemyPatrolInterval(IsBoss));
         _straight = 0;
 
@@ -276,12 +280,25 @@ public abstract class Enemy : MonoBehaviour
         SoundClips.Play(Sfx.Notice);
     }
 
-    private void GiveUp()
+    // 놓쳤으면 잠깐 두리번거리고, 오래 쫓다가 지쳤으면(tired) 그 자리에서 숨을 고른다
+    private void GiveUp(bool tired)
     {
         _mind = Mind.Lost;
-        _timer = GameBalance.EnemyLostTime;
+        _tired = tired;
+        _timer = tired ? GameBalance.EnemyTiredTime : GameBalance.EnemyLostTime;
         _sight.SetAlarmed(false);
-        _sight.ShowMark("?", new Color(0.85f, 0.85f, 0.85f, 1f));
+        _sight.ShowMark(tired ? "..." : "?", new Color(0.85f, 0.85f, 0.85f, 1f));
+    }
+
+    // 다 쉬었다: 뒤로 돌아서서 제 갈 길을 간다 (그대로 보고 있으면 바로 또 쫓는다)
+    private void TurnAway()
+    {
+        _tired = false;
+        _faceX = -_faceX;
+        _faceZ = -_faceZ;
+        _straight = 0;
+        ShowFacing(0.18f);
+        _sight.Rebuild();
     }
 
     // 보던 방향으로 한 칸. 막혔거나 충분히 걸었으면 이번에는 방향만 바꾼다 (돌아서는 것이 보이도록)

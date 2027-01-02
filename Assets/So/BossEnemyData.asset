@@ -18,7 +18,7 @@ MonoBehaviour:
   enemyMoney: 80
   enemyMoveDeley: 5
   healthPerLevel: 9.5
-  attackPerLevel: 2.8
+  attackPerLevel: 3.3
   defencePerLevel: 0.75
   moneyGrowth: 1.22
   displayName: "\uBF40\uC2A4"

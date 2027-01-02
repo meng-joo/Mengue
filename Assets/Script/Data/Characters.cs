@@ -105,25 +105,25 @@ public static class Characters
         }
     }
 
-    /// <summary>커맨드가 하는 일.</summary>
+    /// <summary>커맨드가 하는 일 (전투에서 우클릭했을 때). 얼마나 센지는 말로만 알려 주고 수치는 쓰지 않는다.</summary>
     public static string CommandText(int character, int slot)
     {
         switch (character * GameBalance.CommandCount + slot)
         {
-            case 0: return $"{Times(GameBalance.HeadbuttMultiplier)}배로 때리기";
-            case 1: return $"{Times(GameBalance.RushMultiplier)}배로 {GameBalance.RushHits}번 때리기";
-            case 2: return "때리고, 다음 적 공격을 절반으로";
-            case 3: return "다음 적 공격을 다 막고 반격";
-            case 4: return $"{Times(GameBalance.TwinMultiplier)}배로 {GameBalance.TwinHits}번 때리기";
-            case 5: return $"{Times(GameBalance.ShadowMultiplier)}배, 적의 방어력이 안 통함";
-            case 6: return $"돈을 조금 쓰고 {Times(GameBalance.CoinTossMultiplier)}배";
-            case 7: return $"돈을 많이 쓰고 {Times(GameBalance.GoldBombMultiplier)}배";
-            case 8: return $"운에 따라 {Times(GameBalance.DiceMin)}~{Times(GameBalance.DiceMax)}배";
-            case 9: return $"{Mathf.RoundToInt(1f / GameBalance.JackpotChance)}번에 1번은 {Times(GameBalance.JackpotMultiplier)}배, 아니면 1배";
-            case 10: return $"체력 {Whole(GameBalance.RageHealthCost)}%를 쓰고 {Times(GameBalance.RageMultiplier)}배";
-            case 11: return $"내 차례 {GameBalance.FrenzyTurns}번 동안 피해 +{Whole(GameBalance.FrenzyBonus)}%";
-            case 12: return $"{Times(GameBalance.DarkButtMultiplier)}배 + 준 피해의 {Whole(GameBalance.DarkButtHeal)}% 회복";
-            default: return $"{Times(GameBalance.DoomMultiplier)}배로 때리기";
+            case 0: return "머리로 세게 들이받습니다.";
+            case 1: return "쉬지 않고 여러 번 때립니다.";
+            case 2: return "때리면서 밀어냅니다. 적의 다음 공격이 약해집니다.";
+            case 3: return "단단히 버팁니다. 적의 다음 공격을 막고 되받아칩니다.";
+            case 4: return "빠르게 잇달아 찌릅니다.";
+            case 5: return "아주 세게 벱니다. 방어력이 통하지 않습니다.";
+            case 6: return "돈을 조금 던져서 세게 때립니다.";
+            case 7: return "돈을 많이 써서 아주 세게 터뜨립니다.";
+            case 8: return "운에 따라 약할 수도, 아주 셀 수도 있습니다.";
+            case 9: return "운이 좋으면 엄청나게 세고, 아니면 보통입니다.";
+            case 10: return "체력을 조금 쓰고 아주 세게 때립니다.";
+            case 11: return "한동안 더 세지고, 맞아도 콤보가 끊기지 않습니다.";
+            case 12: return "아주 세게 들이받고 체력을 빨아들입니다.";
+            default: return "엄청나게 세게 때립니다.";
         }
     }
 

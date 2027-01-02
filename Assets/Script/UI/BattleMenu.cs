@@ -5,8 +5,9 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 전투 화면 아래의 메뉴. 오른쪽의 네 가지 — 스킬, 적 정보, 아이템, 도망치기! — 중 하나를 고르면 가운데 상자가 그 내용으로 바뀐다.
-///  - 스킬: 공격·회복 스킬과 이 캐릭터의 전용기 둘이 한곳에 있다 (클릭 또는 숫자 키 1~4). 내 차례가 열릴 때마다 여기서 시작한다
-///  - 적 정보: 적의 세 능력치와, 서로 한 대에 얼마나 아픈지
+///  - 스킬: 공격·회복 스킬과 이 캐릭터의 전용기 둘이 한곳에 있다 (클릭 또는 숫자 키 1~4). 내 차례가 열릴 때마다 여기서 시작한다.
+///    이름과 남은 수(필살기는 드는 콤보)만 보이고, 우클릭하면 무엇을 하는 스킬인지 왼쪽의 대사 칸에 나온다 (정확한 수치는 알려 주지 않는다)
+///  - 적 정보: 적의 세 능력치와 이기면 받는 돈
 ///  - 아이템: 지금 장착한 아이템과 효과 (보기만 한다)
 /// 맨 위의 줄은 내 체력과 콤보다. 내 차례가 아니면 메뉴는 어두워지고 마우스를 받지 않는다.
 /// 오른쪽 단추 셋은 씬에 있던 것을 옮겨 쓴다. 나머지는 씬에 없고 <see cref="SkillUI"/> 가 자기 밑에 만든다.
@@ -34,13 +35,14 @@ public class BattleMenu : MonoBehaviour
     #endregion
 
     private static readonly Color Border = new Color(0.8f, 0.8f, 0.85f, 1f);
-    private static readonly Color Fill = new Color(0.03f, 0.03f, 0.05f, 0.95f);
     private static readonly Color Dim = new Color(0.45f, 0.45f, 0.5f, 1f);
     private static readonly Color Pale = new Color(0.75f, 0.75f, 0.78f, 1f);
     private static readonly Color RowFill = new Color(0.09f, 0.09f, 0.12f, 1f);
     private static readonly Color Short = new Color(1f, 0.45f, 0.4f, 1f);
     private static readonly Color Frenzy = new Color(1f, 0.4f, 0.2f, 1f);
     private static readonly Color Gold = new Color(1f, 0.82f, 0.32f, 1f);
+    private static readonly Color AttackColor = new Color(1f, 0.38f, 0.2f, 1f);     // 상점의 공격력·체력 그림과 같은 색
+    private static readonly Color HealColor = new Color(0.55f, 1f, 0.3f, 1f);
 
     private const int BasicCount = 2;       // 공격, 회복
     private const int RowCount = BasicCount + GameBalance.CommandCount;
@@ -69,12 +71,10 @@ public class BattleMenu : MonoBehaviour
     // 스킬
     private TextMeshProUGUI _commandLabel;
     private readonly Image[] _rowBorders = new Image[RowCount];
-    private readonly Image[] _rowFills = new Image[RowCount];
     private readonly Image[] _rowIcons = new Image[RowCount];
     private readonly TextMeshProUGUI[] _rowKeys = new TextMeshProUGUI[RowCount];
     private readonly TextMeshProUGUI[] _rowNames = new TextMeshProUGUI[RowCount];
     private readonly TextMeshProUGUI[] _rowCosts = new TextMeshProUGUI[RowCount];
-    private readonly TextMeshProUGUI[] _rowNotes = new TextMeshProUGUI[RowCount];
 
     // 적 정보
     private TextMeshProUGUI _enemyName;
@@ -121,7 +121,8 @@ public class BattleMenu : MonoBehaviour
         _turnGroup.alpha = 0f;
 
         RectTransform inside;
-        Image frame = UiKit.NewBox("Page", _turnRoot, Border, Fill, UiKit.Dot, out inside);
+        Image frame = UiKit.NewFrame("Page", _turnRoot, UiArt.Instance.frame, Color.white, out inside);
+        UiKit.Stretch(inside, UiKit.Dot);
         Place(frame.rectTransform, Left, Top - StripHeight - Gap, PageWidth, PageHeight);
         BuildSkills(NewPage(Page.Skills, inside));
         BuildEnemy(NewPage(Page.Enemy, inside));
@@ -148,14 +149,15 @@ public class BattleMenu : MonoBehaviour
     private void BuildStrip(RectTransform root)
     {
         RectTransform inside;
-        Image frame = UiKit.NewBox("Strip", root, Border, Fill, UiKit.Dot, out inside);
+        Image frame = UiKit.NewFrame("Strip", root, UiArt.Instance.frame, Color.white, out inside);
+        UiKit.Stretch(inside, UiKit.Dot);
         Place(frame.rectTransform, Left, Top, Right - Left, StripHeight);
 
         _face = UiKit.NewImage("Face", inside, Color.white);
-        UiKit.PlaceTopLeft(_face.rectTransform, 0f, 0f, 48f, 48f);
+        UiKit.PlaceTopLeft(_face.rectTransform, 9f, 0f, 48f, 48f);
 
         _name = UiKit.NewText("Name", inside, "", 22f, Color.white);
-        UiKit.PlaceTopLeft(_name.rectTransform, 60f, 7f, 180f, 34f);
+        UiKit.PlaceTopLeft(_name.rectTransform, 69f, 7f, 170f, 34f);
 
         _hp = HpBar.Create("Hp", inside, Gold, Border, 10, UiKit.Dot);
         UiKit.PlaceTopLeft((RectTransform)_hp.transform, 238f, 11f, 400f, 26f);
@@ -193,7 +195,7 @@ public class BattleMenu : MonoBehaviour
         for (int i = 0; i < RowCount; i++)
         {
             RectTransform inside;
-            Image border = UiKit.NewBox("Skill" + (i + 1), root, Dim, RowFill, UiKit.Dot, out inside);
+            Image border = UiKit.NewFrame("Skill" + (i + 1), root, UiArt.Instance.skill, Dim, out inside);
             UiKit.PlaceTopLeft(border.rectTransform, Pad + i / 2 * (RowWidth + RowGap), RowTop + i % 2 * (RowHeight + RowGap), RowWidth, RowHeight);
             border.raycastTarget = true;
 
@@ -204,31 +206,27 @@ public class BattleMenu : MonoBehaviour
             button.navigation = navigation;
             int row = i;
             button.onClick.AddListener(() => Use(row));
+            RightClick.Attach(border.gameObject, () => Explain(row));
             UiJuice.Attach(button, 1.02f);
 
             _rowKeys[i] = UiKit.NewText("Key", inside, (i + 1).ToString(), 18f, Dim, TextAlignmentOptions.Center);
-            UiKit.PlaceTopLeft(_rowKeys[i].rectTransform, 6f, 6f, 24f, 28f);
+            UiKit.PlaceTopLeft(_rowKeys[i].rectTransform, 2f, 0f, 24f, 28f);
 
-            _rowIcons[i] = UiKit.NewImage("Icon", inside, Color.white, i == 0 ? PixelArt.Sword : (i == 1 ? PixelArt.Plus : PixelArt.Star));
+            _rowIcons[i] = UiKit.NewImage("Icon", inside, Color.white, i == 0 ? UiArt.Instance.attack : (i == 1 ? UiArt.Instance.heal : UiArt.Instance.special));
             UiKit.SizeByDots(_rowIcons[i], UiKit.Dot);
             RectTransform icon = _rowIcons[i].rectTransform;
-            icon.anchorMin = icon.anchorMax = new Vector2(0f, 1f);
+            icon.anchorMin = icon.anchorMax = new Vector2(0f, 0.5f);
             icon.pivot = new Vector2(0.5f, 0.5f);
-            icon.anchoredPosition = new Vector2(52f, -(RowHeight - UiKit.Dot * 2f) * 0.5f);
+            icon.anchoredPosition = new Vector2(54f, 0f);
 
-            float width = RowWidth - UiKit.Dot * 2f;
-            _rowNames[i] = UiKit.NewText("Name", inside, "", 23f, Color.white);
-            UiKit.PlaceTopLeft(_rowNames[i].rectTransform, 82f, 9f, width - 82f - 150f, 32f);
-            _rowCosts[i] = UiKit.NewText("Cost", inside, "", 19f, Pale, TextAlignmentOptions.Right);
-            UiKit.PlaceTopLeft(_rowCosts[i].rectTransform, width - 212f, 9f, 200f, 32f);
-            _rowNotes[i] = UiKit.NewText("Note", inside, "", 18f, Pale);
-            _rowNotes[i].enableAutoSizing = true;
-            _rowNotes[i].fontSizeMax = 18f;
-            _rowNotes[i].fontSizeMin = 13f;
-            UiKit.PlaceTopLeft(_rowNotes[i].rectTransform, 82f, 43f, width - 94f, 28f);
+            _rowNames[i] = UiKit.NewText("Name", inside, "", 27f, Color.white);
+            UiKit.Stretch(_rowNames[i].rectTransform);
+            _rowNames[i].margin = new Vector4(94f, 0f, 0f, 0f);
+            _rowCosts[i] = UiKit.NewText("Cost", inside, "", 21f, Pale, TextAlignmentOptions.Right);
+            UiKit.Stretch(_rowCosts[i].rectTransform);
+            _rowCosts[i].margin = new Vector4(0f, 0f, 12f, 0f);
 
             _rowBorders[i] = border;
-            _rowFills[i] = inside.GetComponent<Image>();
         }
     }
 
@@ -257,7 +255,7 @@ public class BattleMenu : MonoBehaviour
 
         _enemyNote = UiKit.NewText("Note", root, "", 20f, Color.white, TextAlignmentOptions.TopLeft);
         _enemyNote.lineSpacing = 14f;
-        UiKit.PlaceTopLeft(_enemyNote.rectTransform, Pad + 4f, 132f, Inner - Pad * 2f, 90f);
+        UiKit.PlaceTopLeft(_enemyNote.rectTransform, Pad + 4f, 140f, Inner - Pad * 2f, 60f);
     }
 
     private void BuildItems(RectTransform root)
@@ -339,6 +337,24 @@ public class BattleMenu : MonoBehaviour
         else _owner.UseCommand(row - BasicCount);
     }
 
+    // 우클릭한 스킬이 무엇을 하는지 대사 칸에 알려 준다
+    private void Explain(int row)
+    {
+        if (!_owner.IsPlayerTurn) return;
+
+        string text;
+        if (row == GameBalance.SkillAttack) text = "공격: 뛰어올라 내려찍습니다.\n콤보가 쌓입니다. ";
+        else if (row == GameBalance.SkillHeal) text = "회복: 체력을 조금 채웁니다.\n대신 이번 차례에는 때리지 못합니다. ";
+        else
+        {
+            int who = Characters.Current, slot = row - BasicCount;
+            string tail = Characters.CommandOpen(who, slot) ? "콤보를 씁니다. " : "적을 더 잡으면 쓸 수 있습니다. ";
+            text = $"{Characters.CommandName(who, slot)}: {Characters.CommandText(who, slot)}\n{tail}";
+        }
+        SoundClips.Play(Sfx.Pick);
+        _owner.OtherWriteText(text);
+    }
+
     private void Update()
     {
         if (GameManager.Run == null) return;
@@ -369,8 +385,7 @@ public class BattleMenu : MonoBehaviour
         Set(_hpText, $"{run.health}/{GameManager.MaxHealth}", Color.white);
 
         int combo = Combo.Count;
-        int percent = Mathf.RoundToInt((Combo.Scale - 1f) * 100f);
-        Set(_combo, combo > 0 ? $"<size=70%>피해 +{percent}%</size>  콤보 x{combo}" : "콤보 x0", combo > 0 ? mine : Dim);
+        Set(_combo, $"콤보 x{combo}", combo > 0 ? mine : Dim);
         Set(_frenzy, _owner.FrenzyTurns > 0 ? $"폭주 {_owner.FrenzyTurns}번 남음" : "", Frenzy);
 
         if (_comboSerial == Combo.Serial) return;
@@ -404,16 +419,12 @@ public class BattleMenu : MonoBehaviour
     {
         RunData run = GameManager.Run;
         int who = Characters.Current;
-        Enemy enemy = _owner._fightingEnemy;
-        float scale = Combo.Scale * (_owner.FrenzyTurns > 0 ? 1f + GameBalance.FrenzyBonus : 1f);
 
         int attacks = run.skillCount[GameBalance.SkillAttack];
-        int damage = enemy != null ? Mathf.RoundToInt(GameBalance.PlayerHit(GameManager.AttackNow, enemy.Defence) * scale) : 0;
-        FillRow(0, "공격", $"{attacks}개", $"적에게 {damage} 피해, 콤보 +1", attacks > 0, attacks > 0, mine);
+        FillRow(0, "공격", $"{attacks}개", attacks > 0, attacks > 0, mine, AttackColor);
 
         int heals = run.skillCount[GameBalance.SkillHeal];
-        int healed = Mathf.RoundToInt(GameManager.MaxHealth * GameBalance.HealSkillRatio);
-        FillRow(1, "회복", $"{heals}개", $"체력 +{healed}", heals > 0, heals > 0, mine);
+        FillRow(1, "회복", $"{heals}개", heals > 0, heals > 0, mine, HealColor);
 
         Set(_commandLabel, $"{Characters.Name(who)}의 필살기", Pale);
         for (int slot = 0; slot < GameBalance.CommandCount; slot++)
@@ -421,30 +432,26 @@ public class BattleMenu : MonoBehaviour
             string name = Characters.CommandName(who, slot);
             if (!Characters.CommandOpen(who, slot))
             {
-                int need = GameBalance.CommandKills(slot);
-                int kills = Mathf.Min(Profile.Kills(who), need);
-                FillRow(BasicCount + slot, name, $"{kills}/{need}", $"적 {need}마리를 잡으면 열린다", false, false, mine);
+                FillRow(BasicCount + slot, name, "잠김", false, false, mine, mine);
                 continue;
             }
 
             int cost = GameBalance.CommandCost(who, slot);
             int price = GameManager.CommandPrice(slot);
             bool enough = Combo.Count >= cost && run.money >= price;
-            FillRow(BasicCount + slot, name, price > 0 ? $"콤보 {cost} · ${price:N0}" : "콤보 " + cost, Characters.CommandText(who, slot), true, enough, mine);
+            FillRow(BasicCount + slot, name, price > 0 ? $"콤보 {cost} · ${price:N0}" : "콤보 " + cost, true, enough, mine, mine);
         }
     }
 
     // usable: 익혔고 남아 있다, enough: 값(개수·콤보·돈)이 된다
-    private void FillRow(int row, string name, string cost, string note, bool usable, bool enough, Color mine)
+    private void FillRow(int row, string name, string cost, bool usable, bool enough, Color mine, Color picture)
     {
         bool ready = usable && enough;
         Set(_rowNames[row], name, ready ? Color.white : (usable ? Pale : Dim));
         Set(_rowCosts[row], cost, ready ? mine : (usable || row < BasicCount ? Short : Dim));
-        Set(_rowNotes[row], note, usable ? Pale : Dim);
         _rowKeys[row].color = ready ? Pale : Dim;
-        _rowIcons[row].color = ready ? Color.white : new Color(1f, 1f, 1f, 0.35f);
-        _rowBorders[row].color = ready ? mine : Dim;
-        _rowFills[row].color = ready ? Color.Lerp(RowFill, mine, 0.14f) : RowFill;
+        _rowIcons[row].color = ready ? picture : Dim;
+        _rowBorders[row].color = ready ? Color.white : Dim;
     }
 
     private void RefreshEnemy()
@@ -460,10 +467,7 @@ public class BattleMenu : MonoBehaviour
         Set(_enemyStats[1], enemy.Attack.ToString(), Color.white);
         Set(_enemyStats[2], enemy.Defence.ToString(), Color.white);
 
-        int give = GameBalance.PlayerHit(GameManager.AttackNow, enemy.Defence);
-        int least = GameBalance.EnemyHit(GameBalance.EnemyPower(enemy.Attack, 0f, enemy.IsBoss), GameManager.Defence, enemy.IsBoss);
-        int most = GameBalance.EnemyHit(GameBalance.EnemyPower(enemy.Attack, 1f, enemy.IsBoss), GameManager.Defence, enemy.IsBoss);
-        Set(_enemyNote, $"내가 한 번 때리면  <color=#FFF299>{give}</color>\n그대로 맞으면  <color=#FF6B6B>{least}~{most}</color>\n이기면  <color=#FFD152>${(long)enemy.Money * GameManager.MoneyValue:N0}</color>", Pale);
+        Set(_enemyNote, $"이기면  <color=#FFD152>${(long)enemy.Money * GameManager.MoneyValue:N0}</color>", Pale);
     }
 
     private void RefreshItems()

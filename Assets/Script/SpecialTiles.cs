@@ -476,8 +476,8 @@ public class SpecialTiles : MonoBehaviour
 
         int pick = GameBalance.Pick(GameBalance.ChestWeightsFor(Characters.Current), Random.value);
         // 스킬이 가득 찼으면 돈으로 준다
-        if (pick == 2 && run.skillCount[GameBalance.SkillAttack] >= GameManager.SkillLimit) pick = 0;
-        if (pick == 3 && run.skillCount[GameBalance.SkillHeal] >= GameManager.SkillLimit) pick = 0;
+        if (pick == 2 && run.skillCount[GameBalance.SkillAttack] >= GameManager.SkillLimit(GameBalance.SkillAttack)) pick = 0;
+        if (pick == 3 && run.skillCount[GameBalance.SkillHeal] >= GameManager.SkillLimit(GameBalance.SkillHeal)) pick = 0;
 
         string text;
         float size = 4.4f;
@@ -580,9 +580,7 @@ public class SpecialTiles : MonoBehaviour
             }
             case 2:
             {
-                int before = run.health;
-                GameManager.Heal(GameManager.MaxHealth);
-                result = "체력 +" + (run.health - before);
+                result = "체력 +" + GameManager.HealByRatio(GameBalance.LuckHealRatio);
                 Fx.Play(Fx.Clip.Sparkle, at, good, 1.3f);
                 Fx.Icon(PixelArt.Plus, at + Vector3.up * 0.9f, 1.4f);
                 SoundClips.Play(Sfx.Heal);

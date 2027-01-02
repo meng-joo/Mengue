@@ -240,7 +240,7 @@ public class PauseMenu : MonoBehaviour
         }, out _battleSpeedValue);
 
         TextMeshProUGUI hint = UiKit.NewText("Hint", parent,
-            "Esc : 닫기 / 장면 건너뛰기     클릭 : 말 바로 보기\nTab : 내 정보     Q : 퀘스트     Shift+클릭 : 스킬 가득 사기", 19f, new Color(0.3f, 0.3f, 0.3f, 1f), TextAlignmentOptions.Center);
+            "Esc : 닫기 / 장면 건너뛰기     클릭 : 말 바로 보기     Tab : 내 정보\nQ : 퀘스트     우클릭 : 스킬·퀘스트 설명     Shift+클릭 : 스킬 가득 사기", 19f, new Color(0.3f, 0.3f, 0.3f, 1f), TextAlignmentOptions.Center);
         UiKit.PlaceTopLeft(hint.rectTransform, 10f, 542f, GroupWidth, 54f);
 
         _resumeButton = NewButton("ResumeButton", parent, "", 142f, 606f, 216f, 56f, RequestClose, out _resumeLabel);

@@ -160,7 +160,7 @@ MonoBehaviour:
     pitch: 1.1
     spread: 0
     start: 0
-  - note: "\uAF5D, \uBC18\uACA9\uC744 \uB193\uCE68"
+  - note: "\uAF5D"
     sound: 29
     clip: {fileID: 8300000, guid: 130a177e727814a2ea78a886ab72213d, type: 3}
     volume: 0.75
@@ -181,7 +181,7 @@ MonoBehaviour:
     pitch: 1.1
     spread: 0
     start: 0.08
-  - note: "\uC774\uBCA4\uD2B8 \uCE78, \uC758\uB8B0 \uAC8C\uC2DC\uD310\uC774 \uC5F4\uB9BC"
+  - note: "\uC774\uBCA4\uD2B8 \uCE78, \uD018\uC2A4\uD2B8 \uAC8C\uC2DC\uD310\uC774 \uC5F4\uB9BC"
     sound: 32
     clip: {fileID: 8300000, guid: dc6614beca09347ec9b258f12d154bdd, type: 3}
     volume: 0.85
@@ -195,14 +195,14 @@ MonoBehaviour:
     pitch: 1
     spread: 0
     start: 0
-  - note: "\uC758\uB8B0\uC758 \uC870\uAC74\uC744 \uCC44\uC6C0"
+  - note: "\uD018\uC2A4\uD2B8\uC758 \uC870\uAC74\uC744 \uCC44\uC6C0"
     sound: 34
     clip: {fileID: 8300000, guid: a0ca8964c08d54c5dbebf245bdc474ca, type: 3}
     volume: 1.15
     pitch: 1
     spread: 0
     start: 0
-  - note: "\uC758\uB8B0\uC758 \uBCF4\uC0C1\uC744 \uBC1B\uC74C"
+  - note: "\uD018\uC2A4\uD2B8\uC758 \uBCF4\uC0C1\uC744 \uBC1B\uC74C"
     sound: 35
     clip: {fileID: 8300000, guid: 52320e590bf774734a288886eba557ba, type: 3}
     volume: 0.8
