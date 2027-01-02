@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using UnityEngine;
 
@@ -22,10 +23,9 @@ public class SoundClips : MonoBehaviour
 
     private AudioSource _audioSource;
 
-    // 지금 배경음을 맡고 있는 코루틴. 다른 배경음으로 바꿀 때 앞의 것을 반드시 멈춘다.
-    // (예전에는 멈추지 않아 반복 코루틴이 계속 쌓였고, 오래된 코루틴이 나중에 깨어나 전투·상점 중에
-    //  필드 음악으로 바꾸거나 재생 중인 곡을 처음부터 다시 틀곤 했다)
-    private Coroutine _bgmRoutine;
+    // 지금 배경음을 맡고 있는 일. 다른 배경음으로 바꿀 때 앞의 것을 반드시 멈춘다.
+    // (멈추지 않으면 오래된 것이 나중에 깨어나 전투·상점 중에 필드 음악으로 바꾸거나 재생 중인 곡을 처음부터 다시 튼다)
+    private readonly TaskSlot _bgm = new TaskSlot();
 
     private bool _inCave;
     private float _bgmVolume;                   // 씬에서 정해 둔 크기. 잦아든 뒤에 이 값으로 되돌린다
@@ -48,20 +48,23 @@ public class SoundClips : MonoBehaviour
     {
         _audioSource = GetComponent<AudioSource>();
         _bgmVolume = _audioSource.volume;
-        PlayFieldBgm();
+        if (!GameManager.PickPending) PlayFieldBgm();       // 새 판이면 캐릭터를 고른 뒤에 Setting 이 튼다
     }
 
-    #region 배경음 전환 (다른 스크립트는 문자열 코루틴 대신 이 메서드들을 부른다)
+    #region 배경음 전환
     /// <summary>지금 있는 곳(집이나 동굴)의 음악을 튼다. 전투가 끝났을 때, 상점에서 나올 때.</summary>
     public void PlayFieldBgm()
     {
+        StartSound(FieldSongs(), NextBgm()).Forget();
+    }
+
+    private AudioClip[] FieldSongs()
+    {
         AudioClip[] songs = _inCave ? _caveSound : _homeSound;
-        if (songs == null || songs.Length == 0)
-        {
-            int first = _inCave ? 0 : 2;
-            songs = new[] { _backgroundSound[first], _backgroundSound[first + 1] };
-        }
-        ChangeBgm(StartSound(songs));
+        if (songs != null && songs.Length > 0) return songs;
+
+        int first = _inCave ? 0 : 2;
+        return new[] { _backgroundSound[first], _backgroundSound[first + 1] };
     }
 
     /// <summary>집이나 동굴에 도착했다. 있던 곳과 다르면 그곳의 음악으로 바꾼다.</summary>
@@ -82,32 +85,29 @@ public class SoundClips : MonoBehaviour
 
     public void PlayStoreBgm()
     {
-        ChangeBgm(SetStoreSound());
+        SetStoreSound(NextBgm()).Forget();
     }
 
     public void PlayBattleBgm()
     {
-        ChangeBgm(SetBattleSound(_fightingSound, 1));
+        SetBattleSound(_fightingSound, 1f, NextBgm()).Forget();
     }
 
     public void PlayBossBattleBgm()
     {
-        ChangeBgm(SetBattleSound(_fightingBossSound, 1f));
+        SetBattleSound(_fightingBossSound, 1f, NextBgm()).Forget();
     }
 
-    private void ChangeBgm(IEnumerator next)
+    // 듣던 것을 그만두고 새 배경음의 자리를 준다
+    private CancellationToken NextBgm()
     {
         CancelBgm();
-        _bgmRoutine = StartCoroutine(next);
+        return _bgm.Begin(this);
     }
 
     private void CancelBgm()
     {
-        if (_bgmRoutine != null)
-        {
-            StopCoroutine(_bgmRoutine);
-            _bgmRoutine = null;
-        }
+        _bgm.Stop();
 
         // 잦아들던 중이면 그만두고 크기를 되돌린다
         _audioSource.DOKill();
@@ -115,7 +115,7 @@ public class SoundClips : MonoBehaviour
     }
     #endregion
 
-    IEnumerator StartSound(AudioClip[] songs)
+    private async UniTaskVoid StartSound(AudioClip[] songs, CancellationToken stop)
     {
         _audioSource.Pause();
 
@@ -125,7 +125,7 @@ public class SoundClips : MonoBehaviour
         {
             _audioSource.clip = songs[song];
             _audioSource.Play();
-            yield return Waits.Seconds(songs[song].length + 20);
+            await Waits.Seconds(songs[song].length + 20, stop);
             if (count > 1) song = (song + Random.Range(1, count)) % count;      // 방금 나온 곡은 잇달아 나오지 않는다
         }
     }
@@ -140,29 +140,27 @@ public class SoundClips : MonoBehaviour
     }
 
     // 일반 전투와 보스 전투가 곡만 다르고 흐름이 같아 하나로 합쳤다
-    IEnumerator SetBattleSound(AudioClip clip, float gap)
+    private async UniTaskVoid SetBattleSound(AudioClip clip, float gap, CancellationToken stop)
     {
-        yield return Waits.Seconds(1f);
+        await Waits.Seconds(1f, stop);
 
         _audioSource.Pause();
-        WaitForSeconds wait = Waits.Seconds(clip.length + gap);
         while (true)
         {
             _audioSource.clip = clip;
             _audioSource.Play();
-            yield return wait;
+            await Waits.Seconds(clip.length + gap, stop);
         }
     }
 
-    IEnumerator SetStoreSound()
+    private async UniTaskVoid SetStoreSound(CancellationToken stop)
     {
         _audioSource.Pause();
         _audioSource.clip = _StoreSound;
-        WaitForSeconds wait = Waits.Seconds(_StoreSound.length);
         while (true)
         {
             _audioSource.Play();
-            yield return wait;
+            await Waits.Seconds(_StoreSound.length, stop);
         }
     }
 
@@ -216,7 +214,7 @@ public class SoundClips : MonoBehaviour
     private const float MusicSampleTime = 2.5f;
     private const float SampleFade = 0.4f;
     private AudioSource _sample;
-    private Coroutine _sampleRoutine;
+    private readonly TaskSlot _sampling = new TaskSlot();
 
     /// <summary>
     /// 바꾼 크기로 잠깐 들려준다. 배경음은 듣고 있던 음악을 멈춘 자리부터, 효과음은 코인을 줍는 소리.
@@ -232,25 +230,24 @@ public class SoundClips : MonoBehaviour
             _sample.ignoreListenerPause = true;
         }
 
-        if (_sampleRoutine != null) StopCoroutine(_sampleRoutine);
-        _sampleRoutine = StartCoroutine(Sample(kind == SoundSettings.Bgm));
+        Sample(kind == SoundSettings.Bgm, _sampling.Begin(this)).Forget();
     }
 
     public void StopSample()
     {
-        if (_sampleRoutine != null) StopCoroutine(_sampleRoutine);
-        _sampleRoutine = null;
+        _sampling.Stop();
         if (_sample != null) _sample.Stop();
     }
 
-    private IEnumerator Sample(bool music)
+    private async UniTaskVoid Sample(bool music, CancellationToken stop)
     {
         // 믹서에 넣은 크기는 조금 늦게 적용된다. 바로 내면 소리의 첫머리가 예전 크기로 나온다
-        yield return new WaitForSecondsRealtime(SampleDelay);
+        await Waits.RealSeconds(SampleDelay, stop);
 
         AudioSource from = music ? _audioSource : _effectAudio;
         SfxBank.Entry coin = music ? null : SfxBank.Find(Sfx.Coin);
         AudioClip clip = music ? _audioSource.clip : (coin != null ? coin.clip : null);
+        if (music && GameManager.PickPending) clip = FieldSongs()[0];       // 캐릭터를 고르는 중이라 아직 나온 음악이 없다
         _sample.volume = from.volume * (coin != null ? coin.volume : 1f);
 
         // 음악은 들려주던 중이면 처음부터 다시 틀지 않는다 (크기만 달라진다)
@@ -267,15 +264,15 @@ public class SoundClips : MonoBehaviour
 
         if (music)
         {
-            yield return new WaitForSecondsRealtime(MusicSampleTime);
+            await Waits.RealSeconds(MusicSampleTime, stop);
             for (float left = SampleFade; left > 0f; left -= Time.unscaledDeltaTime)
             {
                 _sample.volume = from.volume * left / SampleFade;
-                yield return null;
+                await Waits.Frame(stop);
             }
             _sample.Stop();
         }
-        _sampleRoutine = null;
+        _sampling.End(stop);
     }
     #endregion
 

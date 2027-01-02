@@ -1,5 +1,5 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using DG.Tweening;
 using UnityEngine.UI;
@@ -16,6 +16,7 @@ public class GameClient : MonoBehaviour
     string _mengueText = "MENGUE ";
 
     private bool _introRunning;
+    private readonly TaskSlot _intro = new TaskSlot();
     private Button _continueButton;   // 저장된 진행 상황이 있을 때만 만들어진다 (씬에는 없다)
 
     private void Update()
@@ -27,11 +28,12 @@ public class GameClient : MonoBehaviour
     {
         gameObject.SetActive(true);
         transform.DOScale(Vector3.one, 0.3f).SetEase(Ease.OutQuart).SetLink(gameObject);
-        StartCoroutine(ActiveUI());
+        ActiveUI(_intro.Begin(this)).Forget();
     }
 
     public void ExitGame()
     {
+        _intro.Stop();
         _introRunning = false;
         _mengue.text = "";
         transform.DOScale(Vector3.zero, 0.2f).SetEase(Ease.OutQuart).SetLink(gameObject);
@@ -39,25 +41,26 @@ public class GameClient : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    IEnumerator ActiveUI()
+    private async UniTaskVoid ActiveUI(CancellationToken stop)
     {
         _introRunning = true;
         consoleImage.gameObject.SetActive(true);
 
-        yield return Waits.Seconds(0.5f);
+        await Waits.Seconds(0.5f, stop);
 
         for (int i = 0; i < _mengueText.Length; i++)
         {
             _mengue.text = _mengueText.Substring(0, i);
             _audio.Play();
-            yield return Waits.Seconds(0.4f);
+            await Waits.Seconds(0.4f, stop);
         }
 
         _startbutton.gameObject.SetActive(true);
         ShowContinueButton();
-        yield return Waits.Seconds(0.1f);
+        await Waits.Seconds(0.1f, stop);
         _exitbutton.gameObject.SetActive(true);
         _introRunning = false;
+        _intro.End(stop);
     }
 
     /// <summary>창이 열리고 글자가 찍히는 연출을 끝까지 본 것과 같은 상태로 바로 넘긴다.</summary>
@@ -65,7 +68,7 @@ public class GameClient : MonoBehaviour
     {
         if (!_introRunning) return;
 
-        StopAllCoroutines();
+        _intro.Stop();
         _introRunning = false;
 
         transform.DOKill();

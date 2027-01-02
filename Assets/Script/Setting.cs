@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
@@ -116,7 +117,7 @@ public class Setting : MonoBehaviour
         SaveCoin();
         _tiles = gameObject.AddComponent<SpecialTiles>();
         _tiles.Setup(this);
-        StartCoroutine(FirstHome());
+        FirstHome(destroyCancellationToken).Forget();
     }
 
     #region 블록·코인 미리 만들기
@@ -213,46 +214,47 @@ public class Setting : MonoBehaviour
         }
     }
 
+    private const float RowTime = 0.01f;       // 블록 한 줄이 깔리는 사이
+
     public void ActivitingCaveBlock()
     {
-        StartCoroutine(ActiveCaveBlock());
+        ActiveCaveBlock(destroyCancellationToken).Forget();
     }
 
     public void ActivitingStartBlock()
     {
-        StartCoroutine(ActiveStartBlock());
+        ActiveStartBlock(destroyCancellationToken).Forget();
     }
 
-    public IEnumerator ActiveCaveBlock()
+    private async UniTaskVoid ActiveCaveBlock(CancellationToken stop)
     {
         IsTransitioning = true;
         GameManager.instance.blockInfo.Clear();
         PlayerBehave._playerState = PlayerBehave.PlayerState.NONE;
         _tiles.ShowHome(false);
 
-        yield return Waits.Seconds(0.2f);
+        await Waits.Seconds(0.2f, stop);
 
         Player.SetActive(false);
 
-        yield return Waits.Seconds(0.2f);
+        await Waits.Seconds(0.2f, stop);
 
-        WaitForSeconds rowWait = Waits.Seconds(0.01f);
         int rowLength = MaxX - MinX + 1;
 
         for (int i = 0; i < home_Block.Length; i++)
         {
             home_Block[i].SetActive(false);
-            if (i % rowLength == rowLength - 1) yield return rowWait;
+            if (i % rowLength == rowLength - 1) await Waits.Seconds(RowTime, stop);
         }
 
-        yield return Waits.Seconds(2f);
+        await Waits.Seconds(2f, stop);
 
         rowLength = CaveMaxX - CaveMinX + 1;
 
         for (int i = 0; i < cave_Block.Length; i++)
         {
             cave_Block[i].SetActive(true);
-            if (i % rowLength == rowLength - 1) yield return rowWait;
+            if (i % rowLength == rowLength - 1) await Waits.Seconds(RowTime, stop);
         }
 
         GameManager.instance.SetSpecialBlock(new Vector3(CaveStairX, 0, CaveStairZ), "Stair");
@@ -262,7 +264,7 @@ public class Setting : MonoBehaviour
         ShowCoins(true);
         _tiles.EnterCave();
 
-        yield return Waits.Seconds(0.6f);
+        await Waits.Seconds(0.6f, stop);
 
         Player.SetActive(true);
         PlayerBehave.instance._isCave = true;
@@ -276,15 +278,15 @@ public class Setting : MonoBehaviour
         PlayerBehave.instance.OnArrived(true);
     }
 
-    public IEnumerator ActiveStartBlock()
+    private async UniTaskVoid ActiveStartBlock(CancellationToken stop)
     {
         IsTransitioning = true;
         GameManager.instance.blockInfo.Clear();
         PlayerBehave._playerState = PlayerBehave.PlayerState.NONE;
 
-        StopCoroutine("SpawnCoin");
+        _coinSpawn.Stop();
 
-        yield return Waits.Seconds(0.2f);
+        await Waits.Seconds(0.2f, stop);
 
         Player.SetActive(false);
         ClearEnemies();
@@ -292,9 +294,8 @@ public class Setting : MonoBehaviour
         _tiles.LeaveCave();
         _dangerPoints = 0;      // 집에 돌아오면 위험도는 0
 
-        yield return Waits.Seconds(0.2f);
+        await Waits.Seconds(0.2f, stop);
 
-        WaitForSeconds rowWait = Waits.Seconds(0.01f);
 
         if (_inCave)
         {
@@ -303,10 +304,10 @@ public class Setting : MonoBehaviour
             for (int i = 0; i < cave_Block.Length; i++)
             {
                 cave_Block[i].SetActive(false);
-                if (i % rowLength == rowLength - 1) yield return rowWait;
+                if (i % rowLength == rowLength - 1) await Waits.Seconds(RowTime, stop);
             }
 
-            yield return Waits.Seconds(1f);
+            await Waits.Seconds(1f, stop);
         }
 
         _inCave = false;
@@ -315,39 +316,43 @@ public class Setting : MonoBehaviour
         for (int i = 0; i < home_Block.Length; i++)
         {
             home_Block[i].SetActive(true);
-            yield return rowWait;
+            await Waits.Seconds(RowTime, stop);
         }
 
         SetHomeTiles();
 
-        yield return Waits.Seconds(0.6f);
+        await Waits.Seconds(0.6f, stop);
 
         ArriveHome();
     }
 
     // 게임을 켰을 때의 집. 로딩창 뒤에서 한 번에 깔아 두고, 로딩창이 걷힐 때 완성된 모습으로 나타난다.
     // 로딩창이 떠 있는 동안은 게임의 시간이 멈춰 있으므로 여기서는 시간을 기다리지 않는다
-    private IEnumerator FirstHome()
+    private async UniTaskVoid FirstHome(CancellationToken stop)
     {
         IsTransitioning = true;
         GameManager.instance.blockInfo.Clear();
         PlayerBehave._playerState = PlayerBehave.PlayerState.NONE;
 
-        yield return null;      // 다른 스크립트의 Start 가 끝난 뒤에
+        await Waits.Frame(stop);      // 다른 스크립트의 Start 가 끝난 뒤에
 
         Player.SetActive(false);
-        for (int i = 0; i < home_Block.Length; i++) home_Block[i].SetActive(true);
-        SetHomeTiles();
 
-        // 새 판이면 캐릭터부터 고른다 (이어하기로 들어온 판은 저장된 캐릭터 그대로). 고르면 로딩창이 한 번 더 뜬다
+        // 새 판이면 캐릭터부터 고른다 (이어하기로 들어온 판은 저장된 캐릭터 그대로).
+        // 고르는 동안 게임은 시작되지 않는다: 집도 음악도 아직 없고 게임의 시간도 멈춰 있다 (BattleSpeed.Refresh).
+        // 고르면 로딩창이 한 번 더 뜨고, 그 뒤에서 집을 깐다
         if (GameManager.PickPending && CharacterSelect.Instance != null)
         {
             CharacterSelect.Instance.Open();
-            while (CharacterSelect.Instance.IsOpen) yield return null;
+            while (CharacterSelect.IsPicking) await Waits.Frame(stop);
+            SoundClips.instance.PlayFieldBgm();
         }
         GameManager.PickPending = false;
 
-        while (RetroDesktop.IsLoading) yield return null;
+        for (int i = 0; i < home_Block.Length; i++) home_Block[i].SetActive(true);
+        SetHomeTiles();
+
+        while (RetroDesktop.IsLoading) await Waits.Frame(stop);
 
         ArriveHome();
     }
@@ -384,21 +389,23 @@ public class Setting : MonoBehaviour
         get { return GameManager.passive_GoldRush ? GameBalance.MaxCoinCountGoldRush : GameBalance.MaxCoinCount; }
     }
 
+    private readonly TaskSlot _coinSpawn = new TaskSlot();
+
     /// <summary>코인 놓기를 (다시) 시작한다. 겹쳐 돌지 않게 항상 먼저 멈춘다.</summary>
     public void RestartCoinSpawn()
     {
-        StopCoroutine("SpawnCoin");
-        if (_inCave) StartCoroutine("SpawnCoin");
+        _coinSpawn.Stop();
+        if (_inCave) SpawnCoin(_coinSpawn.Begin(this)).Forget();
     }
 
     public void StopCoinSpawn()
     {
-        StopCoroutine("SpawnCoin");
+        _coinSpawn.Stop();
     }
 
-    public IEnumerator SpawnCoin()
+    private async UniTaskVoid SpawnCoin(CancellationToken stop)
     {
-        yield return Waits.Seconds(GameBalance.CoinFirstDelay);
+        await Waits.Seconds(GameBalance.CoinFirstDelay, stop);
 
         while (true)
         {
@@ -407,7 +414,7 @@ public class Setting : MonoBehaviour
 
             if (coinCount < maxCoinCount) PlaceCoin();
 
-            yield return Waits.Seconds(coinSpawnDeley);
+            await Waits.Seconds(coinSpawnDeley, stop);
         }
     }
 

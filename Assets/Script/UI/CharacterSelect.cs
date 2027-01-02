@@ -9,6 +9,7 @@ using UnityEngine.UI;
 /// 잠긴 캐릭터는 특성 자리에 해금 조건과 진행이 나온다. 카드 아래의 점은 몇 번째인지 보여 주고, 눌러서 바로 갈 수도 있다.
 /// 고르기: A/D·좌우 (W/S·위아래도 된다), 결정: E·Enter·Space 나 Play, Back 은 게임 창의 시작 메뉴로.
 /// 씬에는 없고 StateUI 가 실행 중에 만든다. 로딩창 뒤에서 <see cref="Setting"/> 이 열고, 닫힐 때까지 기다린다.
+/// 떠 있는 동안 게임은 아직 시작되지 않았다 (집도 음악도 없고, 게임의 시간도 멈춰 있다). 그래서 이 화면의 움직임은 실제 시간으로 한다.
 /// 이어하기로 들어온 판에서는 뜨지 않는다 (캐릭터는 판이 끝날 때까지 바뀌지 않는다).
 /// </summary>
 public class CharacterSelect : MonoBehaviour
@@ -58,6 +59,12 @@ public class CharacterSelect : MonoBehaviour
     public bool IsOpen
     {
         get { return gameObject.activeSelf; }
+    }
+
+    /// <summary>캐릭터를 고르는 중인지. 게임은 고른 뒤에 시작된다.</summary>
+    public static bool IsPicking
+    {
+        get { return Instance != null && Instance.IsOpen; }
     }
 
     public static CharacterSelect Create(Transform canvas)
@@ -243,6 +250,16 @@ public class CharacterSelect : MonoBehaviour
         gameObject.SetActive(true);
         Show(_selected);
         Pop(0.94f);
+    }
+
+    private void OnEnable()
+    {
+        BattleSpeed.Refresh();
+    }
+
+    private void OnDisable()
+    {
+        BattleSpeed.Refresh();
     }
 
     private void Pop(float from)

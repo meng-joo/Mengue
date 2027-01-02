@@ -4,7 +4,7 @@
 /// 전투 속도 (x1, x1.5, x2). 전투 화면이 떠 있는 동안에만 게임 시간(Time.timeScale)을 빠르게 한다.
 /// 일시정지 메뉴에서 바꾸고, 고른 값은 저장된다.
 ///
-/// Time.timeScale 은 여기서만 정한다 (Refresh). 일시정지, 타격 순간의 멈칫(HitStop),
+/// Time.timeScale 은 여기서만 정한다 (Refresh). 일시정지, 캐릭터를 고르는 동안의 멈춤, 타격 순간의 멈칫(HitStop),
 /// 패링 타이밍 동안의 x1 고정(Hold)이 서로의 값을 덮어쓰지 않게 하기 위해서다.
 /// </summary>
 public static class BattleSpeed
@@ -98,7 +98,7 @@ public static class BattleSpeed
     /// <summary>지금 상태에 맞는 게임 시간 배율을 다시 정한다.</summary>
     public static void Refresh()
     {
-        if (RetroDesktop.GameHeld) Time.timeScale = 0f;
+        if (RetroDesktop.GameHeld || CharacterSelect.IsPicking) Time.timeScale = 0f;
         else if (_hitStopUntil > 0f && Time.unscaledTime < _hitStopUntil) Time.timeScale = _hitStopScale;
         else Time.timeScale = Active && !_held ? Current : 1f;
     }

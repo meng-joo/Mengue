@@ -1,5 +1,5 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 public class EffectImage : MonoBehaviour
@@ -7,7 +7,7 @@ public class EffectImage : MonoBehaviour
     Material m;
     MeshFilter mf = null;
     // GameObject afterImageObj = null;
-    Coroutine fadeoutCoroutine = null;
+    private readonly TaskSlot _fade = new TaskSlot();
     float originAlpha = 0f;
     public Mesh mesh { get { return mf.mesh; } }
 
@@ -26,27 +26,27 @@ public class EffectImage : MonoBehaviour
 
     public void CreateAfterImage(Vector3 position, Quaternion rot, float time)
     {
-        if (fadeoutCoroutine == null)
+        if (!_fade.IsRunning)
         {
             gameObject.SetActive(true);
             gameObject.transform.position = position;
             gameObject.transform.rotation = rot;
 
             mf.mesh = mesh;
-            fadeoutCoroutine = StartCoroutine(FadeOut(time));
+            FadeOut(time, _fade.Begin(this)).Forget();
         }
     }
 
-    IEnumerator FadeOut(float time)
+    private async UniTaskVoid FadeOut(float time, CancellationToken stop)
     {
         while (time > 0f)
         {
             time -= Time.deltaTime;
             m.color = new Color(m.color.r, m.color.g, m.color.b, originAlpha * time);
-            yield return null;
+            await Waits.Frame(stop);
         }
 
         gameObject.SetActive(false);
-        fadeoutCoroutine = null;
+        _fade.End(stop);
     }
 }

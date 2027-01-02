@@ -36,7 +36,7 @@ public class GameManager : MonoBehaviour
     public static RunData Run;
     /// <summary>이어하기로 들어올 때, 씬을 부르기 전에 넣어 두는 저장 내용.</summary>
     public static RunData PendingRun;
-    /// <summary>새 판이라 아직 캐릭터를 고르지 않았다. (집이 깔린 뒤 <see cref="CharacterSelect"/> 가 뜬다)</summary>
+    /// <summary>새 판이라 아직 캐릭터를 고르지 않았다. (<see cref="CharacterSelect"/> 가 뜨고, 고른 뒤에 집이 깔린다)</summary>
     public static bool PickPending;
 
     public static int Attack;

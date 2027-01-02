@@ -1,5 +1,5 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using DG.Tweening;
 using TMPro;
@@ -17,6 +17,7 @@ public class StartMengueTitle : MonoBehaviour
     #region 타이틀 연출 건너뛰기
     private Vector3[] _titleScale;   // 글자들의 원래 크기 (흔들리는 도중에 건너뛰어도 되돌릴 수 있게)
     private bool _titleRunning;
+    private readonly TaskSlot _title = new TaskSlot();
     private bool _clientStarted;
     #endregion
 
@@ -48,10 +49,10 @@ public class StartMengueTitle : MonoBehaviour
 
     public void StartGame()
     {
-        StartCoroutine(SetMengTitle());
+        SetMengTitle(_title.Begin(this)).Forget();
     }
 
-    IEnumerator SetMengTitle()
+    private async UniTaskVoid SetMengTitle(CancellationToken stop)
     {
         // 주의: 이 시퀀스는 아래 0.7초 대기 중에 (빈 채로) 끝나 버리므로, 뒤의 seq.Append는 트윈을 묶지 못한다.
         // 그 결과 글자마다 '떨어지기'와 '흔들리기'가 동시에 재생되는 것이 원본 연출이라 그대로 둔다.
@@ -59,7 +60,7 @@ public class StartMengueTitle : MonoBehaviour
         _titleRunning = true;
         _clientStarted = false;
 
-        yield return Waits.Seconds(0.7f);
+        await Waits.Seconds(0.7f, stop);
 
         for (int i = 0; i < titleText.Length; i++)
         {
@@ -67,19 +68,19 @@ public class StartMengueTitle : MonoBehaviour
             seq.Append(titleText[i].transform.DOMoveY(0, 0.7f).SetLink(gameObject)).SetEase(Ease.InCirc);
             seq.Append(titleText[i].transform.DOShakeScale(1f, 0.26f).SetLink(gameObject));
 
-            yield return Waits.Seconds(0.3f);
+            await Waits.Seconds(0.3f, stop);
             _audio.Play();
         }
 
-        yield return Waits.Seconds(1f);
+        await Waits.Seconds(1f, stop);
 
         for (int i = 0; i < titleText.Length; i++)
         {
             titleText[i].gameObject.SetActive(false);
-            yield return Waits.Seconds(0.05f);
+            await Waits.Seconds(0.05f, stop);
         }
 
-        yield return Waits.Seconds(0.7f);
+        await Waits.Seconds(0.7f, stop);
 
         _clientStarted = true;
         _gameClient.StartGame();
@@ -87,9 +88,10 @@ public class StartMengueTitle : MonoBehaviour
         for (int i = 0; i < titleText.Length; i++)
         {
             titleText[i].transform.position += new Vector3(0, 7, 0);
-            yield return Waits.Seconds(0.05f);
+            await Waits.Seconds(0.05f, stop);
         }
         _titleRunning = false;
+        _title.End(stop);
     }
 
     /// <summary>
@@ -100,7 +102,7 @@ public class StartMengueTitle : MonoBehaviour
     {
         if (!_titleRunning) return;
 
-        StopAllCoroutines();
+        _title.Stop();
         _titleRunning = false;
 
         for (int i = 0; i < titleText.Length; i++)

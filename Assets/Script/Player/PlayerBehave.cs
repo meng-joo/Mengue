@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -100,7 +101,7 @@ public class PlayerBehave : MonoBehaviour
     #region 전투 진입 연출
     private enum Intro { None, Field, Battle }   // Field: 필드에서 마주친 순간, Battle: 화면 전환 ~ 전투 카메라 소개
 
-    private Coroutine _battleIntro;
+    private readonly TaskSlot _battleIntro = new TaskSlot();
     private Intro _intro = Intro.None;
     private bool _enemyFirst;
     private bool _challenge;
@@ -124,7 +125,7 @@ public class PlayerBehave : MonoBehaviour
         if (_battleEffect == null) _battleEffect = FindAnyObjectByType<BattleEffect>(FindObjectsInactive.Include);
         if (maincam == null) maincam = Camera.main;
 
-        // VS 연출 오브젝트가 꺼져 있으면 코루틴을 돌릴 수 없다
+        // VS 연출 오브젝트가 꺼져 있으면 트윈이 돌지 않는다
         if (_battleEffect != null && !_battleEffect.gameObject.activeSelf) _battleEffect.gameObject.SetActive(true);
 
         exclamationMark = transform.Find("ExclamationMark").GetComponent<TextMeshPro>();
@@ -585,10 +586,10 @@ public class PlayerBehave : MonoBehaviour
         _PlayerBattle.Invoke();
 
         _intro = Intro.Field;
-        _battleIntro = StartCoroutine(EncounterIntro(enemy));
+        EncounterIntro(enemy, _battleIntro.Begin(this)).Forget();
     }
 
-    private IEnumerator EncounterIntro(Enemy enemy)
+    private async UniTaskVoid EncounterIntro(Enemy enemy, CancellationToken stop)
     {
         Vector3 me = new Vector3(GridX, 0f, GridZ);
         Vector3 foe = new Vector3(enemy.GridX, 0f, enemy.GridZ);
@@ -636,8 +637,9 @@ public class PlayerBehave : MonoBehaviour
             _fieldCamera.Shake(0.16f, 0.28f);
         }
 
-        yield return Waits.Seconds(0.75f);
+        await Waits.Seconds(0.75f, stop);
 
+        _battleIntro.End(stop);
         StartTransition(enemy);
     }
 
@@ -659,7 +661,7 @@ public class PlayerBehave : MonoBehaviour
 
         if (_intro == Intro.Field)
         {
-            StopCoroutine(_battleIntro);
+            _battleIntro.Stop();
             StartTransition(_battleEnemy);
         }
 
@@ -746,14 +748,14 @@ public class PlayerBehave : MonoBehaviour
     /// <summary>전투가 끝났다(이겼거나 도망쳤다). 필드로 돌아간다.</summary>
     public void EndBattle()
     {
-        StartCoroutine(EndBattleSettting());
+        EndBattleSettting(destroyCancellationToken).Forget();
     }
 
-    IEnumerator EndBattleSettting()
+    private async UniTaskVoid EndBattleSettting(CancellationToken stop)
     {
         _skillUI.HideSkillUI();
         _battleCamera.SetIdle(false);
-        yield return Waits.Seconds(1.3f);
+        await Waits.Seconds(1.3f, stop);
 
         _battleCamera.gameObject.SetActive(false);
         SetMainCanvasCamera();
@@ -773,7 +775,7 @@ public class PlayerBehave : MonoBehaviour
         _prompt.SetVisible(true);
         SoundClips.instance.PlayFieldBgm();
 
-        yield return Waits.Seconds(0.45f);
+        await Waits.Seconds(0.45f, stop);
 
         BattleSpeed.Apply(false);
         _playerState = PlayerState.IDLE;

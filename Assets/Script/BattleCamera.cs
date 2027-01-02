@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using DG.Tweening;
@@ -482,20 +483,22 @@ public class BattleCamera : MonoBehaviour
         DOTween.To(() => _punch, value => _punch = value, 0f, duration).SetEase(Ease.OutQuad).SetLink(gameObject);
     }
 
+    private readonly TaskSlot _hitFade = new TaskSlot();
+
     /// <summary>맞았을 때 화면이 붉게 번쩍인다.</summary>
     public void HitFlash()
     {
         if (hitSprite == null || !isActiveAndEnabled) return;
 
-        StopCoroutine("FadeHitImage");
+        CancellationToken stop = _hitFade.Begin(this);
         Color color = hitSprite.color;
         color.a = 0f;
         hitSprite.color = color;
         hitSprite.gameObject.SetActive(true);
-        StartCoroutine("FadeHitImage");
+        FadeHitImage(stop).Forget();
     }
 
-    IEnumerator FadeHitImage()
+    private async UniTaskVoid FadeHitImage(CancellationToken stop)
     {
         Color c = hitSprite.color;
         float wait = 0f;
@@ -505,7 +508,7 @@ public class BattleCamera : MonoBehaviour
             c.a += 0.1f;
             hitSprite.color = c;
             wait += Pace.TwoFrames;
-            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
+            while (wait > Pace.Epsilon) { await Waits.Frame(stop); wait -= Time.deltaTime; }
         }
 
         while (c.a >= 0)
@@ -513,10 +516,11 @@ public class BattleCamera : MonoBehaviour
             c.a -= 0.1f;
             hitSprite.color = c;
             wait += Pace.TwoFrames;
-            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
+            while (wait > Pace.Epsilon) { await Waits.Frame(stop); wait -= Time.deltaTime; }
         }
 
         hitSprite.gameObject.SetActive(false);
+        _hitFade.End(stop);
     }
     #endregion
 }

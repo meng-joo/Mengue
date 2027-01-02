@@ -1,7 +1,8 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Text;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -118,14 +119,14 @@ public class RetroDesktop : MonoBehaviour
     private Vector2 _lastSize;
 
     private bool _booting, _launching;
-    private Coroutine _bootRoutine;
+    private readonly TaskSlot _bootTask = new TaskSlot();
 
     // MENGUE.exe 창
     private Window _game;
     private RectTransform _client;          // 창에서 게임이 보이는 칸
     private RectTransform _menuRoot;        // 시작 메뉴 (제목, 새 게임 ...)
     private LoadingScreen _loading;
-    private Coroutine _loadRoutine;
+    private readonly TaskSlot _loadTask = new TaskSlot();
     private RawImage _picture;              // 게임의 그림
     private GameObject _heldNote;
     private Image _sizeIcon;
@@ -142,7 +143,7 @@ public class RetroDesktop : MonoBehaviour
     private readonly List<MenuRow> _menu = new List<MenuRow>();
     private int _menuIndex;
     private bool _menuReady;
-    private Coroutine _typing;
+    private readonly TaskSlot _typeTask = new TaskSlot();
 
     // 물음 창 ("처음부터 다시 시작할까요?", "게임을 끝낼까요?")
     private Window _dialog;
@@ -162,7 +163,7 @@ public class RetroDesktop : MonoBehaviour
     /// <summary>부팅 중이거나 씬을 여는 중이라 아무것도 누를 수 없는지.</summary>
     public bool IsBusy { get { return _booting || _launching; } }
     /// <summary>로딩창이 떠 있는지 (게임은 그 뒤에서 멈춘 채로 준비한다).</summary>
-    public static bool IsLoading { get { return Instance != null && Instance._loadRoutine != null; } }
+    public static bool IsLoading { get { return Instance != null && Instance._loadTask.IsRunning; } }
     /// <summary>게임이 키보드와 마우스를 받고 있는지.</summary>
     public bool IsPlaying { get { return _running && _focused != null && _focused == _game; } }
     /// <summary>게임 위에 뜨는 창(설정, 물음)의 자리: 게임 창의 가운데.</summary>
@@ -316,7 +317,7 @@ public class RetroDesktop : MonoBehaviour
 
         if (first)
         {
-            _bootRoutine = StartCoroutine(Boot(GamePrefs.GetInt(GamePrefs.BootSeen, 0) == 1));
+            Boot(GamePrefs.GetInt(GamePrefs.BootSeen, 0) == 1, _bootTask.Begin(this)).Forget();
         }
         else if (_menuAfter && _game != null)
         {
@@ -570,7 +571,7 @@ public class RetroDesktop : MonoBehaviour
     #endregion
 
     #region 부팅
-    private IEnumerator Boot(bool quick)
+    private async UniTaskVoid Boot(bool quick, CancellationToken stop)
     {
         _booting = true;
         _boot.gameObject.SetActive(true);
@@ -578,10 +579,10 @@ public class RetroDesktop : MonoBehaviour
         float pace = quick ? 0.3f : 1f;      // 한 번 본 뒤에는 빠르게 지나간다
 
         StringBuilder text = new StringBuilder();
-        yield return BootLine(text, "<color=#FFFFFF>MENG BIOS v2.02</color>", 0.12f * pace);
-        yield return BootLine(text, "Copyright (C) 2022, MENG SOFT", 0.5f * pace);
-        yield return BootLine(text, "", 0.1f * pace);
-        yield return BootLine(text, "MENG-586 CPU at 133MHz", 0.3f * pace);
+        await BootLine(text, "<color=#FFFFFF>MENG BIOS v2.02</color>", 0.12f * pace, stop);
+        await BootLine(text, "Copyright (C) 2022, MENG SOFT", 0.5f * pace, stop);
+        await BootLine(text, "", 0.1f * pace, stop);
+        await BootLine(text, "MENG-586 CPU at 133MHz", 0.3f * pace, stop);
 
         // 메모리를 세는 숫자가 올라간다
         const int Memory = 65536, Chunk = 4096;
@@ -590,19 +591,19 @@ public class RetroDesktop : MonoBehaviour
         {
             _bootText.text = before + "Memory Test :  " + counted + "K";
             if (counted % (Chunk * 4) == 0) PlaySound(Sfx.DeskTick);
-            yield return Waits.Seconds(Step * pace);
+            await Waits.Seconds(Step * pace, stop);
         }
         PlaySound(Sfx.DeskBeep);
-        yield return BootLine(text, "Memory Test :  " + Memory + "K OK", 0.25f * pace);
-        yield return BootLine(text, "", 0.1f * pace);
-        yield return BootLine(text, "Detecting IDE Primary Master ... MENG-HDD 1.2GB", 0.35f * pace);
-        yield return BootLine(text, "Detecting IDE Primary Slave  ... CD-ROM 8X", 0.3f * pace);
-        yield return BootLine(text, "Detecting Sound Card         ... BEEP-16", 0.45f * pace);
-        yield return BootLine(text, "", 0.1f * pace);
-        yield return BootLine(text, "Starting MENG-DOS...", 0.6f * pace);
-        yield return BootLine(text, "", 0.1f * pace);
-        yield return BootLine(text, "C:\\>cd MENGUE", 0.3f * pace);
-        yield return BootLine(text, "C:\\MENGUE>desktop.exe_", 0.55f * pace);
+        await BootLine(text, "Memory Test :  " + Memory + "K OK", 0.25f * pace, stop);
+        await BootLine(text, "", 0.1f * pace, stop);
+        await BootLine(text, "Detecting IDE Primary Master ... MENG-HDD 1.2GB", 0.35f * pace, stop);
+        await BootLine(text, "Detecting IDE Primary Slave  ... CD-ROM 8X", 0.3f * pace, stop);
+        await BootLine(text, "Detecting Sound Card         ... BEEP-16", 0.45f * pace, stop);
+        await BootLine(text, "", 0.1f * pace, stop);
+        await BootLine(text, "Starting MENG-DOS...", 0.6f * pace, stop);
+        await BootLine(text, "", 0.1f * pace, stop);
+        await BootLine(text, "C:\\>cd MENGUE", 0.3f * pace, stop);
+        await BootLine(text, "C:\\MENGUE>desktop.exe_", 0.55f * pace, stop);
 
         // 운영체제가 뜬다
         _splash.gameObject.SetActive(true);
@@ -610,28 +611,27 @@ public class RetroDesktop : MonoBehaviour
         for (int i = 0; i < _splashBlocks.Count; i++)
         {
             _splashBlocks[i].SetActive(true);
-            yield return Waits.Seconds(quick ? Step : Step * 2.5f);
+            await Waits.Seconds(quick ? Step : Step * 2.5f, stop);
         }
-        yield return Waits.Seconds(0.35f);
+        await Waits.Seconds(0.35f, stop);
 
-        _bootRoutine = null;
+        _bootTask.End(stop);
         EndBoot();
     }
 
-    private IEnumerator BootLine(StringBuilder text, string line, float wait)
+    private async UniTask BootLine(StringBuilder text, string line, float wait, CancellationToken stop)
     {
         text.Append(line).Append('\n');
         _bootText.text = text.ToString();
         if (line.Length > 0) PlaySound(Sfx.DeskTick);
-        yield return Waits.Seconds(wait);
+        await Waits.Seconds(wait, stop);
     }
 
     /// <summary>부팅 화면을 끝까지 본 것과 같은 상태로 바로 넘긴다.</summary>
     public void SkipBoot()
     {
         if (!_booting) return;
-        if (_bootRoutine != null) StopCoroutine(_bootRoutine);
-        _bootRoutine = null;
+        _bootTask.Stop();
         EndBoot();
     }
 
@@ -644,16 +644,16 @@ public class RetroDesktop : MonoBehaviour
             GamePrefs.Save();
         }
         _boot.gameObject.SetActive(false);
-        StartCoroutine(Arrive());
+        Arrive(destroyCancellationToken).Forget();
     }
 
     // 바탕화면이 나타난다: 아이콘이 하나씩 톡톡 놓인다
-    private IEnumerator Arrive()
+    private async UniTaskVoid Arrive(CancellationToken stop)
     {
         for (int i = 0; i < _icons.Count; i++) _icons[i].root.gameObject.SetActive(false);
         for (int i = 0; i < _icons.Count; i++)
         {
-            yield return Waits.Seconds(Step * 2f);
+            await Waits.Seconds(Step * 2f, stop);
             _icons[i].root.gameObject.SetActive(true);
             PlaySound(Sfx.DeskIcon, 1f + i * 0.06f);
         }
@@ -912,20 +912,20 @@ public class RetroDesktop : MonoBehaviour
         _windows.Add(window);
         LayoutTasks();
         Focus(window);
-        StartCoroutine(Pop(window.root));
+        Pop(window.root, destroyCancellationToken).Forget();
         PlaySound(Sfx.WindowOpen);
         return true;
     }
 
     // 창이 열릴 때: 작게 → 조금 작게 → 제 크기 (부드럽게 커지지 않는다)
-    private IEnumerator Pop(RectTransform root)
+    private async UniTaskVoid Pop(RectTransform root, CancellationToken stop)
     {
         float[] steps = { 0.55f, 0.8f, 1f };
         for (int i = 0; i < steps.Length; i++)
         {
-            if (root == null) yield break;
+            if (root == null) return;
             root.localScale = new Vector3(steps[i], steps[i], 1f);
-            for (float t = 0f; t < Step; t += Time.unscaledDeltaTime) yield return null;       // 게임을 멈춰 둔 동안에도 열린다
+            for (float t = 0f; t < Step; t += Time.unscaledDeltaTime) await Waits.Frame(stop);       // 게임을 멈춰 둔 동안에도 열린다
         }
     }
 
@@ -1278,8 +1278,7 @@ public class RetroDesktop : MonoBehaviour
 
     private void ClearMenu()
     {
-        if (_typing != null) StopCoroutine(_typing);
-        _typing = null;
+        _typeTask.Stop();
         _menu.Clear();
         _menuReady = false;
         _hover = null;
@@ -1324,7 +1323,7 @@ public class RetroDesktop : MonoBehaviour
         LayoutGame();
         for (int i = 0; i < _menu.Count; i++) _menu[i].back.gameObject.SetActive(false);
         _menuIndex = saved != null ? 1 : 0;
-        _typing = StartCoroutine(TypeTitle());
+        TypeTitle(_typeTask.Begin(this)).Forget();
     }
 
     // 풀린 뒤 아직 선택 화면에서 보지 않은 캐릭터. 클리어로 풀린 것은 엔딩으로 바로 넘어가서 게임 안의 안내를 볼 수 없다
@@ -1346,31 +1345,30 @@ public class RetroDesktop : MonoBehaviour
     private const string GameName = "MENGUE";
 
     // 제목이 한 글자씩 찍히고, 메뉴가 한 줄씩 나온다
-    private IEnumerator TypeTitle()
+    private async UniTaskVoid TypeTitle(CancellationToken stop)
     {
-        yield return Waits.Seconds(0.2f);
+        await Waits.Seconds(0.2f, stop);
         for (int i = 1; i <= GameName.Length; i++)
         {
             _gameTitle.text = GameName.Substring(0, i);
             PlaySound(Sfx.DeskIcon, 0.8f + i * 0.06f);
-            yield return Waits.Seconds(0.13f);
+            await Waits.Seconds(0.13f, stop);
         }
-        yield return Waits.Seconds(0.15f);
+        await Waits.Seconds(0.15f, stop);
         for (int i = 0; i < _menu.Count; i++)
         {
             _menu[i].back.gameObject.SetActive(true);
             PlaySound(Sfx.DeskTick);
-            yield return Waits.Seconds(Step * 2f);
+            await Waits.Seconds(Step * 2f, stop);
         }
-        _typing = null;
+        _typeTask.End(stop);
         ShowMenu();
     }
 
     private void FinishTyping()
     {
         if (_game == null || _menuReady) return;
-        if (_typing != null) StopCoroutine(_typing);
-        _typing = null;
+        _typeTask.Stop();
         ShowMenu();
     }
 
@@ -1539,7 +1537,7 @@ public class RetroDesktop : MonoBehaviour
         _launching = true;
         NewLoading(character);
         Hold();
-        _loadRoutine = StartCoroutine(LoadScene(saved));
+        LoadScene(saved, _loadTask.Begin(this)).Forget();
     }
 
     /// <summary>이미 열려 있는 게임을 로딩창으로 가린다 (캐릭터를 고른 뒤). 다 차면 저절로 걷힌다.</summary>
@@ -1548,7 +1546,7 @@ public class RetroDesktop : MonoBehaviour
         _launching = true;
         NewLoading(character);
         Hold();
-        _loadRoutine = StartCoroutine(FillLoading(0f));
+        FillLoading(0f, _loadTask.Begin(this)).Forget();
     }
 
     // 띄울 때마다 새로 만든다. 하나를 돌려쓰면, 닫힌 게임 창에서 빼내 새 창에 넣은 뒤로는 켜져 있어도 그려지지 않는다
@@ -1562,7 +1560,7 @@ public class RetroDesktop : MonoBehaviour
     }
 
     // 막대의 앞쪽 절반은 씬을 읽는 동안, 뒤쪽 절반은 열린 씬이 자리 잡는 동안 찬다
-    private IEnumerator LoadScene(RunData saved)
+    private async UniTaskVoid LoadScene(RunData saved, CancellationToken stop)
     {
         AsyncOperation load = SceneManager.LoadSceneAsync("MainGame");
         load.allowSceneActivation = false;
@@ -1571,33 +1569,33 @@ public class RetroDesktop : MonoBehaviour
         {
             shown = Mathf.MoveTowards(shown, Mathf.Min(0.5f, load.progress), LoadStep);
             _loading.SetProgress(shown);
-            yield return null;
+            await Waits.Frame(stop);
         }
 
         // 씬이 열리면 GameManager 가 이 값을 받아 이번 판으로 쓴다 (null 이면 새 판)
         GameManager.PendingRun = saved;
         SaveGame.Suspended = false;
         load.allowSceneActivation = true;
-        while (!load.isDone) yield return null;
-        yield return FillLoading(0.5f);
+        while (!load.isDone) await Waits.Frame(stop);
+        await FillLoading(0.5f, stop);
     }
 
-    private IEnumerator FillLoading(float shown)
+    private async UniTask FillLoading(float shown, CancellationToken stop)
     {
         while (shown < 1f)
         {
             shown = Mathf.MoveTowards(shown, 1f, LoadStep);
             _loading.SetProgress(shown);
-            yield return null;
+            await Waits.Frame(stop);
         }
-        for (float t = 0f; t < LoadFullHold; t += Time.unscaledDeltaTime) yield return null;
+        for (float t = 0f; t < LoadFullHold; t += Time.unscaledDeltaTime) await Waits.Frame(stop);
 
-        _loadRoutine = null;
+        _loadTask.End(stop);
         _launching = false;
-        yield return null;      // 그동안 집에 캐릭터와 상태 표시가 나타난다
-        yield return null;
+        await Waits.Frame(stop);      // 그동안 집에 캐릭터와 상태 표시가 나타난다
+        await Waits.Frame(stop);
         // 그 사이에 캐릭터를 골라 로딩창이 다시 떴으면 그쪽이 걷는다
-        if (_loadRoutine == null && _loading != null) _loading.Open();
+        if (!_loadTask.IsRunning && _loading != null) _loading.Open();
     }
 
     // 씬이 열리는 순간의 긴 프레임에 막대가 한꺼번에 차지 않게 한다

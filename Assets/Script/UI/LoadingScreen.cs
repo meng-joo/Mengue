@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -30,6 +31,7 @@ public class LoadingScreen : MonoBehaviour
     private readonly Image[] _cells = new Image[Cells];
     private Color _color = Color.white;
     private float _shownAt;
+    private readonly TaskSlot _split = new TaskSlot();
 
     public GameObject Panel { get { return _back.gameObject; } }
 
@@ -78,7 +80,7 @@ public class LoadingScreen : MonoBehaviour
     /// <summary>character 번 캐릭터로 로딩창을 띄운다. 막대는 비어 있다.</summary>
     public void Show(int character)
     {
-        StopAllCoroutines();
+        _split.Stop();
         _color = Characters.Color(character);
         _face.sprite = PixelArt.Face(character);
         _barBorder.color = _color;
@@ -103,15 +105,15 @@ public class LoadingScreen : MonoBehaviour
         if (!gameObject.activeInHierarchy) { Hide(); return; }
         _back.raycastTarget = false;
         _root.gameObject.SetActive(false);
-        StartCoroutine(Split());
+        Split(_split.Begin(this)).Forget();
     }
 
-    private IEnumerator Split()
+    private async UniTaskVoid Split(CancellationToken stop)
     {
         for (int i = 1; i < OpenSteps; i++)
         {
             SetGap((float)i / OpenSteps);
-            for (float t = 0f; t < OpenStepTime; t += Time.unscaledDeltaTime) yield return null;
+            for (float t = 0f; t < OpenStepTime; t += Time.unscaledDeltaTime) await Waits.Frame(stop);
         }
         Hide();
     }
@@ -119,6 +121,7 @@ public class LoadingScreen : MonoBehaviour
     /// <summary>로딩창을 없앤다.</summary>
     public void Hide()
     {
+        _split.Stop();
         gameObject.SetActive(false);
         Destroy(gameObject);
     }

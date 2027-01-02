@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
@@ -52,7 +53,8 @@ public class StoreUI : MonoBehaviour
     private TextMeshProUGUI _potionLabel;
     private InventoryUI _inventoryUI;
     private bool _leaving;
-    private Coroutine _idleRoutine;
+    private readonly TaskSlot _idle = new TaskSlot();
+    private readonly TaskSlot _typing = new TaskSlot();
 
     #region 대사 즉시 완성
     private int _typeSerial;        // 문장을 찍기 시작할 때마다 1씩 늘어난다
@@ -381,19 +383,18 @@ public class StoreUI : MonoBehaviour
             SetText($"적이 세졌습니다. (레벨 {level}, 잡으면 ${(long)GameManager.EnemyMoneyNow * GameManager.MoneyValue}) ");
         }
 
-        if (_idleRoutine != null) StopCoroutine(_idleRoutine);
-        _idleRoutine = StartCoroutine(SetIdle(2.5f));
+        SetIdle(2.5f, _idle.Begin(this)).Forget();
 
         // 능력치·화면 글자 갱신
         if (PlayerBehave.instance != null) PlayerBehave.instance.PassiveApply();
         else UpdatePriceText();
     }
 
-    IEnumerator SetIdle(float value)
+    private async UniTaskVoid SetIdle(float value, CancellationToken stop)
     {
-        yield return Waits.Seconds(value);
+        await Waits.Seconds(value, stop);
         if (!_ischatting && !_leaving) SetText("어떤게 좋으신가요? ");
-        _idleRoutine = null;
+        _idle.End(stop);
     }
     #endregion
 
@@ -525,15 +526,11 @@ public class StoreUI : MonoBehaviour
         if (PlayerBehave._playerState != PlayerBehave.PlayerState.INSTORE) return;
         if (_inventoryUI != null && _inventoryUI.IsOpen) return;
 
-        StopCoroutine("ShowStoreBehave");
+        _typing.Stop();
         _typeSkipSerial = _typeSerial;
         _typingChars = null;
         _ischatting = false;
-        if (_idleRoutine != null)
-        {
-            StopCoroutine(_idleRoutine);
-            _idleRoutine = null;
-        }
+        _idle.Stop();
 
         _storeBuyPanelText.text = text;
     }
@@ -600,29 +597,26 @@ public class StoreUI : MonoBehaviour
     #region 상점 주인의 말
     public void SetText(string text)
     {
-        StopCoroutine("ShowStoreBehave");
-        StartCoroutine("ShowStoreBehave", text);
+        ShowStoreBehave(text, _typing.Begin(this)).Forget();
     }
 
-    /// <summary>
-    /// 상점 주인의 말을 한 글자씩 찍는다. 이름으로 시작하고 멈추는 코루틴이므로("ShowStoreBehave") 메서드 이름을 바꾸지 말 것.
-    /// </summary>
-    IEnumerator ShowStoreBehave(string text)
+    /// <summary>상점 주인의 말을 한 글자씩 찍는다.</summary>
+    private async UniTaskVoid ShowStoreBehave(string text, CancellationToken stop)
     {
         _ischatting = true;
         char[] chars = text.ToCharArray();
         int serial = ++_typeSerial;
         _typingChars = chars;
 
-        WaitForSeconds wait = Waits.Seconds(0.04f);
         for (int i = 1; i <= chars.Length; i++)
         {
-            if (serial <= _typeSkipSerial) yield break;   // 클릭으로 이미 다 보여 줬다 (마무리도 거기서 했다)
+            if (serial <= _typeSkipSerial) break;   // 클릭으로 이미 다 보여 줬다
             _storeBuyPanelText.SetCharArray(chars, 0, i);
-            yield return wait;
+            await Waits.Seconds(0.04f, stop);
         }
         if (serial == _typeSerial) _typingChars = null;
         _ischatting = false;
+        _typing.End(stop);
     }
 
     // 버튼의 onClick(Update 단계) 뒤에 확인해야 "방금 누른 버튼이 띄운 말"이 바로 넘겨지지 않는다

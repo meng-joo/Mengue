@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
 using System.Text;
 using TMPro;
@@ -441,7 +442,7 @@ public class SpecialTiles : MonoBehaviour
         switch (tile.kind)
         {
             case Kind.Chest: OpenChest(tile, player); break;
-            case Kind.Luck: StartCoroutine(TryLuck(tile, player)); break;
+            case Kind.Luck: TryLuck(tile, player, destroyCancellationToken).Forget(); break;
             case Kind.Event: OpenEvent(tile, player); break;
             case Kind.Boss: ChallengeBoss(tile, player); break;
         }
@@ -523,7 +524,7 @@ public class SpecialTiles : MonoBehaviour
     }
 
     // 행운 칸: 글자가 빠르게 돌다가 멈추는 곳이 결과다. 좋은 일이 더 많지만 잃을 수도 있다
-    private IEnumerator TryLuck(Tile tile, PlayerBehave player)
+    private async UniTaskVoid TryLuck(Tile tile, PlayerBehave player, CancellationToken stop)
     {
         string[] faces = { "대박", "돈", "회복", "꽝", "돈 잃음", "다침" };
         Color good = ColorOf(Kind.Luck);
@@ -548,7 +549,7 @@ public class SpecialTiles : MonoBehaviour
         {
             text.text = i == Spins - 1 ? faces[pick] : faces[(pick + 1 + i * 5) % faces.Length];
             SoundClips.Play(Sfx.Roulette, 1f, 1f + i * 0.04f);
-            yield return Waits.Seconds(0.045f + i * 0.012f);
+            await Waits.Seconds(0.045f + i * 0.012f, stop);
         }
 
         string result;
@@ -615,7 +616,7 @@ public class SpecialTiles : MonoBehaviour
         FloatingText.Spawn(at + new Vector3(0f, 0.6f, 0.2f), result, color, 4.6f, 0.8f, 1.2f);
         spinner.transform.localScale = Vector3.one * 1.25f;
 
-        yield return Waits.Seconds(0.7f);
+        await Waits.Seconds(0.7f, stop);
 
         Destroy(spinner);
         Remove(tile);

@@ -1,5 +1,5 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 public class ActiveEffect : MonoBehaviour
@@ -7,6 +7,8 @@ public class ActiveEffect : MonoBehaviour
     public GameObject _Onparticle;
     public Material _playerMat;
     public GameObject _disParticle;
+
+    private readonly TaskSlot _flash = new TaskSlot();
 
     private void OnEnable()
     {
@@ -16,10 +18,10 @@ public class ActiveEffect : MonoBehaviour
         transform.rotation = Quaternion.Euler(0, 180, 0);
         transform.position = Vector3.zero;
 
-        StartCoroutine(PlayerEffect());
+        PlayerEffect(_flash.Begin(this)).Forget();
     }
 
-    IEnumerator PlayerEffect()
+    private async UniTaskVoid PlayerEffect(CancellationToken stop)
     {
         Color _color = Color.white;
         _color.a = 1;
@@ -31,8 +33,9 @@ public class ActiveEffect : MonoBehaviour
             _color.g -= 0.05f;
             _color.b -= 0.05f;
 
-            yield return new WaitForSecondsRealtime(0.01f);
+            await Waits.RealSeconds(0.01f, stop);
         }
+        _flash.End(stop);
     }
 
     // 밝아졌다 어두워지는 효과가 끝났을 때의 색 (위 반복문의 마지막 값과 같다)
@@ -50,6 +53,8 @@ public class ActiveEffect : MonoBehaviour
 
     private void OnDisable()
     {
+        _flash.Stop();
+
         // 효과가 끝나기 전에 꺼지면(씬 전환, 에디터에서 플레이 중지) 재질 에셋이 밝은 채로 남는다. 끝난 상태로 맞춰 둔다
         if (_playerMat != null) _playerMat.SetColor("_EmissionColor", EndColor());
 

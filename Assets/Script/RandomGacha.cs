@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
@@ -168,7 +169,7 @@ public class RandomGacha : MonoBehaviour
             return;
         }
 
-        StartCoroutine(StartGachaEffect());
+        StartGachaEffect(destroyCancellationToken).Forget();
     }
 
     /// <summary>남은 아이템 중 하나를 가중치에 따라 뽑아 보관함에 넣는다. 남은 것이 없으면 -1.</summary>
@@ -215,7 +216,7 @@ public class RandomGacha : MonoBehaviour
         return drawn;
     }
 
-    IEnumerator StartGachaEffect()
+    private async UniTaskVoid StartGachaEffect(CancellationToken stop)
     {
         fadeImage.gameObject.SetActive(true);
 
@@ -227,10 +228,10 @@ public class RandomGacha : MonoBehaviour
             alphha.a += 0.02f;
             fadeImage.color = alphha;
             wait += Pace.OneFrame;
-            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
+            while (wait > Pace.Epsilon) { await Waits.Frame(stop); wait -= Time.deltaTime; }
         }
 
-        yield return Waits.Seconds(1.2f);
+        await Waits.Seconds(1.2f, stop);
 
         _showGachaItem.image.sprite = idleImage;
         _showGachaItem.enabled = true;
@@ -250,7 +251,7 @@ public class RandomGacha : MonoBehaviour
         Sequence seq = DOTween.Sequence().SetLink(gameObject);
         _showGachaItem.enabled = false;
 
-        StartCoroutine(WhiteImage());
+        WhiteImage(destroyCancellationToken).Forget();
 
         if (_grade == "Gold" || _grade == "Platinum" || _grade == "Meng")
         {
@@ -325,7 +326,7 @@ public class RandomGacha : MonoBehaviour
         seq.Append(_exitButton.transform.DOLocalMoveY(-403, 0.1f));
     }
 
-    IEnumerator WhiteImage()
+    private async UniTaskVoid WhiteImage(CancellationToken stop)
     {
         // 원본은 한 프레임에 0.01씩 올렸다. 주사율과 무관하게 60프레임 때의 속도로 진행한다.
         Color alphaa = whiteImage.color;
@@ -338,7 +339,7 @@ public class RandomGacha : MonoBehaviour
             wait += Pace.OneFrame;
             while (wait > Pace.Epsilon)
             {
-                yield return null;
+                await Waits.Frame(stop);
                 wait -= Time.deltaTime;
                 // 같은 이미지의 색을 DOTween도 움직이고 있다(등급 연출). 원본처럼 매 프레임 이 값으로 덮어쓴다.
                 if (wait > Pace.Epsilon) whiteImage.color = alphaa;
@@ -350,16 +351,16 @@ public class RandomGacha : MonoBehaviour
     public void GachaExitButton()
     {
         if (_exiting) return;
-        StartCoroutine(Exit());
+        Exit(destroyCancellationToken).Forget();
     }
 
-    IEnumerator Exit()
+    private async UniTaskVoid Exit(CancellationToken stop)
     {
         _exiting = true;
         _showGachaItem.transform.DOLocalMoveY(-830, 0.18f).SetLink(gameObject);
         _exitButton.transform.DOLocalMoveY(-760, 0.1f).SetLink(gameObject);
 
-        yield return Waits.Seconds(1f);
+        await Waits.Seconds(1f, stop);
         SoundClips.instance.PlayStoreBgm();
 
         Color alphha = fadeImage.color;
@@ -369,7 +370,7 @@ public class RandomGacha : MonoBehaviour
             alphha.a -= 0.02f;
             fadeImage.color = alphha;
             wait += Pace.OneFrame;
-            while (wait > Pace.Epsilon) { yield return null; wait -= Time.deltaTime; }
+            while (wait > Pace.Epsilon) { await Waits.Frame(stop); wait -= Time.deltaTime; }
         }
         GameManager._isGacha = false;
 

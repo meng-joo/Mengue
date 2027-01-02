@@ -16,7 +16,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 - 시작 화면: 옛날 PC 가 켜진다 (부팅 글자 → 로고 → 바탕화면). 바탕화면의 MENGUE.exe 를 두 번 누르거나 Enter → 새 게임 / 이어하기 / 끝내기
 - **게임은 바탕화면의 MENGUE.exe 창 안에서 돌아간다.** 창의 □ 나 F11 로 화면 가득 키우고(다시 누르면 창으로) 고른 것은 다음에도 남는다.
   창의 X 는 끝낼지 묻고, 저장한 뒤 바탕화면으로 돌아간다. 바탕화면이나 다른 창을 누르면 게임이 멈추고("일시정지"), 게임 화면을 누르면 이어진다
-- 새 게임: **로딩창 → 캐릭터 선택 → 로딩창 → 집**. 이어하기: 로딩창 → 집. 죽었을 때도 새 게임과 같다
+- 새 게임: **로딩창 → 캐릭터 선택 → 로딩창 → 집**. 캐릭터를 고르는 동안 게임은 아직 시작되지 않는다 (집도 음악도 없고 시간도 멈춰 있다. 2027-01 사용자의 요청). 이어하기: 로딩창 → 집. 죽었을 때도 새 게임과 같다
 - 새 게임이면 **캐릭터 선택**부터 한다. 7명이고 처음에는 맹그만 쓸 수 있다. 나머지는 도전 과제로 하나씩 풀리고, 죽어도 풀린 채로 남는다.
   고른 캐릭터는 그 판이 끝날 때까지 바꿀 수 없다
 - 집(11x11): 상점 블록(위 가운데), 설정 블록(왼쪽 위), 퀘스트 게시판(오른쪽 위), 계단(아래 가운데). 적과 코인이 없다
@@ -68,6 +68,8 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
   `MengueDepthOfField`, `MengueMotionBlur` (Post Processing Stack v2 와 같은 식. 패키지 `com.unity.postprocessing` 은 옛 프로필을 읽기 위해 남겨 두었다)
 - UI 텍스트: TextMeshPro (`com.unity.ugui`에 포함, 네임스페이스 `TMPro`) + 일부 레거시 `Text`
 - 트윈: DOTween (`Assets/Plugins/Demigiant`, DLL)
+- 시간을 두고 이어지는 일: UniTask 2.5.12 (`Packages/manifest.json` 의 `com.cysharp.unitask`. MIT). **코루틴은 쓰지 않는다** (아래 "비동기 (UniTask)").
+  깃허브 주소로 받는 패키지라서, 처음 여는 컴퓨터에는 git 이 깔려 있고 인터넷이 되어야 한다 (한 번 받으면 `Library` 에 남는다)
 
 ## 검증
 스크립트를 고친 뒤에는 반드시 배치 모드로 컴파일을 확인한다. 로그에 `error CS`가 없어야 한다.
@@ -98,7 +100,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
     `PixelArt`(글자로 그린 아이콘과 캐릭터 얼굴), `FloatingText`(떠오르는 글자), `BattleActor`(전투 중 캐릭터의 몸짓), `TileTrail`(지나간 칸의 빛),
     `BattleStage`(전투에서 먼 곳이 검게 사라지는 것)
   - `System/` — 편의 기능 (일시정지·설정, 화면 옵션, 소리 크기, 전투 속도, 저장·이어하기), `Profile`(판이 끝나도 남는 기록: 해금·숙련)
-  - `Util/` — `Waits`, `Pace`, `Josa`(을/를 붙이기)
+  - `Util/` — `Waits`(기다리기), `TaskSlot`(한 번에 하나만 도는 일), `Pace`, `Josa`(을/를 붙이기)
   - `Rendering/` — URP 용 후처리 (`MengueBloom`, `MengueVignette`, `MenguePostFeature`)
   - `Editor/` — `MengueSetup` (에디터 메뉴 "Mengue"), `PixelFxImport` (픽셀 이펙트 그림의 들여오기 설정),
     `MengueStandardGUI` (Mengue/Standard 재질의 인스펙터. "은은한 빛" 막대 + 유니티의 Standard 인스펙터 그대로),
@@ -109,6 +111,7 @@ Unity로 만든 그리드 기반 3D 턴제 게임. 씬 흐름: Start → MainGam
 - `Assets/Shader/` — Built-in 때와 같은 화면을 내기 위한 전용 셰이더
 - `Assets/Prefab/`, `Assets/Mat/`, `Assets/Font/`, `Assets/Sound/`, `Assets/Image/` — 직접 만든 에셋
 - `Assets/Resources/PixelFx/` — 픽셀 이펙트의 프레임 띠 14장 + `NOTICE.txt` (출처와 MIT 라이선스 글. **게임을 배포할 때 함께 나가야 한다**)
+- `Assets/Resources/UniTask_LICENSE.txt` — UniTask 의 MIT 라이선스 글 (이것도 함께 나가야 한다. 패키지 안에는 들어 있지 않다)
 - `Assets/Resources/SfxBank.asset` — 효과음 표. 소리 이름마다 어떤 클립을 얼마나 크게 낼지 정해 둔다 (인스펙터에서 ▶ 로 들어 보고 바꿔 끼운다)
 - `기획/MENGUE_기획표.xlsx` — 사용자가 채우는 표 (그릴 것, 캐릭터, 아이템, 스킬, 적, 이벤트). 노란 칸이 사용자의 글이고 회색 칸은 만들 때의 게임 내용이다.
   읽을 때는 openpyxl 로 읽고, 사용자가 쓴 칸을 덮어쓰지 않는다. 그림은 `기획/그림/` 에 표의 파일 이름으로 들어온다
@@ -226,7 +229,9 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   (돌맹은 사용자가 그린 `Assets/Image/Mengue_Player_DolMeng.png` 을 점 그대로 옮긴 것이다. 그림을 고치면 `_faceRows` 도 다시 옮긴다. 선의 색은 `Characters` 가 정한다). 몸은 모두 같은 판이고 얼굴 그림과 선의 색만
   `MaterialPropertyBlock` 으로 바꾼다 (`PlayerBehave.ApplyCharacter`. 재질 에셋은 건드리지 않는다).
   VS 화면(`BattleEffect`)과 인벤토리(`InventoryUI`)의 얼굴도 고른 캐릭터를 따라간다 (맹그만 씬에 있는 원래 그림을 쓴다).
-  새 판이면 로딩창 뒤에서 `Setting.FirstHome` 이 집을 한 번에 깔고 `CharacterSelect` 를 열어 닫힐 때까지 기다린다 (`GameManager.PickPending`. 그동안은 저장하지 않는다)
+  새 판이면 `Setting.FirstHome` 이 집을 깔지 않은 채 `CharacterSelect` 를 열고 닫힐 때까지 기다린다 (`GameManager.PickPending`. 그동안은 저장하지 않는다).
+  고르는 동안(`CharacterSelect.IsPicking`)에는 게임의 시간이 멈춰 있고(`BattleSpeed.Refresh`) 음악도 없다. 고르면 둘째 로딩창 뒤에서 음악을 틀고 집을 깐다.
+  그래서 선택 화면의 움직임은 실제 시간으로 한다 (`SetUpdate(true)`, `Time.unscaledDeltaTime`)
 - 플레이어 판은 뒤집힌 면(바닥 쪽)이 전투 카메라를 본다. 그 면의 그림이 거꾸로 나오지 않게 시작할 때 메시를 한 벌 복사해
   그 면의 UV 만 돌린다 (`PlayerBehave.TurnBackFace`)
 - 콤보(`Combo`)는 저장하지 않는다. 더하고 끊는 곳은 `SkillUI`, 필드에서 시간이 흐르는 곳은 `PlayerBehave` 다
@@ -240,7 +245,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - 내 차례를 열고 닫는 것은 `SkillUI.SetTurn` 뿐이다. 전투 메뉴는 내 차례에만 마우스와 숫자 키를 받고, 그 밖에는 흐려진다 (`BattleMenu.SetTurn`. 패링이나 대사를 넘기는 클릭이 단추를 누르지 않게).
   내가 먼저인 전투에서도 버튼은 소개가 끝나고 내 차례가 열릴 때 나온다.
   (씬의 스킬 창 `SkillPanel` 은 쓰지 않고 감춘다. 씬의 단추가 부르는 `SkillUI` 의 메서드는 메뉴의 쪽을 바꾸는 일로 이어진다)
-- 전투 진행은 `SkillUI`의 코루틴 한 줄기다 (플레이어 행동 → 적 차례 → 다음 턴). 턴 여부는 `SkillUI`가 들고 있다.
+- 전투 진행은 `SkillUI`의 async 메서드 한 줄기다 (플레이어 행동 → 적 차례 → 다음 턴). 턴 여부는 `SkillUI`가 들고 있다.
   적의 차례에는 `ParryUI`(고리)가 입력을 받고 결과(Perfect/Good/Miss)에 따라 피해와 반격이 정해진다
 - 전투 연출: 플레이어 공격은 칼 없이 제자리 점프 → 내려찍기(`BattleActor.JumpSlam`) + `BattleFx` 의 이펙트
   (기본·치명타·아이템 효과마다 다르다)
@@ -275,7 +280,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   전투에 들어가면 `Setting.ShowOnlyEnemy(적)` 이 다른 적의 몸을 감추고 `DimFar` 가 어둠(`BattleStage`)을 부른다. 끝나면 `ShowOnlyEnemy(null)` 로 모두 되돌린다
   (적은 꺼지지 않고 보이지만 않는다. 전투 중에는 어차피 움직이지 않는다)
   서 있는 판의 앞면에는 필드의 빛이 닿지 않아서 카메라에 전투용 빛(`BattleLight`)이 붙어 있다
-- `Time.timeScale` 은 `BattleSpeed.Refresh()` 만 바꾼다 (멈춤(`RetroDesktop.GameHeld`) 0 → 타격 멈춤 → 전투 속도. 패링 고리가 도는 동안은 전투 속도를 적용하지 않는다)
+- `Time.timeScale` 은 `BattleSpeed.Refresh()` 만 바꾼다 (멈춤(`RetroDesktop.GameHeld`)과 캐릭터를 고르는 동안 0 → 타격 멈춤 → 전투 속도. 패링 고리가 도는 동안은 전투 속도를 적용하지 않는다)
 - `FloatingText` 는 어느 카메라에서 보든 화면에서 같은 크기로 나온다 (`ViewScale`). 크기 값은 "화면 높이의 몇 %"에 가깝다
 - 게임 오브젝트에 `TextMeshPro` 를 붙이면 그 오브젝트의 `Transform` 이 `RectTransform` 으로 **바뀐다**.
   붙이기 전에 잡아 둔 `transform` 은 파괴된 것이 되므로, 붙인 뒤에 `text.transform` 을 잡는다
@@ -283,11 +288,17 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
 - `InventoryUI`: 씬의 `HomeCanvas/HomeImage` 위에 코드로 칸을 만들어 쓴다 (씬에는 칸이 없다). 상점의 가방 단추와 Tab 정보창의 가방 단추가 같은 창을 연다 (`Open(닫힌 뒤에 할 일)`).
   장착 칸 5 + 보관함 21 칸(`ItemSlot`)을 끌어다 놓거나(바꾸기·빼기 포함) 눌러서 끼우고 뺀다. 전투 중에는 열리지 않는다
 - 싱글턴: `GameManager.instance`, `PlayerBehave.instance`, `SoundClips.instance`
-- **문자열 코루틴에 의존하는 곳**: `"WriteText"`(SkillUI), `"ShowStoreBehave"`(StoreUI), `"SpawnCoin"`(Setting).
-  `StopCoroutine("이름")`으로 멈추는 것이 로직의 일부이므로 메서드 이름을 바꾸지 않는다
+- **비동기 (UniTask)**: 시간을 두고 이어지는 일은 `async UniTaskVoid`(시작만 하고 둔다. 끝에 `.Forget()`)나 `async UniTask`(끝을 기다린다. `await X(stop)`)로 쓴다. 코루틴(`IEnumerator`, `StartCoroutine`)은 새로 만들지 않는다
+  - 기다리기는 `Waits` 로만 한다: `await Waits.Frame(stop)`(다음 프레임), `Waits.Seconds(초, stop)`(게임의 시간), `Waits.RealSeconds(초, stop)`(실제 시간).
+    `UniTask.Yield / Delay` 를 바로 부르면 `Update` 앞에서 이어져서 키 입력·카메라와의 순서가 달라진다 (`Waits` 는 코루틴과 같은 `Update` 뒤다)
+  - **"그만" 신호(`CancellationToken stop`)를 반드시 넘긴다.** 오브젝트가 사라질 때까지 도는 일은 `destroyCancellationToken`, 도중에 멈추거나 다시 시작하는 일은 `TaskSlot`.
+    넘기지 않으면 씬이 바뀐 뒤에도 계속 돌면서 사라진 오브젝트를 건드린다
+  - `TaskSlot`: `X(_slot.Begin(this)).Forget()` 은 하던 것을 멈추고 새로 시작, `_slot.Stop()` 은 그만두기, 일의 끝에서 `_slot.End(stop)`. 도는 중인지는 `_slot.IsRunning`.
+    쓰는 곳: 대사 찍기(`SkillUI`, `StoreUI`), 배경음·들려주기(`SoundClips`), 코인 놓기(`Setting`), 전투 소개(`PlayerBehave`), 부팅·로딩·제목(`RetroDesktop`), 번쩍임(`BattleCamera`, `ActiveEffect`)
+  - 코루틴과 다른 점: **오브젝트를 꺼도(`SetActive(false)`) 멈추지 않는다.** 꺼질 때 멈춰야 하면 `OnDisable` 에서 `Stop()` (`ActiveEffect` 가 그렇다)
 - 배경음은 `SoundClips.PlayFieldBgm()` / `PlayStoreBgm()` / `PlayBattleBgm()` / `PlayBossBattleBgm()`으로만 바꾼다.
   **집과 동굴은 음악이 다르다**: 씬의 `SoundClips` 에 있는 `_homeSound`(집)와 `_caveSound`(동굴). 여러 곡을 넣으면 한 곡씩 골라 튼다 (같은 곡이 잇달아 나오지 않는다).
-  `PlayFieldBgm` 은 지금 있는 곳의 음악을 튼다 (전투가 끝났을 때, 상점에서 나올 때). 계단을 쓰면 `FadeOutBgm` 으로 잦아들고, 도착하면 `EnterField(동굴인가)` 가 새 음악을 튼다.
+  `PlayFieldBgm` 은 지금 있는 곳의 음악을 튼다 (전투가 끝났을 때, 상점에서 나올 때). 계단을 쓰면 `FadeOutBgm` 으로 잦아들고, 도착하면 `EnterField(동굴인가)` 가 새 음악을 튼다. 새 판의 첫 음악은 캐릭터를 고른 뒤 `Setting.FirstHome` 이 튼다.
   두 칸이 비어 있으면 2022년의 음악(`_backgroundSound` 의 0·1 은 동굴, 2·3 은 집)을 쓴다
   음악은 사용자가 직접 만든다 (2027-01). 뽑기의 두구두구(`_backgroundSound[4]` 좋은 등급, `[5]` 보통)도 음악 쪽이다
 - **효과음은 `SoundClips.Play(Sfx.이름)` 으로만 낸다** (정적 메서드. 뒤의 두 값은 표의 크기·높이에 곱한다). 게임 씬이 아니거나 멈춰 있으면 아무 일도 하지 않는다.
@@ -297,7 +308,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   - 소리를 늘리려면: `Sfx` 에 이름을 더하고(이미 있는 번호는 표에 저장돼 있으니 바꾸지 않는다) → `SfxBankEditor.Defaults` 에 한 줄 → `SfxBankEditor.Fill(false)` (`MengueSetup.RunAll` 이 부른다. 표에 없는 것만 채운다) → 부를 곳에서 `Play`
   - 표의 크기는 귀에 들리는 세기(A 가중)를 재서 맞춘 값이다. 게임 안의 기준 크기는 씬의 `_effectAudio.volume`(0.16), 바탕화면은 `RetroDesktop.SoundVolume`(0.4)
   - 씬의 단추 20여 개는 `SoundClips.EffectSound(1)` 을 부른다. 번호와 상관없이 `Sfx.Click` 이 난다
-- 대기는 `Waits.Seconds(x)` (WaitForSeconds 캐시). "한 프레임에 한 칸"씩 진행하는 연출은 `Pace`로 60프레임 속도에 고정돼 있다
+- "한 프레임에 한 칸"씩 진행하는 연출은 `Pace`로 60프레임 속도에 고정돼 있다
 - DOTween 트윈에는 `SetLink(gameObject)`를 붙인다 (오브젝트가 사라지면 트윈도 정리되게)
 - 전투 화면의 배경 하늘은 `BattleCamera.battleSkybox`(`Assets/Mat/SkyBox`)를 그 카메라에만 씌운 것이다. 보스전은 더 붉고 밝다
 
@@ -328,7 +339,7 @@ Built-in 에서 옮길 때 Unity 의 자동 변환(`Universal Render Pipeline/Li
   - 로딩창(`LoadingScreen`): 캐릭터가 뛰고 "로딩 중" 과 막대가 나온다. 늘 게임 창 안에 뜬다 (`PlaceLoading`).
     띄울 때마다 새로 만든다 (`NewLoading`. 하나를 돌려쓰면 게임 창을 닫았다 연 뒤로 그려지지 않는다).
     새 게임·이어하기·죽음(`Restart`)은 `LoadGame` 이 씬을 읽고, 캐릭터를 고른 뒤(`CharacterSelect.Confirm`)에는 `ShowLoading` 으로 덮기만 한다.
-    떠 있는 동안(`RetroDesktop.IsLoading`) 게임은 멈춰 있고(`timeScale` 0) 키와 클릭을 받지 않는다. 그래서 **로딩창 뒤에서 준비하는 일은 시간을 기다리면 안 된다** (`Waits.Seconds` 가 끝나지 않는다. `yield return null` 만 쓴다).
+    떠 있는 동안(`RetroDesktop.IsLoading`) 게임은 멈춰 있고(`timeScale` 0) 키와 클릭을 받지 않는다. 그래서 **로딩창 뒤에서 준비하는 일은 시간을 기다리면 안 된다** (`Waits.Seconds` 가 끝나지 않는다. `Waits.Frame` 만 쓴다).
     걷히기 전에 모든 것이 제자리에 있어야 한다 (필드 카메라도 이때는 미끄러지지 않는다)
   - 게임을 끝내는 길은 `LeaveGame()` 하나다 (창의 X. 엔딩의 단추는 `GoHome`). 물어보고 저장한 뒤 바탕화면으로 간다. 엔딩에서는 묻지 않고 시작 메뉴로 간다
   - 멈추기: 게임 창이 아닌 곳에 초점이 가면 그 자리에서 멈추고(`Hold`), 다시 돌리는 것은 `LateUpdate` 에서만 한다 (창을 닫은 Enter 나 게임 창을 누른 클릭을 같은 프레임에 게임이 또 받지 않게).
