@@ -103,7 +103,7 @@ public abstract class Enemy : MonoBehaviour
         MaxHealth = Mathf.RoundToInt(Data.Health(Level) * Kind.health * stat);
         Health = MaxHealth;
         Attack = Mathf.RoundToInt(Data.Attack(Level) * Kind.power * stat);
-        Money = GameBalance.RewardMoney(Data.Money(Level), Kind.money * GameBalance.DangerReward(danger));
+        Money = GameBalance.RewardMoney(Data.Money(Level), Kind.money * GameBalance.DangerReward(danger) * GameBalance.FloorReward(GameManager.Floor));
     }
 
     /// <summary>최대 체력의 ratio 만큼 회복하고, 회복한 양을 돌려준다.</summary>

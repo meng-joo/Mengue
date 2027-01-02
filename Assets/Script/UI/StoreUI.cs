@@ -337,7 +337,7 @@ public class StoreUI : MonoBehaviour
         _skillCountText[0].text = $"({run.skillCount[0]}/{GameManager.SkillLimit(0)})";
         _skillCountText[1].text = $"({run.skillCount[1]}/{GameManager.SkillLimit(1)})";
 
-        _playerCoin.text = string.Format("{0}＄", run.money);
+        _playerCoin.text = $"$ {run.money:N0}";
     }
     #endregion
 

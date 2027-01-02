@@ -160,7 +160,7 @@ public static class EnemyKinds
         new EnemyKind
         {
             name = "부릅이", attack = "째려보기", hint = "눈이 좋아서 멀리서도 알아봅니다. ",
-            traits = EnemyTrait.WideEye, floor = 2, power = 1.05f, money = 1.1f,
+            traits = EnemyTrait.WideEye, floor = 2, money = 1.1f,
             color = Hex(0xff9a3d), clip = Fx.Clip.Spark, clipSize = 3.2f,
         },
         new EnemyKind
@@ -178,7 +178,7 @@ public static class EnemyKinds
         new EnemyKind
         {
             name = "두두둥", attack = "두두둥 북 치기", hint = "한 차례에 두 번 때립니다. ",
-            traits = EnemyTrait.Twice, floor = 2, money = 1.15f,
+            traits = EnemyTrait.Twice, floor = 2, health = 0.95f, money = 1.2f,
             color = Hex(0xff7f2a), accent = Hex(0xffd24d), clip = Fx.Clip.Burst, clipSize = 2.6f,
         },
         #endregion
@@ -186,8 +186,8 @@ public static class EnemyKinds
         #region 지하 3층
         new EnemyKind
         {
-            name = "쪽쪽이", attack = "쪽쪽 빨기", hint = "때린 만큼 자기 체력을 채웁니다. ",
-            traits = EnemyTrait.Drain, floor = 3, health = 0.9f, defence = 0.8f, money = 1.15f, speed = 1,
+            name = "쪽쪽이", attack = "쪽쪽 빨기", hint = "당신을 때리면 자기 체력을 채웁니다. ",
+            traits = EnemyTrait.Drain, floor = 3, health = 0.9f, power = 0.95f, defence = 0.8f, money = 1.2f, speed = 1,
             color = Hex(0xd6335c), clip = Fx.Clip.Claw, clipSize = 3.2f, icon = () => PixelArt.Drop,
         },
         new EnemyKind
@@ -226,7 +226,7 @@ public static class EnemyKinds
         new EnemyKind
         {
             name = "뚱땡이", attack = "배치기", hint = "느리지만 체력이 아주 많습니다. ",
-            floor = 4, health = 1.6f, power = 0.95f, defence = 0.9f, money = 1.5f, speed = -5, size = 1.15f,
+            floor = 4, health = 1.5f, power = 0.95f, defence = 0.9f, money = 1.5f, speed = -5, size = 1.15f,
             color = Hex(0xd98fd0), accent = Hex(0xff6f91), clip = Fx.Clip.Land, clipSize = 2.2f,
         },
         new EnemyKind
@@ -253,7 +253,7 @@ public static class EnemyKinds
         new EnemyKind
         {
             name = "부글이", attack = "부글부글 화내기", hint = "체력이 줄어들수록 세게 때립니다. ",
-            traits = EnemyTrait.Rage, floor = 5, health = 1.05f, power = 0.95f, money = 1.25f, speed = 1,
+            traits = EnemyTrait.Rage, floor = 5, power = 0.9f, money = 1.3f, speed = 1,
             color = Hex(0xff5a1f), accent = Hex(0xffc23d), clip = Fx.Clip.Burst, clipSize = 3.6f,
         },
         new EnemyKind
@@ -274,7 +274,7 @@ public static class EnemyKinds
         new EnemyKind
         {
             name = "꿀꺽이", attack = "꿀꺽 삼키기", hint = "상자인 척하고 있었습니다. 아이템을 꼭 떨어뜨립니다. ",
-            traits = EnemyTrait.Loot, floor = 2, weight = 0, health = 1.25f, power = 1.1f, money = 1.5f,
+            traits = EnemyTrait.Loot, floor = 2, weight = 0, health = 1.1f, power = 0.95f, money = 1.5f,
             color = Hex(0xc9822e), accent = Hex(0xff4d6a), clip = Fx.Clip.Claw, clipSize = 3.4f,
         },
         #endregion
@@ -289,25 +289,25 @@ public static class EnemyKinds
         new EnemyKind
         {
             name = "왕딱딱", attack = "왕 박치기", hint = "껍질이 공격을 막아 줍니다. 깨져도 자꾸 다시 생깁니다. ",
-            boss = true, traits = EnemyTrait.Shell | EnemyTrait.ShellAgain, floor = 2, health = 0.9f, defence = 1.1f, money = 1.1f, speed = -1,
+            boss = true, traits = EnemyTrait.Shell | EnemyTrait.ShellAgain, floor = 2, health = 0.8f, power = 0.95f, defence = 1.1f, money = 1.2f, speed = -1,
             color = Hex(0xb5793c), accent = Hex(0xffd23d), clip = Fx.Clip.Dust, clipSize = 3.4f,
         },
         new EnemyKind
         {
             name = "쿵쾅대장", attack = "쿵쾅 두 방", hint = "한 차례에 두 번 때립니다. 두 번째가 더 아픕니다. ",
-            boss = true, traits = EnemyTrait.Twice, floor = 3, money = 1.15f, speed = 1,
+            boss = true, traits = EnemyTrait.Twice, floor = 3, health = 0.95f, money = 1.3f, speed = 1,
             color = Hex(0xe8452f), accent = Hex(0xffd9a0), clip = Fx.Clip.Burst, clipSize = 3.6f,
         },
         new EnemyKind
         {
             name = "독버섯여왕", attack = "독가루 뿌리기", hint = "그대로 맞으면 독에 걸립니다. 상처도 조금씩 아뭅니다. ",
-            boss = true, traits = EnemyTrait.Venom | EnemyTrait.Regen, floor = 4, power = 0.95f, money = 1.2f,
+            boss = true, traits = EnemyTrait.Venom | EnemyTrait.Regen, floor = 4, health = 0.95f, power = 0.88f, money = 1.4f,
             color = Hex(0xe9dcc4), accent = Hex(0xc04bff), clip = Fx.Clip.Poof, clipSize = 3.6f, clipColor = Hex(0xc04bff), icon = () => PixelArt.Poison,
         },
         new EnemyKind
         {
             name = "대왕뽀스", attack = "왕전기찌릿", hint = "위험해지면 체력을 채우고 더 세게 때립니다. ",
-            boss = true, traits = EnemyTrait.Heal | EnemyTrait.Rage, floor = 5, health = 1.1f, power = 1.05f, money = 1.4f, speed = 2,
+            boss = true, traits = EnemyTrait.Heal | EnemyTrait.Rage, floor = 5, health = 1.05f, money = 1.6f, speed = 2,
             color = Hex(0xff2f4f), accent = Hex(0xffd23d), clip = Fx.Clip.Spark, clipSize = 3.8f, icon = () => PixelArt.Zap,
         },
         #endregion

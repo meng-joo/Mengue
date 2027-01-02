@@ -287,10 +287,10 @@ public class GameManager : MonoBehaviour
         get { return EnemyLevel + Mathf.Max(0, Floor - 1) * GameBalance.FloorLevels; }
     }
 
-    /// <summary>지금 단계의 일반 적이 주는 돈(돈가치를 곱하기 전). 스킬·회복약·코인 값의 기준.</summary>
+    /// <summary>지금 있는 층의 일반 적이 주는 돈(돈가치를 곱하기 전). 스킬·회복약·코인 값의 기준.</summary>
     public static int EnemyMoneyNow
     {
-        get { return instance.commonEnemyData.Money(FieldLevel); }
+        get { return Mathf.RoundToInt(instance.commonEnemyData.Money(FieldLevel) * GameBalance.FloorReward(Floor)); }
     }
 
     public static int CoinValue

@@ -506,6 +506,7 @@ public class PlayerBehave : MonoBehaviour
         {
             bool open = Floors.IsOpen(run, floor);
             string level = $"적 레벨 {GameManager.EnemyLevel + (floor - 1) * GameBalance.FloorLevels}";
+            if (floor > 1) level = $"돈 +{Mathf.RoundToInt((GameBalance.FloorReward(floor) - 1f) * 100f)}%   " + level;
             rows.Add(new ListPanel.Row { text = Floors.Name(floor), right = open ? level : Floors.Condition(floor), off = !open });
         }
 

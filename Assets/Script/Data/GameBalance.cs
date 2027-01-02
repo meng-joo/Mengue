@@ -25,8 +25,9 @@ public static class GameBalance
 
     /// <summary>강화 0단계의 가격.</summary>
     private static readonly int[] _upgradeBasePrice = { 10, 10, 20, 10, 15, 15 };
-    /// <summary>한 단계 올릴 때마다 가격에 곱해지는 값. 돈가치와 이속만 빨리 비싸진다(돈가치는 초반에만 압도적으로 좋지 않게, 이속은 적보다 한참 앞서 가지 못하게).</summary>
-    private static readonly float[] _upgradePriceGrowth = { 1.24f, 1.24f, 1.5f, 1.24f, 1.24f, 1.6f };
+    /// <summary>한 단계 올릴 때마다 가격에 곱해지는 값. 돈가치와 이속은 빨리 비싸진다(돈가치는 초반에만 압도적으로 좋지 않게, 이속은 적보다 한참 앞서 가지 못하게).
+    /// 적의 레벨도 조금 빨리 비싸진다 (1층에서 레벨만 사는 것보다 아래층으로 내려가는 것이 낫게).</summary>
+    private static readonly float[] _upgradePriceGrowth = { 1.24f, 1.24f, 1.5f, 1.24f, 1.35f, 1.6f };
     /// <summary>최대 단계. 가격이 int 범위를 넘지 않는 선에서 정했다.</summary>
     private static readonly int[] _upgradeMaxLevel = { 60, 60, 30, 60, 60, 30 };
 
@@ -110,12 +111,12 @@ public static class GameBalance
 
     public const int GearPlusMax = 5;
     /// <summary>대장간에서 강화할 때마다 능력치가 이만큼 커진다.</summary>
-    public const float GearPlusRatio = 0.12f;
+    public const float GearPlusRatio = 0.25f;
     /// <summary>한 번 두드리는 값: 그 재질이 나오는 적이 주는 돈 x ForgePrice x ForgeGrowth^(지금까지 두드린 횟수).</summary>
-    public const float ForgePrice = 1.5f;
-    public const float ForgeGrowth = 1.6f;
+    public const float ForgePrice = 0.3f;
+    public const float ForgeGrowth = 1.4f;
     /// <summary>강화한 아이템은 한 번에 이만큼 더 비싸게 팔린다.</summary>
-    public const float GearSellPerPlus = 0.3f;
+    public const float GearSellPerPlus = 0.2f;
 
     /// <summary>특수 능력은 여러 개를 껴도 이보다 커지지 않는다 (1 = 100%).</summary>
     public static float GearPowerMax(GearPower power)
@@ -363,31 +364,31 @@ public static class GameBalance
     /// <summary>부릅이: 더 멀리 보는 칸 수.</summary>
     public const int WideEyeSight = 2;
     /// <summary>따끔이: 내가 깎은 체력의 이만큼을 나도 잃는다 (이걸로 죽지는 않는다).</summary>
-    public const float ThornRatio = 0.2f;
+    public const float ThornRatio = 0.15f;
     /// <summary>말랑이: 차례마다 최대 체력의 이만큼 회복한다.</summary>
     public const float RegenRatio = 0.06f;
     /// <summary>두 번 때리는 적의 한 대의 피해.</summary>
-    public const float TwiceScale = 0.6f;
-    public const float BossTwiceFirst = 0.5f;
-    public const float BossTwiceSecond = 0.8f;
+    public const float TwiceScale = 0.55f;
+    public const float BossTwiceFirst = 0.45f;
+    public const float BossTwiceSecond = 0.7f;
     /// <summary>쪽쪽이: 준 피해의 이만큼 회복한다.</summary>
-    public const float DrainRatio = 1f;
+    public const float DrainRatio = 0.6f;
     /// <summary>폴짝이: 기본 공격을 피할 확률.</summary>
     public const float HopChance = 0.25f;
     /// <summary>독: 몇 차례 동안 최대 체력의 얼마씩 잃는지 (이걸로 죽지는 않는다).</summary>
     public const int VenomTurns = 3;
     public const float VenomRatio = 0.05f;
     /// <summary>씩씩이: 힘을 모은 뒤의 피해.</summary>
-    public const float ChargeScale = 1.9f;
+    public const float ChargeScale = 1.75f;
     /// <summary>펑펑이: 몇 번째 차례에 터지는지와 그때의 피해.</summary>
     public const int BombFuse = 3;
-    public const float BombScale = 2.4f;
+    public const float BombScale = 2.2f;
     /// <summary>번쩍이: 고리가 이만큼 더 빨리 줄어든다.</summary>
     public const float QuickRingSpeed = 1.2f;
     /// <summary>으스스: 고리가 이만큼 줄어들면 사라진다 (1 이면 겹치는 순간).</summary>
     public const float HideRingAt = 0.55f;
     /// <summary>부글이: 체력이 바닥일 때 더 아픈 정도.</summary>
-    public const float RageBonus = 0.7f;
+    public const float RageBonus = 0.6f;
     /// <summary>따라쟁이: 나를 따라 회복하는 양과, 내가 필살기를 쓴 다음의 피해.</summary>
     public const float CopyHealRatio = 0.2f;
     public const float CopyCommandScale = 1.5f;
@@ -401,17 +402,25 @@ public static class GameBalance
     /// <summary>동굴의 층 수 (지하 1층부터).</summary>
     public const int FloorCount = 5;
     /// <summary>한 층 내려갈 때마다 적의 레벨이 이만큼 높다 (상점에서 산 적 레벨에 더한다).</summary>
-    public const int FloorLevels = 3;
+    public const int FloorLevels = 2;
+    /// <summary>한 층 내려갈 때마다 돈이 이만큼 더 많다 (레벨이 높아서 많아지는 것과 따로). 위험한 만큼 벌이가 좋아야 내려갈 까닭이 있다.</summary>
+    public const float FloorRewardPerFloor = 0.3f;
     /// <summary>아래층으로 가는 계단은 처음 자리의 계단에서 이만큼 떨어진 곳에 있다(칸).</summary>
     public const int DownStairDistance = 14;
 
     // 그 층이 열리는 조건: 이번 판에 한 번에 가지고 있던 돈, 이번 판에 잡은 보스의 수
-    private static readonly int[] _floorMoney = { 0, 300, 3000, 30000, 200000 };
+    private static readonly int[] _floorMoney = { 0, 300, 2000, 12000, 80000 };
     private static readonly int[] _floorBosses = { 0, 0, 1, 2, 3 };
 
     public static int FloorMoney(int floor)
     {
         return _floorMoney[Mathf.Clamp(floor - 1, 0, FloorCount - 1)];
+    }
+
+    /// <summary>그 층에서 버는 돈(적, 코인, 상자, 이벤트)에 곱하는 값. 집과 지하 1층은 1.</summary>
+    public static float FloorReward(int floor)
+    {
+        return 1f + FloorRewardPerFloor * Mathf.Max(0, floor - 1);
     }
 
     public static int FloorBosses(int floor)
@@ -449,11 +458,11 @@ public static class GameBalance
 
     #region 동굴의 특수 칸 (상자, 행운, 이벤트, 보스)
     /// <summary>동굴에 함께 놓여 있을 수 있는 수.</summary>
-    public const int CaveChestCount = 7;
-    public const int CaveLuckCount = 3;
+    public const int CaveChestCount = 5;
+    public const int CaveLuckCount = 2;
     public const int CaveEventCount = 4;
     /// <summary>쓴 칸이 다시 채워지는 간격(초). 동굴에 있는 동안에만 흐른다.</summary>
-    public const float SpecialTileInterval = 28f;
+    public const float SpecialTileInterval = 40f;
     /// <summary>특수 칸은 계단·플레이어·다른 특수 칸에서 이만큼 떨어진 곳에 놓인다(칸).</summary>
     public const int SpecialTileDistance = 6;
 
@@ -468,15 +477,15 @@ public static class GameBalance
 
     // 아래 돈은 모두 "지금 단계의 일반 적 한 마리가 주는 돈"(GameManager.RewardUnit)의 배수다
     /// <summary>상자: 돈(이 값의 0.8~1.3배) / 큰돈 / 공격 스킬 / 회복 스킬 / 아이템. 확률은 <see cref="ChestWeights"/> 순서대로.</summary>
-    public const float ChestMoney = 1.1f;
-    public const float ChestJackpot = 3f;
+    public const float ChestMoney = 0.7f;
+    public const float ChestJackpot = 2f;
     public const int ChestAttackSkill = 3;
     public const int ChestHealSkill = 1;
     public static readonly int[] ChestWeights = { 55, 10, 20, 15, 20 };
 
     /// <summary>행운 칸: 대박 / 행운 / 회복 / 꽝 / 불운(돈을 잃음) / 저주(체력을 잃음). 확률은 <see cref="LuckWeights"/> 순서대로.</summary>
-    public const float LuckJackpot = 4f;
-    public const float LuckMoney = 1.5f;
+    public const float LuckJackpot = 2.5f;
+    public const float LuckMoney = 0.9f;
     public const float LuckLoseRatio = 0.12f;
     public const float LuckHurtRatio = 0.25f;
     public const float LuckHealRatio = 0.5f;
@@ -484,10 +493,10 @@ public static class GameBalance
     private const int LuckBadFrom = 4;      // 여기부터가 나쁜 일이다
 
     // 이벤트 칸의 선택지가 쓰는 값. 돈과 값은 모두 "일반 적 한 마리가 주는 돈"의 배수
-    public const float EventTinyMoney = 0.5f;
-    public const float EventSmallMoney = 1f;
-    public const float EventGoodMoney = 1.7f;
-    public const float EventBigMoney = 2.5f;
+    public const float EventTinyMoney = 0.3f;
+    public const float EventSmallMoney = 0.6f;
+    public const float EventGoodMoney = 1f;
+    public const float EventBigMoney = 1.5f;
     /// <summary>이벤트에서 무언가를 살 때의 값. 아이템은 보통 것과 재질이 한 단계 좋은 것.</summary>
     public const float EventPrice = 0.6f;
     public const float EventGearPrice = 1.5f;
